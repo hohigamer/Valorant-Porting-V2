@@ -51,7 +51,7 @@ The app downloads the mappings for your game version and the Oodle decompression
 ## Documentation
 
 - [Getting started](docs/user/getting-started.md) and [Using the app](docs/user/workspace.md)
-- [Building](docs/developer/building.md), [Architecture](docs/developer/architecture.md), [Testing](docs/developer/testing.md), [Releasing](docs/developer/releasing.md)
+- [Building](docs/developer/building.md), [Architecture](docs/developer/architecture.md), [Testing](docs/developer/testing.md), [Releasing](docs/developer/releasing.md), [Versions and branches](docs/developer/versioning.md)
 - [App ↔ add-on protocol](docs/developer/protocol.md)
 - [Contributing](CONTRIBUTING.md) and [Changelog](CHANGELOG.md)
 

@@ -8,12 +8,12 @@ See [Building](docs/developer/building.md) and [Architecture](docs/developer/arc
 
 - Never commit game files, extracted content, mappings, Oodle, or screenshots showing game artwork. See [What may be published](docs/developer/releasing.md#what-may-be-published). Run `python tools/check_package.py --repo` before committing.
 - Keep private files in `local/` (ignored by Git).
-- `main` must always build. Work on a branch (`feature/...`, `fix/...`) and open a pull request.
+- `main` holds the latest published version and `dev` the next one. Work on `dev`, or on a branch made from it (`feature/...`, `fix/...`), and open pull requests against `dev`. See [Versions and branches](docs/developer/versioning.md).
 - When a change touches both the app and the add-on (protocol, JSON, exported file names), change both sides in the same commit and update [protocol.md](docs/developer/protocol.md).
 - If you change a shipped `.blend`, audit it and update its hash ([Blender files](docs/developer/releasing.md#blender-files)).
 - Run the relevant [tests](docs/developer/testing.md).
 
-The CI workflow (`.github/workflows/build.yml`) runs the tests and leak checks, builds the app, packages the add-ons and runs the Blender tests on Blender 4.2, 4.5, 5.2 and 5.3 on every push and pull request. It does not publish releases; see [Releasing](docs/developer/releasing.md).
+The CI workflow (`.github/workflows/build.yml`) runs the tests and leak checks, builds the app, packages the add-ons and runs the Blender tests on Blender 4.2, 4.5, 5.2 and 5.3 on every push to `main`, `dev` and `hotfix/**` and on every pull request. It does not publish releases; see [Releasing](docs/developer/releasing.md).
 
 ## License
 

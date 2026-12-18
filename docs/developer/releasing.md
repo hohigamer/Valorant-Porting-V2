@@ -2,23 +2,19 @@
 
 ## Version
 
-The app and the main add-on share the version in `VERSION`. The standalone rig add-on keeps its own `bl_info` version.
+The app and the main add-on share the version in `VERSION`, set with `./tools/set-version.ps1 X.Y.Z`. The standalone rig add-on keeps its own `bl_info` version. `tools/build.ps1` refuses to build when the versions disagree.
 
-Releases are built and published from your own machine; the CI only verifies each push ([Testing](testing.md#continuous-integration)).
+Branches, version numbers, hotfixes and pre-releases are described in [Versions and branches](versioning.md).
 
-1. `./tools/set-version.ps1 X.Y.Z` updates `VERSION`, the add-on `bl_info` and `blender_manifest.toml`.
-2. Add a section to `CHANGELOG.md`, then commit and push to `main`.
-3. Run the tests ([Testing](testing.md)).
-4. Build each variant ([Building](building.md#distribution-variants)), for example `./tools/build.ps1 -Variant public`. The files to publish are in `releases/X.Y.Z/public`.
-5. Tag the commit and publish the release with the [GitHub CLI](https://cli.github.com):
-   ```powershell
-   git tag vX.Y.Z
-   git push origin vX.Y.Z
-   gh release create vX.Y.Z (Get-ChildItem releases/X.Y.Z/public -File).FullName --title "Valorant Porting vX.Y.Z" --notes-file NOTES.md
-   ```
-   or create the release on GitHub and upload the same files.
+## Publishing
 
-`tools/build.ps1` refuses to build when the versions disagree.
+Releases are built and published from your own machine; the CI only verifies each push ([Testing](testing.md#continuous-integration)). [Versions and branches](versioning.md#publishing-a-version) gives the full sequence. Its last steps are:
+
+1. Build the variant from `main` ([Building](building.md#distribution-variants)): `./tools/build.ps1 -Variant public` writes `releases/X.Y.Z/public`.
+2. Write the release notes in `local/NOTES-X.Y.Z.md`.
+3. Run `./tools/publish.ps1 -DryRun`, then `./tools/publish.ps1`. It requires the [GitHub CLI](https://cli.github.com), signed in.
+
+A GitHub release contains only `ValorantPorting.exe` and `ValorantPorting-Blender-X.Y.Z.zip`. The other files of the build folder (licenses, the standalone rig and `SHA256SUMS.txt`) stay local. The updater downloads the release's executable and checks it against the SHA-256 digest GitHub publishes, so the files of a published release are never replaced.
 
 ## What may be published
 
@@ -47,12 +43,12 @@ When a dependency update adds an assembly to the app, check its license, add it 
 
 ## Licenses
 
-Valorant Porting is GPL-3.0-or-later. Each release ships:
+Valorant Porting is GPL-3.0-or-later. Each build includes:
 
 - `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt` next to the app. `tools/release_notices.py` writes them during the build: the notices contain [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md), the copyright notice and license of every NuGet package and native library bundled in the executable, and CUE4Parse's `LICENSE` and `NOTICE`. A new package with an unreviewed license or no copyright notice fails the build: review it, then add it to `OVERRIDES` in the script.
 - `LICENSE` and `THIRD-PARTY-NOTICES.md` inside both add-on zips, next to the rig's own copy of the GPL-3.0 text (`LICENSE-FortnitePorting`).
 
-The GPL requires the matching source code. Publish every release from a tag of this public repository, and give the CUE4Parse submodule commit in the release notes: GitHub's automatic source archives do not include submodules.
+The GPL requires the matching source code. Publish every release from a tag of this public repository (`tools/publish.ps1` does): the tag also pins the CUE4Parse submodule commit, which GitHub's automatic source archives do not include.
 
 ## Oodle
 
@@ -80,6 +76,6 @@ Only `Noise.png` is packed, in `VP_Materials.blend`.
 - [ ] `python tools/check_package.py --repo` passes
 - [ ] Tests pass ([Testing](testing.md))
 - [ ] `./tools/build.ps1 -Variant <name>` passes for every variant you publish
-- [ ] `CHANGELOG.md` is up to date
-- [ ] The release is made from a tag, and its notes give the CUE4Parse commit
+- [ ] `CHANGELOG.md` has a dated section for the version, and `main` matches `dev` ([Publishing a version](versioning.md#publishing-a-version))
+- [ ] The release is published with `tools/publish.ps1`, which tags the commit
 - [ ] The app starts on a clean profile and shows the game-files step

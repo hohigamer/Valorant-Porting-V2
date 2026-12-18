@@ -1,12 +1,12 @@
 name: Build
 
-# Verification only. On every push and pull request: builds the app and the add-ons without any secret
+# Verification only. On every push to main, dev or hotfix/* and every pull request: builds the app and the add-ons without any secret
 # (so without a built-in AES key, and with ImageSharp 3.1.12), runs the checks and tests, and runs the
 # Blender tests on Blender 4.2, the current LTS releases and the latest stable release.
 # Releases are built and published from a local machine (docs/developer/releasing.md).
 on:
   push:
-    branches: [main]
+    branches: [main, dev, "hotfix/**"]
   pull_request:
   workflow_dispatch:
 

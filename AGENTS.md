@@ -10,3 +10,7 @@ After changes to this project, launch the current Valorant Porting desktop build
 - `local/` (private files and archives) and `Source/` (reference checkout of the original project) are local only and ignored by Git. Do not edit `Source/`.
 - Build output goes to `dist/`. Do not change `VERSION` unless asked.
 - See `docs/developer/` for building, testing and releasing.
+
+## Versions and branches
+
+Read `docs/developer/versioning.md` before committing, tagging or publishing. In short: work on `dev` (the next version), `main` is the latest published version, a published release is never modified, and releases are published only with `tools/publish.ps1` when the user asks.
