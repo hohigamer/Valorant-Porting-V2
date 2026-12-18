@@ -3,7 +3,7 @@ schema_version = "1.0.0"
 # Blender 4.2+ extension manifest. Older Blender (4.0/4.1) reads bl_info in __init__.py instead.
 # The version is kept in sync with the repo-root VERSION file by tools/set-version.ps1.
 id = "valorant_porting"
-version = "1.0.0"
+version = "1.0.5"
 name = "Valorant Porting"
 tagline = "Receives Valorant assets from the Valorant Porting app"
 maintainer = "Valorant Porting V2 contributors"
