@@ -1,0 +1,88 @@
+# Building
+
+## Requirements
+
+- Windows 10 or 11, x64
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- CMake and the Visual Studio C++ build tools, for the native libraries built by CUE4Parse
+- Python 3 (add-on packaging and tests; developed with 3.12)
+- Windows PowerShell 5.1 or PowerShell 7
+- Blender, only to run the Blender test scripts
+
+## Clone
+
+```powershell
+git -c core.longpaths=true clone --recursive <repository-url>
+cd Valorant-Porting-V2
+git config core.longpaths true
+```
+
+CUE4Parse's nested submodules exceed the 260-character Windows path limit, so without `core.longpaths` the clone fails with "Filename too long". If you cloned without `--recursive`, run `git -c core.longpaths=true submodule update --init --recursive`. CUE4Parse lives in `external/CUE4Parse`.
+
+## Build
+
+```powershell
+./tools/build.ps1                      # Release build of the app and both add-ons
+./tools/build.ps1 -AddonOnly           # add-on zips only
+./tools/build.ps1 -AppOnly             # app and the main add-on zip its installer needs
+./tools/build.ps1 -Configuration Debug
+./tools/build.ps1 -OutDir C:\Temp\VP   # custom output folder
+```
+
+Without PowerShell 7, use `powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1`.
+
+The script writes to `dist/` (ignored by Git):
+
+| File | Content |
+|---|---|
+| `ValorantPorting.exe` | Single-file, framework-dependent app (win-x64) |
+| `ValorantPorting-Blender-X.Y.Z.zip` | Blender add-on, with the rig bundled; version from `VERSION` |
+| `ValorantPorting-Rig-X.Y.Z.zip` | Standalone rig add-on; version from its own `bl_info` |
+| `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt` | Project license and third-party notices shipped with the app ([Releasing](releasing.md#licenses)) |
+| `SHA256SUMS.txt` | SHA-256 of the files above |
+
+Steps:
+
+1. `tools/set-version.ps1 -Check` stops the build if the add-on version differs from `VERSION`.
+2. `dotnet publish` runs in a temporary folder; only `ValorantPorting.exe` is copied to `dist/`, and `tools/release_notices.py` writes the license files next to it.
+3. `tools/package_addons.py` builds both zips from an explicit file list. Any unlisted file in an add-on folder fails the build, and the zips are byte-for-byte reproducible (sorted entries, fixed timestamps).
+4. `tools/check_package.py dist` checks the output (see [Releasing](releasing.md)).
+5. A Release build of everything into `dist/` then runs `tools/clean.ps1` to remove `bin/` and `obj/`. Pass `-CleanAfterBuild:$false` to keep them.
+
+You can also open `app/ValorantPorting.sln` in Rider or Visual Studio.
+
+When run from source, the in-app add-on installer falls back to `addon/valorant_porting` if no `ValorantPorting-Blender-X.Y.Z.zip` sits next to the executable.
+
+## Working on the add-on
+
+Link the add-on folder into Blender instead of reinstalling the zip after each change (PowerShell as administrator):
+
+```powershell
+New-Item -ItemType Junction -Path "$env:APPDATA\Blender Foundation\Blender\4.2\scripts\addons\valorant_porting" -Target "$PWD\addon\valorant_porting"
+```
+
+Replace `4.2` with your Blender version. *F3 > Reload Scripts* then reloads the add-on.
+
+## CUE4Parse build settings
+
+`external/Directory.Build.targets` adjusts the CUE4Parse projects at build time, so the submodule stays an unmodified upstream checkout:
+
+- **Unused resources.** CUE4Parse embeds key tables, a native decryptor and name maps that it only uses for other games (`ACE7Key.bin`, `MogKeyPool.bin`, `ProSpiDecryptor.dll.gz`, `PUBGNameHashMap.json`, `PUBGNewStateNameHashMap.json`, `BL4SoundTagsMap.json`). They are left out of the build. Each one is loaded lazily, only for its own game, so Valorant support is unaffected. `WorkspaceChecks` verifies that they are absent.
+- **ImageSharp.** CUE4Parse pins SixLabors.ImageSharp 3.1.12, which has known advisories (see [SECURITY.md](../../SECURITY.md)). They are fixed in 3.2.0, but from that version on, Release builds need a Six Labors license key. If a file named `sixlabors.lic` is at the repository root, the build uses ImageSharp 3.2.1 with that key. Otherwise it stays on 3.1.12 and prints a warning. `WorkspaceChecks` checks the ImageSharp version whenever `sixlabors.lic` is present.
+
+To get a key, request a free open source license at [licensing.sixlabors.com](https://licensing.sixlabors.com) for the `CUE4Parse-Conversion` assembly, and save it as `sixlabors.lic`. The key must be renewed when it expires. Release builds should always be made with the key. `sixlabors.lic` is ignored by Git; in GitHub Actions, store the key in a repository secret named `SIXLABORS_LICENSE` and the workflow writes the file before building.
+
+## Updating CUE4Parse
+
+```powershell
+cd external/CUE4Parse
+git fetch
+git checkout <commit>
+cd ../..
+./tools/build.ps1 -AppOnly             # fix compile errors; the API changes often
+git add external/CUE4Parse
+```
+
+If CMake reports a mismatched `CMakeCache.txt`, delete `external/CUE4Parse/CUE4Parse-Natives/builddir`.
+
+After an update, check that the resources listed in `external/Directory.Build.targets` still exist under the same names, and that `Directory.Packages.props` still pins the ImageSharp version the file overrides.

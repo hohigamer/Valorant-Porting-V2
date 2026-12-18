@@ -1,0 +1,176 @@
+"""Leak check and packaging tests; run with python -m unittest discover -s tests/tools -p "test_*.py"."""
+import hashlib
+import importlib.util
+from pathlib import Path
+import struct
+import tempfile
+import unittest
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+check = load("check_package")
+packager = load("package_addons")
+
+
+class LeakCheckTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp(prefix="vp-leak-"))
+
+    def tearDown(self):
+        for path in sorted(self.folder.rglob("*"), reverse=True):
+            path.rmdir() if path.is_dir() else path.unlink()
+        self.folder.rmdir()
+
+    @staticmethod
+    def write_sums(folder):
+        lines = [f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}"
+                 for p in sorted(folder.iterdir()) if p.name != "SHA256SUMS.txt"]
+        (folder / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    @staticmethod
+    def bundle(names, apphost=b"", dll=b""):
+        """A minimal .NET single-file bundle (v6) with the given entry names."""
+        body = bytearray(b"MZ" + apphost + bytes(8) + check.BUNDLE_SIGNATURE)
+        starts = {}
+        for name in names:
+            starts[name] = len(body)
+            body += dll if name == "ValorantPorting.dll" else b"{}"
+        header = len(body)
+        body += struct.pack("<IIi", 6, 0, len(names)) + bytes([2]) + b"id" + bytes(40)
+        for name in names:
+            size = len(dll) if name == "ValorantPorting.dll" else 2
+            body += struct.pack("<qqqB", starts[name], size, 0, 1) + bytes([len(name)]) + name.encode()
+        marker = body.find(check.BUNDLE_SIGNATURE)
+        body[marker - 8:marker] = struct.pack("<q", header)
+        return bytes(body)
+
+    def zip_with(self, entries, name="ValorantPorting-Blender-1.0.0.zip", license=True):
+        if license:
+            entries = {"valorant_porting/LICENSE": "GNU GENERAL PUBLIC LICENSE", **entries}
+        with zipfile.ZipFile(self.folder / name, "w") as package:
+            for entry, data in entries.items():
+                package.writestr(entry, data)
+
+    def test_rejects_game_files_and_oodle(self):
+        self.zip_with({
+            "valorant_porting/__init__.py": "",
+            "valorant_porting/Assets/T_Agent_DF.png": "x",
+            "valorant_porting/mesh.psk": "x",
+            "valorant_porting/oo2core_9_win64.dll": "x",
+            "valorant_porting/ShooterGame/Content/a.uasset": "x",
+        })
+        errors = check.check_release(self.folder)
+        self.assertEqual(4, len(errors), errors)
+
+    def test_rejects_aes_keys(self):
+        key = "0x" + "4B" * 32
+        self.assertEqual("AES key", check._content_problem(f'mainKey = "{key}";'.encode()))
+        self.assertEqual("AES key", check._content_problem(key.encode("utf-16-le")))
+        # SHA-256 pins are not keys.
+        self.assertIsNone(check._content_problem(("ab" * 32).encode()))
+        self.zip_with({"valorant_porting/__init__.py": "", "valorant_porting/keys.py": f"KEY = '{key}'"})
+        self.assertTrue(any("AES key" in e for e in check.check_release(self.folder)))
+
+    def test_rejects_unreviewed_and_changed_blends(self):
+        self.zip_with({"valorant_porting/VP_Materials.blend": b"changed",
+                       "valorant_porting/Agent.blend": b"x"})
+        errors = check.check_release(self.folder)
+        self.assertTrue(any("changed .blend" in e for e in errors), errors)
+        self.assertTrue(any("unreviewed .blend" in e for e in errors), errors)
+
+    def test_rejects_unexpected_release_files(self):
+        (self.folder / "oodle-data-shared.dll").write_bytes(b"x")
+        (self.folder / "ReleaseArt.png").write_bytes(b"x")
+        self.assertEqual(2, len(check.check_release(self.folder)))
+
+    def test_packaged_addons_pass_and_are_reproducible(self):
+        first = packager.package(self.folder / "a")
+        second = packager.package(self.folder / "b")
+        for one, two in zip(first, second):
+            self.assertEqual(one.name, two.name)
+            self.assertEqual(one.read_bytes(), two.read_bytes())
+        self.write_sums(self.folder / "a")
+        self.assertEqual([], check.check_release(self.folder / "a"))
+        with zipfile.ZipFile(first[0]) as package:
+            names = package.namelist()
+        self.assertIn("valorant_porting/blender_manifest.toml", names)
+        self.assertIn("valorant_porting/valorant_rig/data/legacy/fortnite_porting_data.blend", names)
+        self.assertFalse(any("__pycache__" in n or n.endswith(".pyc") for n in names))
+
+    def test_rejects_disguised_content_and_unsafe_paths(self):
+        self.zip_with({
+            "valorant_porting/notes.txt": b"PK\x03\x04 nested zip",
+            "valorant_porting/helper.py": b"MZ\x90\x00 native binary",
+            "valorant_porting/icon": b"\x89PNG\r\n\x1a\n image",
+            "valorant_porting/font.bin": b"OTTO font",
+            "valorant_porting/../escape.py": b"",
+            "valorant_porting/scene.data": b"BLENDER-v400",
+        })
+        errors = check.check_release(self.folder)
+        for expected in ("nested archive", "native binary", "unreviewed image", "font", "unsafe path",
+                         "unreviewed .blend"):
+            self.assertTrue(any(expected in e for e in errors), (expected, errors))
+
+    def test_checksums_must_match(self):
+        self.zip_with({"valorant_porting/__init__.py": ""})
+        self.write_sums(self.folder)
+        self.assertEqual([], check.check_release(self.folder))
+        self.zip_with({"valorant_porting/__init__.py": "changed"})
+        self.assertTrue(any("checksum" in e for e in check.check_release(self.folder)))
+
+    def test_requires_license_files(self):
+        self.zip_with({"valorant_porting/__init__.py": "bl_info = {}"}, license=False)
+        self.write_sums(self.folder)
+        self.assertIn("ValorantPorting-Blender-1.0.0.zip: no license file", check.check_release(self.folder))
+
+        self.zip_with({"valorant_porting/__init__.py": "bl_info = {}"})
+        (self.folder / "ValorantPorting.exe").write_bytes(self.bundle(["ValorantPorting.dll"]))
+        self.write_sums(self.folder)
+        errors = check.check_release(self.folder)
+        self.assertIn("LICENSE.txt: missing next to ValorantPorting.exe", errors)
+        self.assertIn("THIRD-PARTY-NOTICES.txt: missing next to ValorantPorting.exe", errors)
+
+        (self.folder / "LICENSE.txt").write_text("GNU GENERAL PUBLIC LICENSE", encoding="utf-8")
+        (self.folder / "THIRD-PARTY-NOTICES.txt").write_text("Third-party notices", encoding="utf-8")
+        self.write_sums(self.folder)
+        self.assertEqual([], check.check_release(self.folder))
+
+    def test_app_bundle_allowlist_and_embedded_images(self):
+        icon = (ROOT / "app/ValorantPorting/ValorantPorting.ico").read_bytes()
+        count = struct.unpack_from("<H", icon, 4)[0]
+        size, offset = struct.unpack_from("<II", icon, 6 + 16 * (count - 1) + 8)
+        frame = icon[offset:offset + size]
+        kofi = (ROOT / "app/ValorantPorting/Resources/KoFi.png").read_bytes()
+        app = self.folder / "ValorantPorting.exe"
+
+        app.write_bytes(self.bundle(["ValorantPorting.dll", "Newtonsoft.Json.dll"], apphost=frame, dll=kofi))
+        self.assertEqual([], check.check_app(app))
+
+        app.write_bytes(self.bundle(["ValorantPorting.dll", "oo2core_9_win64.dll"]))
+        self.assertTrue(any("unexpected bundled file" in e for e in check.check_app(app)))
+
+        foreign = b"\x89PNG\r\n\x1a\n" + b"game texture" + b"IEND\xaeB`\x82"
+        app.write_bytes(self.bundle(["ValorantPorting.dll"], dll=foreign))
+        self.assertTrue(any("unreviewed embedded image" in e for e in check.check_app(app)))
+        app.write_bytes(self.bundle(["ValorantPorting.dll"], apphost=b"\xff\xd8\xff\xe0\x00\x10JFIF\x00"))
+        self.assertTrue(any("unreviewed embedded image" in e for e in check.check_app(app)))
+
+        app.write_bytes(b"MZ not a bundle")
+        self.assertTrue(check.check_app(app))
+
+    @unittest.skipUnless((ROOT / "dist" / "ValorantPorting.exe").is_file(), "no local build in dist/")
+    def test_built_app_passes(self):
+        self.assertEqual([], check.check_app(ROOT / "dist" / "ValorantPorting.exe"))
+
+
+if __name__ == "__main__":
+    unittest.main()

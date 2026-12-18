@@ -1,0 +1,70 @@
+<p align="center">
+  <img src="docs/images/logo.png" width="96" alt="Valorant Porting logo">
+</p>
+
+<h1 align="center">Valorant Porting</h1>
+
+<p align="center">A Windows app and Blender add-on that export assets from your local Valorant installation to Blender.</p>
+
+<p align="center">
+  <a href="https://github.com/hohigamer/Valorant-Porting-V2/actions/workflows/build.yml"><img src="https://github.com/hohigamer/Valorant-Porting-V2/actions/workflows/build.yml/badge.svg" alt="Build status"></a>
+  <a href="https://github.com/hohigamer/Valorant-Porting-V2/releases/latest"><img src="https://img.shields.io/github/v/release/hohigamer/Valorant-Porting-V2?label=release" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-informational" alt="Windows 10 or 11">
+  <img src="https://img.shields.io/badge/Blender-4.0%20to%205.3-informational" alt="Tested with Blender 4.0 to 5.3">
+</p>
+
+<p align="center">
+  <img src="docs/images/home.png" width="800" alt="Valorant Porting home screen">
+</p>
+
+Valorant Porting is an independent community tool. It is not made, endorsed or supported by Riot Games.
+
+**No game assets are included or distributed.** The app reads the game files of the Valorant copy installed on your computer. Everything you export stays on your machine and remains the property of Riot Games.
+
+## Features
+
+- Browse agents, weapon skins, melee skins, gun buddies, sprays, ability props and maps from your installed game
+- Pick a variant and send it to Blender with its materials, or queue several exports
+- Import full maps through USD (Blender 4.1 or newer)
+- Rig characters with a Normal (FK) or Tasty (IK/FK) rig
+- Install and update the add-on for one or several Blender versions from the app
+
+<p align="center">
+  <img src="docs/images/blender.png" width="800" alt="Blender installations page">
+</p>
+
+## Requirements
+
+- Windows 10 or 11, x64, with the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) and the [Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist)
+- [Blender](https://www.blender.org/download/) 4.0 to 5.3 (tested versions)
+- Valorant installed locally
+
+## Getting started
+
+1. Download `ValorantPorting.exe` from the [latest release](https://github.com/hohigamer/Valorant-Porting-V2/releases/latest), or [build it](docs/developer/building.md). The app installs the Blender add-on for you.
+2. Run the app. The setup assistant finds or asks for your Valorant `Paks` folder, and asks for the game's AES key, which Valorant Porting does not include.
+3. On the **Blender** page, add your Blender installation to install the add-on.
+4. Pick an asset and send it to Blender.
+
+The app downloads the mappings for your game version and the Oodle decompression library at runtime. See [Getting started](docs/user/getting-started.md) for details.
+
+## Documentation
+
+- [Getting started](docs/user/getting-started.md) and [Using the app](docs/user/workspace.md)
+- [Building](docs/developer/building.md), [Architecture](docs/developer/architecture.md), [Testing](docs/developer/testing.md), [Releasing](docs/developer/releasing.md)
+- [App ↔ add-on protocol](docs/developer/protocol.md)
+- [Contributing](CONTRIBUTING.md) and [Changelog](CHANGELOG.md)
+
+## Help and feedback
+
+Check the [troubleshooting tips](docs/user/getting-started.md#troubleshooting) first. To report a bug or suggest an improvement, open an [issue](https://github.com/hohigamer/Valorant-Porting-V2/issues). Please report security problems privately, as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+Valorant Porting is free software, released under the [GNU General Public License v3.0 or later](LICENSE) (`GPL-3.0-or-later`). Parts that come from GPL-3.0 projects, such as the Tasty rig from FortnitePorting, stay under their own terms.
+
+Valorant Porting started from [ValorantPorting](https://github.com/Ka1serM/ValorantPorting), with code inspired by [FModel](https://github.com/4sval/FModel), [MercuryCommons](https://github.com/FortniteCentral/MercuryCommons) and [FortnitePorting](https://github.com/h4lfheart/FortnitePorting). Credits and third-party licenses are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); releases include them as `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`.
+
+## Legal
+
+Valorant and Riot Games are trademarks or registered trademarks of Riot Games, Inc. This project is not affiliated with or endorsed by Riot Games. Use it only with game files you own, for personal use, and do not redistribute exported content. Respect Riot Games' [Terms of Service](https://www.riotgames.com/en/terms-of-service) and [Legal Jibber Jabber](https://www.riotgames.com/en/legal) policy.

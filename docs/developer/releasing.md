@@ -1,0 +1,75 @@
+# Releasing
+
+## Version
+
+The app and the main add-on share the version in `VERSION`. The standalone rig add-on keeps its own `bl_info` version.
+
+1. `./tools/set-version.ps1 X.Y.Z` updates `VERSION`, the add-on `bl_info` and `blender_manifest.toml`.
+2. Add a section to `CHANGELOG.md`.
+3. Commit and push to `main`.
+4. In GitHub Actions, run the **Build** workflow manually with **release** checked. It builds, runs every check and publishes `vX.Y.Z` with the contents of `dist/`.
+
+`tools/build.ps1` refuses to build when the versions disagree.
+
+## What may be published
+
+The repository and releases contain source code, the app executable, the add-on zips and checksums. They must never contain:
+
+- game archives or assets (`.pak`, `.utoc`, `.ucas`, `.uasset`, `.umap`, …) or mappings (`.usmap`);
+- content extracted from the game: meshes, textures, audio, animations, maps, renders or screenshots showing game artwork;
+- the Oodle library or any other unreviewed native binary;
+- personal files and paths.
+
+Being needed by the app does not make a file redistributable.
+
+## Leak check
+
+`tools/check_package.py` enforces these rules:
+
+- `python tools/check_package.py dist` allows only the release files in the folder (the app, the add-on zips, `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt` and `SHA256SUMS.txt`) and checks that `SHA256SUMS.txt` matches them. The app must have both license files next to it, and every add-on zip must contain a license.
+  - **Add-on zips**: rejects any entry that is a game file, extracted content, a DLL or executable, an Oodle binary, a nested archive, an image, a font, a file under a game or data folder, or an unsafe path (absolute, `..`, duplicate). Files are recognised by their content as well as their name, so a renamed file is still caught.
+  - **App**: reads the single-file bundle of `ValorantPorting.exe`. Only the assemblies listed in `BUNDLED_FILES` may be bundled, and the only images allowed in the executable and in `ValorantPorting.dll` are the frames of `app.ico` and the Ko-fi logo.
+- **AES keys**: any `0x` followed by 64 hexadecimal characters, in ASCII or UTF-16, is rejected in the repository, the add-on zips, the executable and `ValorantPorting.dll`. The app does not ship the game's key; users enter it. `CUE4Parse.dll` is not scanned for keys, because its upstream code contains keys for other games that Valorant Porting does not use (see [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)).
+- `python tools/check_package.py --repo` applies the same rules to every file Git would publish. Binaries are allowed only when their SHA-256 matches `REVIEWED_REPO_BINARIES` or `REVIEWED_BLENDS`, and unexpectedly large files are rejected.
+
+`tools/build.ps1` and the CI workflow fail when either check fails. Add-on zips are built from the allowlist in `tools/package_addons.py`, so a stray file in an add-on folder also fails the build.
+
+When a dependency update adds an assembly to the app, check its license, add it to [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md) and then to `BUNDLED_FILES`. When an app image changes, update its hash in `REVIEWED_REPO_BINARIES`.
+
+## Licenses
+
+Valorant Porting is GPL-3.0-or-later. Each release ships:
+
+- `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt` next to the app. `tools/release_notices.py` writes them during the build: the notices contain [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md), the copyright notice and license of every NuGet package and native library bundled in the executable, and CUE4Parse's `LICENSE` and `NOTICE`. A new package with an unreviewed license or no copyright notice fails the build: review it, then add it to `OVERRIDES` in the script.
+- `LICENSE` and `THIRD-PARTY-NOTICES.md` inside both add-on zips, next to the rig's own copy of the GPL-3.0 text (`LICENSE-FortnitePorting`).
+
+The GPL requires the matching source code. Publish every release from a tag of this public repository, and give the CUE4Parse submodule commit in the release notes: GitHub's automatic source archives do not include submodules.
+
+## Oodle
+
+The app never ships Oodle. On first use it downloads `oodle-data-shared.dll` from the OodleUE release used by CUE4Parse and only keeps it if its SHA-256 matches `OodleSha256` in `CUE4ParseViewModel.cs`. After updating the CUE4Parse submodule, if `tests/tools/test_pins.py` fails because the OodleUE release changed, download the new archive, hash `bin/oodle-data-shared.dll` and update the constant and its comment.
+
+## Blender files
+
+A `.blend` can pack images, fonts and sounds, and records file paths of the machine that saved it. Each shipped `.blend` is therefore pinned by SHA-256 in `REVIEWED_BLENDS`. After changing one:
+
+1. Remove anything that is not needed, then save with *File > Clean Up > Purge Unused Data*.
+2. Audit it:
+   ```powershell
+   blender --background --factory-startup FILE.blend --python-exit-code 1 --python tests/blender/audit_blend.py -- AllowedImage.png
+   ```
+   The script fails on packed fonts, sounds, movies, linked libraries and images not listed after `--`.
+3. Run the Blender smoke tests ([Testing](testing.md)).
+4. Update the hash in `REVIEWED_BLENDS`.
+
+Only `Noise.png` is packed, in `VP_Materials.blend`.
+
+## Release checklist
+
+- [ ] `sixlabors.lic` is present and not expired, and the build does not print the ImageSharp warning ([Building](building.md#cue4parse-build-settings)). The CI release job refuses to publish when the `SIXLABORS_LICENSE` secret is not set.
+- [ ] `python tools/check_package.py --repo` passes
+- [ ] Tests pass ([Testing](testing.md))
+- [ ] `./tools/build.ps1` passes and `dist/` holds only the expected files
+- [ ] `CHANGELOG.md` is up to date
+- [ ] The release is made from a tag, and its notes give the CUE4Parse commit
+- [ ] The app starts on a clean profile and shows the game-files step

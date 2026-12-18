@@ -1,0 +1,1128 @@
+﻿using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using CUE4Parse_Conversion;
+using CUE4Parse_Conversion.Meshes;
+using CUE4Parse_Conversion.Options;
+using CUE4Parse_Conversion.Textures;
+using CUE4Parse.UE4.Assets.Exports;
+using CUE4Parse.UE4.Assets.Exports.Component.StaticMesh;
+using CUE4Parse.UE4.Assets.Exports.Material;
+using CUE4Parse.UE4.Assets.Exports.SkeletalMesh;
+using CUE4Parse.UE4.Assets.Exports.StaticMesh;
+using CUE4Parse.UE4.Assets.Exports.Texture;
+using CUE4Parse.UE4.Assets.Objects;
+using CUE4Parse.UE4.Objects.Core.Math;
+using CUE4Parse.UE4.Objects.Engine;
+using CUE4Parse.UE4.Objects.UObject;
+using CUE4Parse.Utils;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using SkiaSharp;
+using ValorantPorting.AppUtils;
+
+namespace ValorantPorting.Export;
+
+public static partial class ExportHelpers
+{
+    internal static readonly AsyncLocal<CancellationToken> JobToken = new();
+    // One export task per output file: the same texture is often referenced by several
+    // materials, and exporting it twice in parallel made the writes collide (file in use).
+    private static readonly ConcurrentDictionary<string, Lazy<Task>> PendingExports = new(StringComparer.OrdinalIgnoreCase);
+
+    // Reuse only files successfully written by this process; old files may belong to another patch.
+    private static readonly HashSet<string> CompletedExports = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly object ExportCacheLock = new();
+    private static readonly Dictionary<string, CachedExport> PersistentExports = new(StringComparer.OrdinalIgnoreCase);
+    private static bool _persistentExportCacheLoaded;
+    private static bool _persistentExportCacheDirty;
+    private static long _persistentExportCacheRevision;
+
+    private sealed class CachedExport
+    {
+        public string Fingerprint { get; set; } = string.Empty;
+        public Dictionary<string, long> OutputLengths { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static readonly ExportOptions ExportOptions = new(
+        meshFormat: EMeshFormat.ActorX,
+        meshQuality: EMeshQuality.Highest,
+        texturePlatform: ETexturePlatform.DesktopMobile,
+        textureFormat: ETextureFormat.Png,
+        exportMaterials: false,
+        exportMorphTargets: false,
+        socketFormat: ESocketFormat.None);
+    
+    // Main data asset of the export in progress, captured when it starts so that clicking
+    // another item in the UI meanwhile cannot mix two assets. Exports never run concurrently.
+    private static UObject MainAsset = null!;
+    private static EAssetType CurrentAssetType;
+
+    public static void BeginExport(UObject mainAsset, EAssetType assetType)
+    {
+        MainAsset = mainAsset;
+        CurrentAssetType = assetType;
+    }
+
+    public static void GunBuddy(List<ExportPart> exportParts, UObject asset)
+    {
+        if (asset.TryGetValue(out UObject charm, "Charm"))
+        {
+            if (charm is UStaticMesh staticMesh)
+            {
+                SMesh(staticMesh, exportParts);
+            }
+            else if (charm is USkeletalMesh skeletalMesh)
+            {
+                Mesh(skeletalMesh, exportParts);
+            }
+        }
+    }
+
+    public static List<UObject> AbilityMeshComponents(UObject equippable)
+    {
+        foreach (var propertyName in new[] { "Mesh3P", "Mesh1P" })
+        {
+            if (equippable.TryGetValue(out UObject component, propertyName) && HasAbilityMesh(component))
+                return new List<UObject> { component };
+        }
+
+        if (equippable.TryGetValue(out UObject[]? components, "Meshes") && components is not null)
+            return components.Where(HasAbilityMesh).ToList();
+
+        return new List<UObject>();
+    }
+
+    private static bool HasAbilityMesh(UObject component) =>
+        component is USkeletalMesh or UStaticMesh ||
+        component.TryGetValue(out USkeletalMesh? _, "SkeletalMesh") ||
+        component.TryGetValue(out UStaticMesh? _, "StaticMesh");
+
+    public static void AbilityProp(List<ExportPart> exportParts, UObject equippable)
+    {
+        foreach (var component in AbilityMeshComponents(equippable))
+        {
+            if (component is USkeletalMesh skeletalMesh)
+            {
+                var partIndex = Mesh(skeletalMesh, exportParts);
+                if (partIndex >= 0) ApplyAbilityMaterialOverrides(component, exportParts[partIndex]);
+            }
+            else if (component is UStaticMesh staticMesh)
+            {
+                var partIndex = SMesh(staticMesh, exportParts);
+                if (partIndex >= 0) ApplyAbilityMaterialOverrides(component, exportParts[partIndex]);
+            }
+            else if (component.TryGetValue(out USkeletalMesh? skeletalComponentMesh, "SkeletalMesh"))
+            {
+                var partIndex = Mesh(skeletalComponentMesh, exportParts);
+                if (partIndex >= 0) ApplyAbilityMaterialOverrides(component, exportParts[partIndex]);
+            }
+            else if (component.TryGetValue(out UStaticMesh? staticComponentMesh, "StaticMesh"))
+            {
+                var partIndex = SMesh(staticComponentMesh, exportParts);
+                if (partIndex >= 0) ApplyAbilityMaterialOverrides(component, exportParts[partIndex]);
+            }
+        }
+    }
+
+    private static void ApplyAbilityMaterialOverrides(UObject component, ExportPart part)
+    {
+        foreach (var propertyName in new[] { "MaterialOverrides", "OverrideMaterials" })
+        {
+            if (!component.TryGetValue(out UMaterialInstanceConstant[]? overrides, propertyName) ||
+                overrides is not { Length: > 0 })
+                continue;
+            OverrideMaterials(overrides, part.OverrideMaterials);
+            return;
+        }
+    }
+    
+    private static void AddFullCharacter(UObject asset, List<ExportPart> parts)
+    {
+        var game = AppVM.CUE4ParseVM;
+        foreach (var mesh in CharacterMeshes.Resolve(game, MainAsset, asset))
+        {
+            JobToken.Value.ThrowIfCancellationRequested();
+            var index = Mesh(mesh, parts);
+            if (index < 0) continue;
+            if (mesh.TryGetValue(out UMaterialInstanceConstant[] overrides, "MaterialOverrides"))
+                OverrideMaterials(overrides, parts[index].OverrideMaterials);
+            var count = CharacterMeshes.FaceCount(mesh);
+            AppLog.Information($"Selected {mesh.Name} · {mesh.ReferenceSkeleton.FinalRefBoneInfo.Length} bones · {count} facial joints");
+            if (count < 50)
+                AppLog.Warning($"{mesh.Name} has a limited facial hierarchy. Keeping all available bones.");
+            return;
+        }
+        throw new InvalidDataException("No usable full-body character mesh was found.");
+    }
+
+    public static void Character(List<ExportPart> exportParts, UObject asset,
+        ECharacterPerspective perspective)
+    {
+        var components = new List<UObject>();
+        //1P Mesh
+        if (perspective is ECharacterPerspective.Both or ECharacterPerspective.FirstPerson)
+        {
+            if (asset.TryGetValue(out UObject meshOverlay1P, "MeshOverlay1P") &&
+                meshOverlay1P.Properties.Count >= 2)
+            {
+                components.Add(meshOverlay1P);
+            }
+            else if (asset.TryGetValue(out UObject mesh1P, "Mesh1P"))
+            {
+                components.Add(mesh1P);
+            }
+        }
+        if (perspective is ECharacterPerspective.Both or ECharacterPerspective.ThirdPerson)
+            AddFullCharacter(asset, exportParts);
+
+        if (AppSettings.Current.ImportAgentTools)
+        {
+            foreach (var propertyName in new[] { "AbilityMesh", "AbilityToolMesh", "GadgetMesh",
+                         "SignatureMesh", "WeaponMesh", "UtilityMesh", "DeviceMesh" })
+            {
+                if (asset.TryGetValue(out UObject toolMesh, propertyName))
+                    components.Add(toolMesh);
+            }
+        }
+        foreach (var component in components)
+        {
+            if (component.TryGetValue(out USkeletalMesh skelMesh, "SkeletalMesh"))
+            {
+                var partIndex = Mesh(skelMesh, exportParts);
+                if (partIndex < 0) continue;
+                if (skelMesh.TryGetValue(out UMaterialInstanceConstant[] materialOverrides, "MaterialOverrides"))
+                    OverrideMaterials(materialOverrides, exportParts[partIndex].OverrideMaterials);
+            }
+        }
+    }
+    
+    
+    public static void Weapon(List<ExportPart> exportParts, UObject style)
+    {
+        var mainAsset = MainAsset;
+        var levelTuple = GetHighestLevel();
+        //gun mesh (falls back to the base gun mesh when no level overrides it)
+        var gunIndex = Mesh(levelTuple.Item1 ?? GetBaseWeapon(), exportParts);
+        if (gunIndex < 0)
+        {
+            AppLog.Warning("The weapon body mesh could not be exported.");
+            return;
+        }
+        var gunPart = exportParts[gunIndex];
+        if (levelTuple.Item2 != null) OverrideMaterials(levelTuple.Item2, gunPart.OverrideMaterials);
+
+        //handle style materials for gun mesh
+        var handledStyle = style != null ? HandleStyle(style) : null;
+        //get 3P overwrites for 1P gun because riot games ;-;
+        var styleGunMaterials = handledStyle?.GetOrDefault("3p Material Overrides", Array.Empty<UMaterialInstanceConstant>())
+                                ?? Array.Empty<UMaterialInstanceConstant>();
+        if (handledStyle != null)
+            OverrideMaterials(styleGunMaterials, gunPart.StyleMaterials);
+
+        //mag mesh
+        var magIndex = SMesh(levelTuple.Item4 ?? GetMagMesh(), exportParts);
+        if (magIndex >= 0)
+        {
+            var magPart = exportParts[magIndex];
+            if (levelTuple.Item2 != null) OverrideMaterials(levelTuple.Item2, magPart.OverrideMaterials);
+
+            //handle style materials for mag mesh
+            if (handledStyle != null)
+            {
+                var magOverrides = handledStyle.GetOrDefault("3pMagazineMaterial Overrides", Array.Empty<UMaterialInstanceConstant>());
+                if (magOverrides.Length == 0)
+                    magOverrides = handledStyle.GetOrDefault("1pMagazine MaterialOverrides", Array.Empty<UMaterialInstanceConstant>());
+                if (magOverrides.Length == 0)
+                    magOverrides = styleGunMaterials;
+                OverrideMaterials(magOverrides, magPart.StyleMaterials);
+            }
+
+            //attach mag to gun body
+            gunPart.Attatchments.Add(new ExportAttatchment
+            {
+                BoneName = "Magazine_Main",
+                AttatchmentName = magPart.MeshName
+            });
+        }
+
+        //attachment (scope & silencer)
+        if (mainAsset.TryGetValue(out UScriptMap attachmentOverrides, "AttachmentOverrides"))
+        {
+            var attachmentTuple = GetWeaponAttatchments(attachmentOverrides);
+            for (var i = 0; i < attachmentTuple.Item2.Length; i++)
+            {
+                // GetWeaponAttatchments always returns fixed-size-2 arrays even when a weapon only
+                // has one real attachment (e.g. Operator-class scopes with no silencer slot) - the
+                // unfilled slot has a null mesh and must be skipped entirely, or exportParts.Last()
+                // silently stays pointed at the previous real attachment and gets its materials
+                // overwritten by this phantom entry's fallback (confirmed via diagnostic log: the
+                // sniper scope's correct materials were immediately overwritten by the main body's).
+                if (attachmentTuple.Item2[i] == null) continue;
+
+                var attachmentIndex = Mesh(attachmentTuple.Item2[i], exportParts);
+                if (attachmentIndex < 0) continue;
+                var attachmentPart = exportParts[attachmentIndex];
+                gunPart.Attatchments.Add(new ExportAttatchment
+                {
+                    BoneName = attachmentTuple.Item1[i],
+                    AttatchmentName = attachmentPart.MeshName
+                });
+                if (attachmentTuple.Item3[i] != null) OverrideMaterials(attachmentTuple.Item3[i], attachmentPart.OverrideMaterials);
+                
+                                //handle attachment style mats
+                if (style != null)
+                {
+                    bool foundAttachmentMats = false;
+                    
+                    //scope, muzzle
+                    string[] matNames = { "3p MaterialOverrides", "1p MaterialOverrides" };
+                    foreach (var matName in matNames)
+                    {
+                        var styleAttachmentMats = GetStyleAttatchmentMats(style, matName, attachmentTuple.Item1[i]);
+                        if (styleAttachmentMats != null)
+                        {
+                            OverrideMaterials(styleAttachmentMats, attachmentPart.StyleMaterials);
+                            foundAttachmentMats = true;
+                        }
+                    }
+
+                    // Fallback: some skins store all chroma materials (gun + attachments) in the main chroma CDO
+                    if (!foundAttachmentMats && styleGunMaterials.Length > 0)
+                        OverrideMaterials(styleGunMaterials, attachmentPart.StyleMaterials);
+                }
+            }
+        }
+    }
+    
+    public static UObject? HandleStyle(UObject style)
+    {
+        if (style is not UBlueprintGeneratedClass bpGnCast) return null;
+        var styleClassDefaultObject = bpGnCast.ClassDefaultObject.Load();
+        if (styleClassDefaultObject != null && styleClassDefaultObject.TryGetValue(out UBlueprintGeneratedClass attachmentOverrides, "EquippableSkinChroma"))
+            return attachmentOverrides.ClassDefaultObject.Load();
+        return null;
+    }
+
+    public static Tuple<USkeletalMesh, UMaterialInstanceConstant[], UMaterialInstanceConstant[], UStaticMesh>
+        GetHighestLevel()
+    {
+        var mainAsset = MainAsset;
+        // 
+        USkeletalMesh highestMeshUsed = null;
+        UMaterialInstanceConstant[] highestWeapMaterialUsed = { };
+        UMaterialInstanceConstant[] highestMagMaterialUsed = { };
+        UStaticMesh highestMagMeshUsed = null;
+        //
+        if (!mainAsset.TryGetValue(out UBlueprintGeneratedClass[] levels, "Levels"))
+            levels = Array.Empty<UBlueprintGeneratedClass>();
+        for (var i = 0; i < levels.Length; i++)
+        {
+            var activeO = levels[i];
+            var cdoLo = activeO?.ClassDefaultObject?.Load();
+            UBlueprintGeneratedClass localUob;
+            if (cdoLo != null && cdoLo.TryGetValue(out localUob, "SkinAttachment") &&
+                localUob?.ClassDefaultObject?.Load() is { } ready)
+            {
+                ready.TryGetValue(out USkeletalMesh cosmeticMesh, "Weapon 1P Cosmetic");
+                ready.TryGetValue(out USkeletalMesh actualWeaponMesh, "Weapon 1P");
+                ready.TryGetValue(out USkeletalMesh newMesh, "NewMesh");
+
+                // Default true = safe fallback (matches old baseline) if we can't read bone data at all.
+                bool cosmeticLooksLikeAWeapon = true;
+
+                // Real gun-mechanism bone names confirmed present on every tested weapon mesh
+                // (Cyberknight, Revolver Lv2 Edge, Daedalus) and absent on the Aquarium2 fish mesh.
+                // "Magazine_Main" (the original guess) never actually exists on any of these meshes -
+                // that's why both attempt 2a and 2b failed no matter which way the default was flipped.
+                string[] weaponIndicatorBones = { "Muzzle", "Mag_Holder", "Hammer", "Gun_Buddy", "Magazine_Extra" };
+
+                if (cosmeticMesh?.ReferenceSkeleton?.FinalRefBoneInfo is { Length: > 0 } bones)
+                    cosmeticLooksLikeAWeapon = bones.Any(bone =>
+                        weaponIndicatorBones.Contains(bone.Name.Text, StringComparer.OrdinalIgnoreCase));
+
+                USkeletalMesh localMeshUsed = CurrentAssetType == EAssetType.Melee || cosmeticLooksLikeAWeapon
+                    ? (cosmeticMesh ?? actualWeaponMesh ?? newMesh)
+                    : (actualWeaponMesh ?? newMesh ?? cosmeticMesh);
+                if (localMeshUsed != null) highestMeshUsed = localMeshUsed;
+                ready.TryGetValue(out UMaterialInstanceConstant[] localMatUsed, "1p MaterialOverrides");
+                if (localMatUsed != null) highestWeapMaterialUsed = localMatUsed;
+                ready.TryGetValue(out UMaterialInstanceConstant[] magOverrides, "1pMagazine MaterialOverrides");
+                if (magOverrides != null) highestMagMaterialUsed = magOverrides;
+                ready.TryGetValue(out UStaticMesh magMesh, "Magazine 1P", "SpeedLoader");
+                if (magMesh != null) highestMagMeshUsed = magMesh;
+            }
+        }
+
+        return Tuple.Create(highestMeshUsed, highestWeapMaterialUsed, highestMagMaterialUsed, highestMagMeshUsed);
+    }
+    
+    
+    
+    public static USkeletalMesh GetBaseWeapon()
+    {
+        var mainAsset = MainAsset;
+        if (mainAsset.TryGetValue(out UBlueprintGeneratedClass equippable, "Equippable"))
+        {
+            var classDefaultObject = equippable?.ClassDefaultObject?.Load();
+            if (classDefaultObject != null && classDefaultObject.TryGetValue(out UBlueprintGeneratedClass localEqippable, "Equippable"))
+            {
+                var loadedEquippable = localEqippable?.ClassDefaultObject?.Load();
+                if (loadedEquippable != null && loadedEquippable.TryGetValue(out UObject objectReturn, "Mesh1P") &&
+                    objectReturn.TryGetValue(out USkeletalMesh skeletalMesh, "SkeletalMesh"))
+                    return skeletalMesh;
+            }
+        }
+        return null;
+    }
+
+    // for some reason the mag mash is not in the properties here so gotta load all exports
+    public static UStaticMesh GetMagMesh()
+    {
+        var mainAsset = MainAsset;
+        if (mainAsset.TryGetValue(out UBlueprintGeneratedClass equippable, "Equippable"))
+        {
+            var classDefaultObject = equippable?.ClassDefaultObject?.Load();
+            if (classDefaultObject != null && classDefaultObject.TryGetValue(out UObject localEquippable, "Equippable") && localEquippable != null)
+            {
+                var mainObjectExports = AppVM.CUE4ParseVM.Provider.LoadPackageObjects(localEquippable.GetPathName().Substring(0, localEquippable.GetPathName().LastIndexOf(".")));
+                foreach (var export in mainObjectExports)
+                    if (export.Name.Contains("Magazine_1P") && export.TryGetValue(out UStaticMesh staticMesh, "StaticMesh"))
+                        return staticMesh;
+            }
+        }
+        return null;
+    }
+    
+    public static Tuple<string[], USkeletalMesh[], UMaterialInstanceConstant[][], string[]> GetWeaponAttatchments(
+        UScriptMap scriptMap)
+    {
+        // initializer for return tuple stuff
+        var fullSockets = new string[2];
+        var fullOverrideMaterials = new UMaterialInstanceConstant[2][];
+        var meshes = new USkeletalMesh[2];
+        var paramNames = new string[2];
+        //  loop 
+        foreach (var scriptMapVariable in scriptMap.Properties)
+        {
+            if (scriptMapVariable.Value?.GenericValue is not FSoftObjectPath scriptMapValue) continue;
+            if (!scriptMapValue.TryLoad(out var loaded) || loaded is not UBlueprintGeneratedClass valueLoaded) continue;
+            var classDefaultObject = valueLoaded.ClassDefaultObject.Load();
+            if (classDefaultObject == null) continue;
+
+            string[] scope = { "1pReflexMesh", "MaterialOverrides", "Reflex" };
+            string[] silencer = { "1p Mesh", "3p MaterialOverrides", "Barrel" };
+            var currentAttatchList = new List<List<string>>();
+            currentAttatchList.Add(new List<string>(scope));
+            currentAttatchList.Add(new List<string>(silencer));
+            // 
+            for (var i = 0; i < currentAttatchList.Count; i++)
+            {
+                var currentAttach = currentAttatchList[i];
+                classDefaultObject.TryGetValue(out USkeletalMesh localMesh, currentAttach[0]);
+                classDefaultObject.TryGetValue(out UMaterialInstanceConstant[] localmat, currentAttach[1]);
+                if (localMesh == null) continue;
+                fullSockets[i] = currentAttach[2];
+                meshes[i] = localMesh;
+                fullOverrideMaterials[i] = localmat;
+                paramNames[i] = currentAttach[1];
+            }
+        }
+
+        return Tuple.Create(fullSockets, meshes, fullOverrideMaterials, paramNames);
+    }
+
+    public static UMaterialInstanceConstant[] GetStyleAttatchmentMats(UObject style, string paramName, string socketName)
+    {
+        if (style is not UBlueprintGeneratedClass bpGnCast) return null;
+        var styleClassDefaultObject = bpGnCast.ClassDefaultObject.Load();
+        if (styleClassDefaultObject == null) return null;
+        
+        // Try the drilled chroma CDO first (matches HandleStyle()'s proven-correct precedence
+        // for the gun body itself); raw style CDO as fallback. The raw CDO can carry valid but
+        // wrong inherited/default attachment data that would otherwise match before the real
+        // chroma-specific data ever gets checked.
+        var sources = new List<UObject>();
+        if (styleClassDefaultObject.TryGetValue(out UBlueprintGeneratedClass chromaBp, "EquippableSkinChroma"))
+        {
+            var chromaCdo = chromaBp.ClassDefaultObject.Load();
+            if (chromaCdo != null)
+                sources.Add(chromaCdo);
+        }
+        sources.Add(styleClassDefaultObject);
+        
+        // Try multiple property name variants (skins use different naming conventions)
+        var paramNamesToTry = new List<string> { paramName };
+        if (paramName == "3p MaterialOverrides")
+        {
+            paramNamesToTry.Add("MaterialOverrides");
+            paramNamesToTry.Add("3p Material Overrides");
+        }
+        else if (paramName == "1p MaterialOverrides")
+        {
+            paramNamesToTry.Add("1p Material Overrides");
+        }
+        
+
+        foreach (var source in sources)
+        {
+            if (!source.TryGetValue(out UScriptMap styleAttachmentOverrides, "AttachmentOverrides"))
+            {
+                continue;
+            }
+
+
+            foreach (var scriptMapVariable in styleAttachmentOverrides.Properties)
+            {
+                if (scriptMapVariable.Value?.GenericValue is not FSoftObjectPath scriptMapValue) continue;
+                if (!scriptMapValue.TryLoad(out var loaded) || loaded is not UBlueprintGeneratedClass valueLoaded) continue;
+                var classDefaultObject = valueLoaded.ClassDefaultObject.Load();
+                if (classDefaultObject == null) continue;
+
+                // Match attachment by socket name
+                string[] scope = { "1pReflexMesh", "MaterialOverrides", "Reflex" };
+                string[] silencer = { "1p Mesh", "3p MaterialOverrides", "Barrel" };
+                var checkList = new List<string[]> { scope, silencer };
+                
+                foreach (var check in checkList)
+                {
+                    // Mesh presence is informational only — a chroma-only override entry can
+                    // carry valid material data with no mesh reference at all (confirmed via
+                    // diagnostic log on Gaia/Ashen), so it must not gate the material lookup.
+                    if (check[2] == socketName)
+                    {
+                        foreach (var tryParamName in paramNamesToTry)
+                        {
+                            classDefaultObject.TryGetValue(out UMaterialInstanceConstant[] materials, tryParamName);
+                            if (materials != null && materials.Length > 0)
+                            {
+                                return materials;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+    
+    public static int Mesh(USkeletalMesh? skeletalMesh, List<ExportPart> exportParts)
+    {
+        if (skeletalMesh is null) return -1;
+        if (!skeletalMesh.TryConvert(out var convertedMesh, EMeshQuality.Highest)) return -1;
+        if (convertedMesh.LODs.Count <= 0) return -1;
+
+        var exportPart = new ExportPart();
+        exportPart.MeshPath = skeletalMesh.GetPathName();
+        exportPart.MeshName = skeletalMesh.Name + "_LOD0.ao";
+        Save(skeletalMesh);
+
+        var sections = convertedMesh.LODs[0].Sections;
+        for (var idx = 0; idx < sections.Length; idx++)
+        {
+            var section = sections[idx];
+
+            if (convertedMesh.GetMaterial(section)?.Material is not { } materialIndex || !materialIndex.TryLoad(out var material)) continue;
+
+            var exportMaterial = new ExportMaterial
+            {
+                MaterialName = material.Name,
+                SlotIndex = idx
+            };
+
+            if (material is UMaterialInstanceConstant materialInstance)
+            {
+                var (textures, scalars, vectors) = MaterialParameters(materialInstance);
+                exportMaterial.Textures = textures;
+                exportMaterial.Scalars = scalars;
+                exportMaterial.Vectors = vectors;
+                if (materialInstance.Parent != null)
+                    exportMaterial.ParentName = materialInstance.Parent.Name;
+            }
+
+            exportPart.Materials.Add(exportMaterial);
+        }
+
+        exportParts.Add(exportPart);
+        return exportParts.Count - 1;
+    }
+
+    public static int SMesh(UStaticMesh? staticMesh, List<ExportPart> exportParts)
+    {
+        if (staticMesh is null) return -1;
+        if (!staticMesh.TryConvert(out var convertedMesh, EMeshQuality.Highest)) return -1;
+        if (convertedMesh.LODs.Count <= 0) return -1;
+        var exportPart = new ExportPart();
+        exportPart.MeshPath = staticMesh.GetPathName();
+        exportPart.MeshName = staticMesh.Name + "_LOD0.mo";
+        Save(staticMesh);
+
+        var sections = convertedMesh.LODs[0].Sections;
+        for (var idx = 0; idx < sections.Length; idx++)
+        {
+            var section = sections[idx];
+
+
+            if (convertedMesh.GetMaterial(section)?.Material is not { } materialIndex || !materialIndex.TryLoad(out var material)) continue;
+
+            var exportMaterial = new ExportMaterial
+            {
+                MaterialName = material.Name,
+                SlotIndex = idx
+            };
+
+            if (material is UMaterialInstanceConstant materialInstance)
+            {
+                var (textures, scalars, vectors) = MaterialParameters(materialInstance);
+                exportMaterial.Textures = textures;
+                exportMaterial.Scalars = scalars;
+                exportMaterial.Vectors = vectors;
+                if(materialInstance.Parent != null)
+                    exportMaterial.ParentName = materialInstance.Parent.Name;
+            }
+
+            if (CurrentAssetType == EAssetType.Prop) PropBaseMaterial(material, exportMaterial);
+            exportPart.Materials.Add(exportMaterial);
+        }
+
+        exportParts.Add(exportPart);
+        return exportParts.Count - 1;
+    }
+
+    private static void PropBaseMaterial(UObject source, ExportMaterial output)
+    {
+        var seen = new HashSet<UObject>();
+        var current = source;
+        while (current is UMaterialInstanceConstant instance && seen.Add(current) &&
+               instance.Parent?.Load() is {} parent) current = parent;
+        if (current is not UMaterial root) return;
+        output.BlendMode = root.BlendMode.ToString();
+        var diffuseOnly = output.Textures.Count != 0;
+        if (output.Textures.Any(t => IsPrimaryDiffuse(t.Name, t.Value))) return;
+        foreach (var reference in root.ReferencedTextures)
+        {
+            if (reference?.Load() is not UTexture2D texture) continue;
+            var role = texture.Name.Split('_').Last().ToUpperInvariant() switch
+            {
+                "DF" or "D" or "BC" or "BASECOLOR" or "ALBEDO" or "DIFFUSE" => "Diffuse",
+                "NM" or "N" or "NORMAL" => "Normal",
+                "MRA" or "MRAE" => "MRA",
+                "ORM" => "ORM",
+                "ALPHA" or "OPACITY" or "MASK" => "Opacity",
+                _ => null
+            };
+            if (role == null || (diffuseOnly && role != "Diffuse") || IsOverlay(role, texture.Name)) continue;
+            if (role != "Diffuse" && output.Textures.Any(t => t.Name == role)) continue;
+            output.Textures.Add(new TextureParameter(role, texture.GetPathName()));
+            Save(texture);
+        }
+    }
+
+    public static void OverrideMaterials(UMaterialInstanceConstant[] overrides, List<ExportMaterial> exportMaterials)
+    {
+        if (overrides is null) return;
+        for (var i = 0; i < overrides.Length; i++)
+        {
+            var material = overrides[i];
+            if (material is null) continue;
+
+            try
+            {
+                var swapPath = material.GetOrDefault<FSoftObjectPath>("MaterialToSwap").AssetPathName.PlainText;
+                var exportMaterial = new ExportMaterial
+                {
+                    MaterialName = material.Name,
+                    SlotIndex = i,
+                    MaterialNameToSwap = string.IsNullOrEmpty(swapPath) ? string.Empty : swapPath.SubstringAfterLast(".")
+                };
+
+                if (material is UMaterialInstanceConstant materialInstance)
+                {
+                    var (textures, scalars, vectors) = MaterialParameters(materialInstance);
+                    exportMaterial.Textures = textures;
+                    exportMaterial.Scalars = scalars;
+                    exportMaterial.Vectors = vectors;
+                    if (material.Parent != null)
+                        exportMaterial.ParentName = material.Parent.Name;
+                }
+
+                exportMaterials.Add(exportMaterial);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Warning($"Skipped a material override due to an error: {ex.Message}");
+            }
+        }
+    }
+
+    public static (List<TextureParameter>, List<ScalarParameter>, List<VectorParameter>) MaterialParameters(UMaterialInstanceConstant materialInstance)
+    {
+        var textures = new List<TextureParameter>();
+        var scalars = new List<ScalarParameter>();
+        var vectors = new List<VectorParameter>();
+        
+        ParentMaterialInstanceParameters(materialInstance, textures, scalars, vectors);
+        return (textures, scalars, vectors);
+    }
+
+    // Mesh materials only. Spray exports have their own decal and mask resolver.
+    private static string TextureKey(string name) => Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9]", "");
+
+    private static bool IsOverlay(string parameter, string path)
+    {
+        static bool Overlay(string key) => key.Contains("decal") || key.Contains("overlay") ||
+            key.Contains("secondary") || key.Contains("backgrounddiffuse") || key.Contains("bgdiffuse");
+        return Overlay(TextureKey(parameter)) || Overlay(TextureKey(Path.GetFileNameWithoutExtension(path)));
+    }
+
+    public static bool IsPrimaryDiffuse(string parameter, string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || IsOverlay(parameter, path)) return false;
+        var key = TextureKey(parameter);
+        var stem = Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
+        if (key.Contains("detail") || stem.Contains("detail")) return false;
+        if (key is "diffuse" or "diffusea" or "albedo" or "basecolor" or "d" or "df" or "bc" or
+            "basecolormap" or "basecolortexture" or "diffusetexture" or "diffusemap" or
+            "albedotexture" or "albedomap" or "diffusetexturewithalphamask") return true;
+        return !Regex.IsMatch(key, "diffuse|albedo|color|normal|mask|opacity|rough|metal|emiss|specular") &&
+            stem.Split('_').Last() is "d" or "df" or "bc" or "basecolor" or "diffuse" or "albedo";
+    }
+
+    public static void ParentMaterialInstanceParameters(UMaterialInstanceConstant materialInstance, List<TextureParameter> textures, List<ScalarParameter> scalars, List<VectorParameter> vectors)
+    {
+        if (materialInstance == null) return;
+        foreach (var parameter in materialInstance.TextureParameterValues)
+        {
+            if (parameter == null) continue;
+            if (parameter.ParameterValue?.TryLoad(out UTexture2D texture) != true) continue;
+            var name = parameter.ParameterInfo.Name.PlainText;
+            if (IsOverlay(name, texture.Name)) continue;
+            var path = texture.GetPathName();
+            // Keep inherited diffuse candidates behind the child. Blender can reject
+            // missing files and black placeholders only after decoding the pixels.
+            if (textures.Any(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase) &&
+                (x.Value == path || !IsPrimaryDiffuse(name, path)))) continue;
+            textures.Add(new TextureParameter(name, path));
+            Save(texture);
+        }
+
+        foreach (var parameter in materialInstance.ScalarParameterValues)
+        {
+            if (parameter == null) continue;
+            if (scalars.Any(x => x.Name.Equals(parameter.Name))) continue;
+            scalars.Add(new ScalarParameter(parameter.ParameterInfo.Name.PlainText, parameter.ParameterValue));
+        }
+
+        foreach (var parameter in materialInstance.VectorParameterValues)
+        {
+            if (parameter == null) continue;
+            if (parameter.ParameterValue is null) continue;
+            if (vectors.Any(x => x.Name.Equals(parameter.Name))) continue;
+            vectors.Add(new VectorParameter(parameter.ParameterInfo.Name.PlainText, parameter.ParameterValue.Value));
+        }
+
+        if (materialInstance.Parent?.Load() is UMaterialInstanceConstant parent)
+            ParentMaterialInstanceParameters(parent, textures, scalars, vectors);
+    }
+
+    public static void Save(UObject obj)
+    {
+        JobToken.Value.ThrowIfCancellationRequested();
+        // Highest LOD is written without suffix: Name.psk / Name.pskx / Name.png
+        string[] extensions = obj switch
+        {
+            USkeletalMesh => ["psk", "pskx"],
+            UStaticMesh => ["pskx"],
+            UTexture2D => ["png", "hdr"],
+            _ => []
+        };
+        if (extensions.Length == 0) return;
+
+        var task = PendingExports.GetOrAdd(GetExportPath(obj, extensions[0]),
+            _ => new Lazy<Task>(() => Task.Run(() => Export(obj, extensions)), LazyThreadSafetyMode.ExecutionAndPublication));
+        _ = task.Value;
+    }
+
+    public static Task<string> ExportSprayTexture(UObject sprayData) => Task.Run(() =>
+    {
+        var source = ResolveSprayTexture(sprayData);
+        using var bitmap = source.Decode();
+        using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        // Keep the composited file separate from the raw diffuse and previously cached exports.
+        var path = GetExportPath(source.Color, "rgba.png");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temp = path + ".tmp";
+        try
+        {
+            using (var output = File.Create(temp)) png.SaveTo(output);
+            JobToken.Value.ThrowIfCancellationRequested();
+            File.Move(temp, path, true);
+        }
+        finally { File.Delete(temp); }
+        return path;
+    }, JobToken.Value);
+
+    public sealed record SprayTexture(UTexture2D Color, UTexture2D? Mask, UTexture2D? Icon)
+    {
+        public SKBitmap Decode()
+        {
+            SKBitmap Read(UTexture2D texture) => texture.Decode(new ExportOptions())?.ToSkBitmap()
+                ?? throw new InvalidDataException($"Cannot decode {texture.Name}.");
+            using var color = Read(Color);
+            var pixels = color.Pixels;
+            if (pixels.Any(p => p.Alpha < 255) && pixels.Any(p => p.Alpha > 0))
+                return color.Copy();
+
+            if (Mask != null)
+            {
+                // Valorant packs decal coverage in AEM blue. Preserve soft edges and white artwork.
+                using var mask = Read(Mask);
+                using var scaled = mask.Width == color.Width && mask.Height == color.Height ? null :
+                    mask.Resize(color.Info, SKFilterQuality.High);
+                var coverage = (scaled ?? mask).Pixels;
+                if (coverage.Length == pixels.Length && coverage.Any(p => p.Blue < 255) && coverage.Any(p => p.Blue > 0))
+                {
+                    for (int i = 0; i < pixels.Length; i++)
+                        pixels[i] = pixels[i].WithAlpha(coverage[i].Blue);
+                    return new SKBitmap(color.Width, color.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul)
+                        { Pixels = pixels };
+                }
+            }
+            if (Icon != null && Icon != Color) return Read(Icon);
+            return color.Copy();
+        }
+    }
+
+    public static SprayTexture ResolveSprayTexture(UObject sprayData)
+    {
+        var icon = sprayData.TryGetValue(out UBlueprintGeneratedClass? ui, "UIData") &&
+                   ui?.ClassDefaultObject?.Load() is { } data ? SprayFallbackIcon(data) : null;
+        var provider = sprayData.Owner?.Provider
+                       ?? throw new InvalidOperationException("The spray asset is not attached to a game-file provider.");
+        if (!sprayData.TryGetValue<UBlueprintGeneratedClass[]>(out var levels, "Levels") ||
+            levels is not { Length: > 0 })
+            throw new InvalidDataException($"Spray '{sprayData.GetPathName()}' has no levels.");
+
+        var candidates = new List<(UTexture2D Texture, UTexture2D? Mask, int Priority, long Pixels)>();
+        var seenTextures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var levelClass in levels)
+        {
+            var level = levelClass?.ClassDefaultObject?.Load();
+            if (level is null ||
+                !level.TryGetValue(out UBlueprintGeneratedClass? sprayClass, "Spray") ||
+                sprayClass?.ClassDefaultObject?.Load() is not { } spray ||
+                !spray.TryGetValue<UBlueprintGeneratedClass[]>(out var effects, "SprayEffects"))
+                continue;
+
+            foreach (var effectClass in effects ?? Array.Empty<UBlueprintGeneratedClass>())
+            {
+                var effectPath = effectClass?.GetPathName().SubstringBeforeLast('.');
+                if (string.IsNullOrWhiteSpace(effectPath) ||
+                    !provider.TryLoadPackage(effectPath, out var effectPackage))
+                    continue;
+
+                foreach (var export in effectPackage.GetExports())
+                {
+                    if (!export.TryGetValue(out UMaterialInterface? decalMaterial, "DecalMaterial") ||
+                        decalMaterial is not UMaterialInstanceConstant material)
+                        continue;
+
+                    foreach (var (texture, mask, priority) in FindSprayDiffuseTextures(material))
+                    {
+                        if (!seenTextures.Add(texture.GetPathName())) continue;
+                        var pixels = texture.PlatformData is { } platform
+                            ? (long)platform.SizeX * platform.SizeY
+                            : 0;
+                        candidates.Add((texture, mask, priority, pixels));
+                    }
+                }
+            }
+        }
+
+        if (candidates.Count > 0)
+        {
+            var best = candidates.OrderByDescending(candidate => candidate.Mask != null)
+                .ThenByDescending(candidate => candidate.Pixels).ThenBy(candidate => candidate.Priority).First();
+            return new(best.Texture, best.Mask, icon);
+        }
+        if (icon != null) return new(icon, null, icon);
+
+        throw new FileNotFoundException(
+            $"Could not resolve a DF, Diffuse, or Albedo texture for spray '{sprayData.GetPathName()}'.");
+    }
+
+    public static UTexture2D? SprayFallbackIcon(UObject uiAsset)
+    {
+        foreach (var propertyName in new[] { "FullTransparentIcon", "fullTransparentIcon", "DisplayIcon" })
+            if (uiAsset.TryGetValue(out UTexture2D? texture, propertyName) && texture is not null)
+                return texture;
+        return null;
+    }
+
+    private static IEnumerable<(UTexture2D Texture, UTexture2D? Mask, int Priority)> FindSprayDiffuseTextures(
+        UMaterialInstanceConstant material)
+    {
+        var visited = new HashSet<UMaterialInstanceConstant>();
+        while (visited.Add(material))
+        {
+            var mask = material.TextureParameterValues
+                .Where(p => p.Name.Equals("AEM", StringComparison.OrdinalIgnoreCase))
+                .Select(p => p.ParameterValue?.Load()).OfType<UTexture2D>().FirstOrDefault();
+            var textures = material.TextureParameterValues
+                .OrderBy(parameter => parameter.Name.Equals("DF", StringComparison.OrdinalIgnoreCase) ? 0 :
+                    parameter.Name.Equals("Diffuse", StringComparison.OrdinalIgnoreCase) ? 1 :
+                    parameter.Name.Equals("Albedo", StringComparison.OrdinalIgnoreCase) ? 2 : 3)
+                .Where(parameter =>
+                    parameter.Name.Equals("DF", StringComparison.OrdinalIgnoreCase) ||
+                    parameter.Name.Equals("Diffuse", StringComparison.OrdinalIgnoreCase) ||
+                    parameter.Name.Equals("Albedo", StringComparison.OrdinalIgnoreCase));
+            foreach (var parameter in textures)
+                if (parameter.ParameterValue?.Load() is UTexture2D texture)
+                    yield return (texture, mask, parameter.Name.Equals("DF", StringComparison.OrdinalIgnoreCase) ? 0 :
+                        parameter.Name.Equals("Diffuse", StringComparison.OrdinalIgnoreCase) ? 1 : 2);
+
+            // A parent material can contain a larger, unrelated default spray.
+            if (textures.Any()) yield break;
+            if (material.Parent?.Load() is not UMaterialInstanceConstant parent)
+                break;
+            material = parent;
+        }
+    }
+
+    /// <summary>Waits for every export queued by <see cref="Save"/> and forgets the finished ones.</summary>
+    public static async Task WaitForExports()
+    {
+        var pending = PendingExports.ToArray();
+        try
+        {
+            await Task.WhenAll(pending.Select(entry => entry.Value.Value));
+        }
+        finally
+        {
+            foreach (var entry in pending)
+                PendingExports.TryRemove(entry);
+            PersistExportCache();
+        }
+    }
+
+    // Publish complete files only. A cancelled session never exposes its partial writes.
+    private static async Task<IReadOnlyList<ExportResult>> RunStaged(ExportSession session, ExportOptions options,
+        IProgress<ExportProgress>? progress, CancellationToken token)
+    {
+        var staging = Directory.CreateDirectory(Path.Combine(App.DataFolder.FullName, "staging", Guid.NewGuid().ToString("N")));
+        try
+        {
+            var results = await session.RunAsync(staging.FullName, options, progress, token);
+            token.ThrowIfCancellationRequested();
+            if (options.Equals(ExportOptions) && results.Any(r => !r.Success))
+                throw new IOException(results.First(r => !r.Success).Error?.Message ?? "Export failed");
+            foreach (var file in staging.EnumerateFiles("*", SearchOption.AllDirectories))
+            {
+                var target = Path.Combine(App.AssetsFolder.FullName, Path.GetRelativePath(staging.FullName, file.FullName));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                file.MoveTo(target, true);
+            }
+            return results.Select(result => result with
+            {
+                DiskFilePaths = result.DiskFilePaths?.Select(path =>
+                    Path.Combine(App.AssetsFolder.FullName, Path.GetRelativePath(staging.FullName,path))).ToArray()
+            }).ToArray();
+        }
+        finally
+        {
+            try { staging.Delete(true); }
+            catch (IOException ex) { AppLog.Warning(ex.Message); }
+        }
+    }
+
+    private static void Export(UObject obj, string[] extensions)
+    {
+        var path = GetExportPath(obj, extensions[0]);
+        lock (CompletedExports)
+            if (CompletedExports.Contains(path) && extensions.Any(ext =>
+                    File.Exists(GetExportPath(obj, ext)) && new FileInfo(GetExportPath(obj, ext)).Length > 0))
+                return;
+
+        if (TryUsePersistentExport(path, extensions))
+        {
+            lock (CompletedExports)
+                CompletedExports.Add(path);
+            return;
+        }
+
+        var session = new ExportSession();
+        session.Add(obj);
+        var results = RunStaged(session, ExportOptions, null, JobToken.Value).GetAwaiter().GetResult().ToArray();
+        var failures = results.Where(result => !result.Success).ToArray();
+        if (failures.Length > 0)
+            throw new IOException($"Failed to export {obj.GetPathName()}: " +
+                string.Join("; ", failures.Select(result => result.Error?.Message ?? result.ObjectPath)));
+        if (results.Length == 0 || !extensions.Any(ext =>
+                File.Exists(GetExportPath(obj, ext)) && new FileInfo(GetExportPath(obj, ext)).Length > 0))
+            throw new IOException($"Export produced no file for {obj.GetPathName()}");
+        RecordPersistentExport(path, extensions);
+        lock (CompletedExports)
+            CompletedExports.Add(path);
+    }
+
+    private static bool TryUsePersistentExport(string path, string[] extensions)
+    {
+        var cue4Parse = AppVM.CUE4ParseVM;
+        if (string.IsNullOrEmpty(cue4Parse.ArchiveFingerprint) ||
+            cue4Parse.LatestArchiveWriteTimeUtc is not { } latestArchiveWriteTime)
+            return false;
+
+        EnsurePersistentExportCacheLoaded(cue4Parse.ArchiveFingerprint);
+        var relativePath = Path.GetRelativePath(App.AssetsFolder.FullName, path).Replace('\\', '/');
+        lock (ExportCacheLock)
+        {
+            if (PersistentExports.TryGetValue(relativePath, out var cached) &&
+                cached.Fingerprint.Equals(cue4Parse.ArchiveFingerprint, StringComparison.OrdinalIgnoreCase) &&
+                extensions.Any(extension =>
+                    cached.OutputLengths.TryGetValue(extension, out var expectedLength) &&
+                    IsFileLength(GetExportPath(path, extension), expectedLength)))
+                return true;
+        }
+
+        // An unindexed or changed output may be a partial file from a previous session.
+        return false;
+    }
+
+    private static string GetExportPath(string primaryPath, string extension) =>
+        Path.ChangeExtension(primaryPath, extension);
+
+    private static bool IsFileLength(string path, long expectedLength) =>
+        File.Exists(path) && expectedLength > 0 && new FileInfo(path).Length == expectedLength;
+
+    private static void RecordPersistentExport(string path, string[] extensions)
+    {
+        var fingerprint = AppVM.CUE4ParseVM.ArchiveFingerprint;
+        if (string.IsNullOrEmpty(fingerprint)) return;
+
+        var outputLengths = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        foreach (var extension in extensions)
+        {
+            var outputPath = GetExportPath(path, extension);
+            if (File.Exists(outputPath))
+            {
+                var length = new FileInfo(outputPath).Length;
+                if (length > 0) outputLengths[extension] = length;
+            }
+        }
+
+        if (outputLengths.Count == 0) return;
+        var relativePath = Path.GetRelativePath(App.AssetsFolder.FullName, path).Replace('\\', '/');
+        StorePersistentExport(relativePath, fingerprint, outputLengths);
+    }
+
+    private static void StorePersistentExport(string relativePath, string fingerprint,
+        Dictionary<string, long> outputLengths)
+    {
+        lock (ExportCacheLock)
+        {
+            EnsurePersistentExportCacheLoaded(fingerprint);
+            PersistentExports[relativePath] = new CachedExport
+            {
+                Fingerprint = fingerprint,
+                OutputLengths = outputLengths
+            };
+            _persistentExportCacheDirty = true;
+            _persistentExportCacheRevision++;
+        }
+    }
+
+    private static void EnsurePersistentExportCacheLoaded(string fingerprint)
+    {
+        lock (ExportCacheLock)
+        {
+            if (_persistentExportCacheLoaded) return;
+            _persistentExportCacheLoaded = true;
+
+            var cachePath = Path.Combine(App.DataFolder.FullName, "AssetExportCache.json");
+            if (!File.Exists(cachePath)) return;
+
+            try
+            {
+                var entries = JsonConvert.DeserializeObject<Dictionary<string, CachedExport>>(
+                    File.ReadAllText(cachePath));
+                if (entries is null) return;
+
+                foreach (var (path, entry) in entries)
+                {
+                    if (entry is null || !entry.Fingerprint.Equals(fingerprint, StringComparison.OrdinalIgnoreCase) ||
+                        entry.OutputLengths is null)
+                        continue;
+                    PersistentExports[path] = entry;
+                }
+
+                if (PersistentExports.Count != entries.Count)
+                {
+                    _persistentExportCacheDirty = true;
+                    _persistentExportCacheRevision++;
+                }
+            }
+            catch (JsonException ex)
+            {
+                AppLog.Warning($"Could not read the asset export cache; exports will be regenerated: {ex.Message}");
+            }
+            catch (IOException ex)
+            {
+                AppLog.Warning($"Could not read the asset export cache; exports will be regenerated: {ex.Message}");
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                AppLog.Warning($"Could not read the asset export cache; exports will be regenerated: {ex.Message}");
+            }
+        }
+    }
+
+    private static void PersistExportCache()
+    {
+        Dictionary<string, CachedExport> snapshot;
+        long revision;
+        lock (ExportCacheLock)
+        {
+            if (!_persistentExportCacheLoaded || !_persistentExportCacheDirty) return;
+            snapshot = new Dictionary<string, CachedExport>(PersistentExports, StringComparer.OrdinalIgnoreCase);
+            revision = _persistentExportCacheRevision;
+        }
+
+        var cachePath = Path.Combine(App.DataFolder.FullName, "AssetExportCache.json");
+        var temporaryPath = cachePath + ".tmp";
+        try
+        {
+            App.DataFolder.Create();
+            File.WriteAllText(temporaryPath, JsonConvert.SerializeObject(snapshot));
+            File.Move(temporaryPath, cachePath, true);
+
+            lock (ExportCacheLock)
+                if (_persistentExportCacheRevision == revision)
+                    _persistentExportCacheDirty = false;
+        }
+        catch (IOException ex)
+        {
+            AppLog.Warning($"Could not save the asset export cache; future exports may take longer: {ex.Message}");
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            AppLog.Warning($"Could not save the asset export cache; future exports may take longer: {ex.Message}");
+        }
+    }
+
+    // Mirrors CUE4Parse's output layout: provider-fixed package path (e.g. ShooterGame/Content/...)
+    internal static string GetExportPath(UObject obj, string ext)
+    {
+        var path = obj.Owner?.Name ?? obj.GetPathName();
+        path = (obj.Owner?.Provider?.FixPath(path) ?? path).SubstringBeforeLast('.');
+        if (!path.SubstringAfterLast('/').Equals(obj.Name, StringComparison.OrdinalIgnoreCase))
+            path += '/' + obj.Name;
+
+        return Path.Combine(App.AssetsFolder.FullName, path.TrimStart('/')) + $".{ext}";
+    }
+}

@@ -1,0 +1,19 @@
+schema_version = "1.0.0"
+
+# Blender 4.2+ extension manifest. Older Blender (4.0/4.1) reads bl_info in __init__.py instead.
+# The version is kept in sync with the repo-root VERSION file by tools/set-version.ps1.
+id = "valorant_porting"
+version = "1.0.0"
+name = "Valorant Porting"
+tagline = "Receives Valorant assets from the Valorant Porting app"
+maintainer = "Valorant Porting V2 contributors"
+type = "add-on"
+website = "https://github.com/hohigamer/Valorant-Porting-V2"
+tags = ["Import-Export"]
+
+blender_version_min = "4.0.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+network = "Local UDP server that receives exports from the Valorant Porting app"
+files = "Imports meshes and textures exported by the Valorant Porting app"

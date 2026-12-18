@@ -1,0 +1,195 @@
+name: Build
+
+# - Every push / pull request: builds the app, packages the addons (artifacts downloadable from the run)
+#   and runs the Blender tests on Blender 4.2, the current LTS releases and the latest stable release.
+# - Manual run ("Run workflow") with "release" checked: also publishes a GitHub release tagged v<VERSION>
+#   once every job above has passed.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish a GitHub release (tag v<VERSION>)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+      imagesharp-licensed: ${{ steps.sixlabors.outputs.licensed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Python syntax check (addons)
+        run: python -m compileall -q addon
+
+      - name: Python tests (add-on and packaging)
+        run: |
+          python -m unittest discover -s tests/addon -p "test_*.py"
+          python -m unittest discover -s tests/tools -p "test_*.py"
+
+      - name: Leak check (repository)
+        run: python tools/check_package.py --repo
+
+      # The SIXLABORS_LICENSE secret holds the Six Labors open source license key, which selects the
+      # patched ImageSharp (docs/developer/building.md). Without it the build warns and stays on 3.1.12.
+      - name: Six Labors license
+        id: sixlabors
+        shell: pwsh
+        env:
+          SIXLABORS_LICENSE: ${{ secrets.SIXLABORS_LICENSE }}
+        run: |
+          if ($env:SIXLABORS_LICENSE) {
+              [IO.File]::WriteAllText("sixlabors.lic", $env:SIXLABORS_LICENSE.Trim())
+              "licensed=true" >> $env:GITHUB_OUTPUT
+          } else {
+              "licensed=false" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Workspace checks
+        run: dotnet run --project tests/WorkspaceChecks -c Release -r win-x64
+
+      # build.ps1 also runs the leak check on dist/ and fails on unreviewed content.
+      - name: Build app + package addons
+        shell: pwsh
+        run: ./tools/build.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ValorantPorting
+          if-no-files-found: error
+          path: |
+            dist/ValorantPorting.exe
+            dist/ValorantPorting-Blender-*.zip
+            dist/ValorantPorting-Rig-*.zip
+            dist/LICENSE.txt
+            dist/THIRD-PARTY-NOTICES.txt
+            dist/SHA256SUMS.txt
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: echo "value=$((Get-Content VERSION -Raw).Trim())" >> $env:GITHUB_OUTPUT
+
+  blender:
+    needs: build
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Checksums from https://download.blender.org/release/BlenderX.Y/blender-<version>.sha256
+        include:
+          - version: "4.2.23"
+            sha256: "82e791475779a7342424a480bdde9a20b43710da9264c60346125aa16cd910cb"
+          - version: "4.5.18"
+            sha256: "a30713554b8fe83e92114d7792a75cbc5204333b6edd886852c82195572a6c34"
+          - version: "5.2.6"
+            sha256: "005457c5228eb777adadc3587a8d8eef864cac730b92001f6cffd1918c1f033e"
+          - version: "5.3.1"
+            sha256: "7545c1e6e505297e8ba63d2cd6939daeba6c90c91946a8f6b7ef741e334b8005"
+            # The shipped .blend files are saved by Blender 5, which 4.x cannot open.
+            audit: true
+    name: blender (${{ matrix.version }})
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ValorantPorting
+          path: dist
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/blender-${{ matrix.version }}.zip
+          key: blender-${{ matrix.version }}-${{ matrix.sha256 }}
+
+      - name: Install Blender ${{ matrix.version }}
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $version = "${{ matrix.version }}"
+          $zip = Join-Path $env:RUNNER_TEMP "blender-$version.zip"
+          if (-not (Test-Path $zip)) {
+              $series = $version -replace '\.\d+$', ''
+              Invoke-WebRequest "https://download.blender.org/release/Blender$series/blender-$version-windows-x64.zip" -OutFile $zip
+          }
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne "${{ matrix.sha256 }}") {
+              Remove-Item $zip
+              throw "Blender $version does not match its published checksum"
+          }
+          $folder = Join-Path $env:RUNNER_TEMP "blender"
+          New-Item -ItemType Directory $folder | Out-Null
+          # Windows' bsdtar extracts zips much faster than Expand-Archive.
+          & "$env:SystemRoot\System32\tar.exe" -xf $zip -C $folder
+          if ($LASTEXITCODE) { throw "Could not extract Blender $version" }
+          $exe = Get-ChildItem $folder -Recurse -Filter blender.exe | Select-Object -First 1
+          "BLENDER=$($exe.FullName)" >> $env:GITHUB_ENV
+
+      - name: Blender smoke tests
+        shell: pwsh
+        run: |
+          foreach ($script in 'blender_smoke', 'rig_smoke', 'material_compat_smoke', 'material_smoke') {
+              Write-Host "::group::$script"
+              & $env:BLENDER --background --factory-startup --python-exit-code 1 --python "tests/blender/$script.py"
+              if ($LASTEXITCODE) { throw "$script failed on Blender ${{ matrix.version }}" }
+              Write-Host "::endgroup::"
+          }
+
+      - name: Install the packaged add-on as an extension
+        run: python tests/blender/check_extension.py "$env:BLENDER"
+
+      - name: Audit shipped .blend files
+        if: matrix.audit
+        shell: pwsh
+        run: |
+          # Noise.png is the only reviewed packed image (docs/developer/releasing.md).
+          $blends = @{
+              'addon/valorant_porting/VP_Materials.blend' = @('--', 'Noise.png')
+              'addon/valorant_rig/data/fortnite_porting_data.blend' = @()
+              'addon/valorant_rig/data/legacy/fortnite_porting_data.blend' = @()
+          }
+          foreach ($blend in $blends.Keys) {
+              & $env:BLENDER --background --factory-startup $blend --python-exit-code 1 --python tests/blender/audit_blend.py @($blends[$blend])
+              if ($LASTEXITCODE) { throw "$blend failed the audit" }
+          }
+
+  release:
+    needs: [build, blender]
+    if: github.event_name == 'workflow_dispatch' && inputs.release
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ValorantPorting
+          path: dist
+
+      - name: Require the patched ImageSharp
+        if: needs.build.outputs.imagesharp-licensed != 'true'
+        run: |
+          echo "::error::Set the SIXLABORS_LICENSE secret so the release uses the patched ImageSharp (docs/developer/releasing.md)."
+          exit 1
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $v = "${{ needs.build.outputs.version }}"
+          $notes = "See CHANGELOG.md for the changes in this version."
+          $files = Get-ChildItem dist -File | ForEach-Object FullName
+          gh release create "v$v" @files --repo $env:GITHUB_REPOSITORY --title "Valorant Porting v$v" --notes $notes --target $env:GITHUB_SHA

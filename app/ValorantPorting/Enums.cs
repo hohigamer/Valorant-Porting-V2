@@ -1,0 +1,56 @@
+﻿using System;
+using System.ComponentModel;
+
+namespace ValorantPorting;
+
+public enum EAssetType
+{
+    [Description("Characters")] Character,
+    [Description("Weapons")] Weapon,
+    [Description("Melee")] Melee,
+    [Description("Gunbuddies")] GunBuddy,
+    [Description("Maps")] Map, // tab order: the category tab index is cast to this enum
+    [Description("Sprays")] Spray,
+    [Description("Abilities Props")] AbilityProp,
+    [Description("Mesh")] Mesh,
+    [Description("Props")] Prop,
+    [Description("Animations")] Animation
+}
+
+public enum ECharacterPerspective
+{
+    // Kept for deserializing older settings; it is not offered in the UI.
+    [Description("Both")]
+    Both,
+    [Description("First person")]
+    FirstPerson,
+    [Description("Third person")]
+    ThirdPerson
+}
+
+public enum ECharacterRig
+{
+    [Description("Normal rig")]
+    Normal,
+    [Description("Tasty rig")]
+    Tasty
+}
+
+public enum EAppLanguage
+{
+    [Description("English")]
+    English,
+    [Description("Français")]
+    French
+}
+
+/// <summary>Optional parts of a map export. The playable map itself is always included.</summary>
+[Flags]
+public enum EMapParts
+{
+    None = 0,
+    Background = 1, // vista levels around the playable area and the sky dome
+    NoLights = 4, NoMaterials = 8, NoFoliage = 16, KeepHelpers = 32,
+    Effects = 2 // particle sprites, light shafts, smoke cards
+}
+

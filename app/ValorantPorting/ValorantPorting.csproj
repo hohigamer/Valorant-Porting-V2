@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net10.0-windows</TargetFramework>
+        <Nullable>enable</Nullable>
+        <UseWPF>true</UseWPF>
+        <ApplicationIcon>ValorantPorting.ico</ApplicationIcon>
+        <RootNamespace>ValorantPorting</RootNamespace>
+        <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+        <Product>Valorant Porting</Product>
+        <Description>Exports Valorant assets from a local installation to Blender.</Description>
+        <Authors>Hohigamer and contributors</Authors>
+        <Copyright>Copyright (C) Hohigamer and contributors. Licensed under GPL-3.0-or-later.</Copyright>
+        <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
+        <!-- Single source of truth for the version: VERSION file at the repo root -->
+        <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\..\VERSION').Trim())</Version>
+    </PropertyGroup>
+    <ItemGroup>
+        <!-- The vendored C# converter needs ACL even on machines without CMake and the native submodules. -->
+        <PackageDownload Include="CUE4Parse" Version="[1.2.2.202612]" />
+        <PackageReference Include="AdonisUI" Version="1.17.1" />
+        <PackageReference Include="AdonisUI.ClassicTheme" Version="1.17.1" />
+        <PackageReference Include="CommunityToolkit.Mvvm" Version="8.0.0" />
+        <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+        <PackageReference Include="Ookii.Dialogs.Wpf" Version="5.0.1" />
+        <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\..\external\CUE4Parse\CUE4Parse-Conversion\CUE4Parse-Conversion.csproj" />
+        <ProjectReference Include="..\..\external\CUE4Parse\CUE4Parse\CUE4Parse.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <Resource Include="Resources\KoFi.png" />
+    </ItemGroup>
+    <!-- Checked after the CUE4Parse reference has built its natives, so a fresh clone does not ship both DLLs. -->
+    <Target Name="FallbackNatives" DependsOnTargets="ResolveProjectReferences" BeforeTargets="AssignTargetPaths">
+        <ItemGroup Condition="!Exists('$(MSBuildThisFileDirectory)..\..\external\CUE4Parse\CUE4Parse-Natives\bin\$(Configuration)\CUE4Parse-Natives.dll')">
+            <Content Include="$(NuGetPackageRoot)cue4parse\1.2.2.202612\lib\net10.0\CUE4Parse-Natives.dll"
+                     Link="CUE4Parse-Natives.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
+        </ItemGroup>
+    </Target>
+</Project>

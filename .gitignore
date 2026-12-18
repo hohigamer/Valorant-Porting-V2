@@ -1,0 +1,58 @@
+# IDE
+.idea/
+.vs/
+*.user
+*.suo
+
+# Build
+bin/
+obj/
+Release/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Release artifacts (tools/build.ps1, local only)
+dist/
+Build/
+
+# Six Labors license key (docs/developer/building.md). Keep it out of the repository.
+sixlabors.lic
+
+# Private local files: archives, release art, exported data. Never published.
+local/
+
+# Original project, kept locally as a private reference only
+Source/
+
+# Runtime folders created by the app when run from the repo
+Assets/
+Exports/
+Mappings/
+.data/
+Logs/
+
+# Game files and extracted game content (proprietary, never committed)
+*.pak
+*.sig
+*.utoc
+*.ucas
+*.uasset
+*.uexp
+*.ubulk
+*.umap
+*.usmap
+*.psk
+*.pskx
+*.psa
+*.wem
+*.bnk
+oo2core*.dll
+oodle*.dll
+
+# Blender backups
+*.blend1
+
+# Local visual review captures
+.impeccable/review/

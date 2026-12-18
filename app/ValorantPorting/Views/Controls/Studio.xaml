@@ -1,0 +1,51 @@
+<UserControl x:Class="ValorantPorting.Views.Controls.Studio"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <Grid Margin="24 20">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <DockPanel Margin="0 0 0 20">
+   <Button Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" VerticalAlignment="Center" Content="{DynamicResource Close}" Click="Back"/>
+   <TextBlock x:Name="Heading" Style="{DynamicResource PageTitle}" TextTrimming="CharacterEllipsis"/>
+  </DockPanel>
+  <Grid Grid.Row="1">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
+   <Border x:Name="Backdrop" Background="{StaticResource BgBrush}" CornerRadius="0" Margin="0 0 16 0" ClipToBounds="True">
+    <Grid>
+     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+     <Image x:Name="Pinned" Width="270" Visibility="Collapsed"/>
+     <Grid Grid.Column="1" Background="Transparent" MouseDown="Down" MouseMove="MoveCamera" MouseWheel="Zoom" MouseUp="Up">
+      <Viewport3D x:Name="View"><Viewport3D.Camera><OrthographicCamera x:Name="Camera" LookDirection="0,0,-1" Position="0,0,10" Width="3" NearPlaneDistance="0.01" FarPlaneDistance="100"/></Viewport3D.Camera>
+       <ModelVisual3D x:Name="World"/>
+      </Viewport3D>
+      <Image x:Name="Flat" IsHitTestVisible="False" Stretch="Uniform"/>
+     </Grid>
+    </Grid>
+   </Border>
+   <Border Grid.Column="1" Style="{StaticResource PanelCard}" Padding="20 20 6 20">
+    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0 0 14 0">
+     <TextBlock Tag="{DynamicResource VPPreview}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" FontFamily="{StaticResource DisplayFont}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource MainTextBrush}" Margin="0 0 0 14"/>
+     <ComboBox Style="{StaticResource TacticalSettingsComboBox}" x:Name="Mode" SelectedIndex="0" SelectionChanged="RenderMode" AutomationProperties.Name="{DynamicResource VPPreview}">
+      <ComboBoxItem Content="{DynamicResource VPTexture}"/><ComboBoxItem Content="{DynamicResource VPSolid}"/><ComboBoxItem Content="{DynamicResource VPWire}"/>
+     </ComboBox>
+     <CheckBox Style="{StaticResource FormCheck}" Content="{DynamicResource VPStudio}" x:Name="Light" Click="RenderMode" IsChecked="True" Margin="0 14"/>
+     <Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource StudioBackdrop}" Click="BackgroundClick"/>
+     <Button Style="{StaticResource SecondaryButton}" Margin="0 8 0 0" Content="{DynamicResource VPReset}" Click="Reset"/>
+     <Button Style="{StaticResource SecondaryButton}" Margin="0 8 0 0" Content="{DynamicResource VPCompare}" Click="Pin"/>
+     <Button Style="{StaticResource SecondaryButton}" Margin="0 8 0 0" Content="{DynamicResource VPCapture}" Click="Capture"/>
+     <Border Height="1" Background="{StaticResource LineBrush}" Margin="0 20 0 16"/>
+     <TextBlock x:Name="Stats" Foreground="{StaticResource SubTextBrush}" FontSize="13" TextWrapping="Wrap" Margin="0 0 0 2"/>
+     <TextBlock Text="{DynamicResource StudioPart}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource SubTextBrush}" Margin="0 12 0 6"/>
+     <ComboBox Style="{StaticResource TacticalSettingsComboBox}" x:Name="Parts" SelectionChanged="PartChanged" DisplayMemberPath="Label" AutomationProperties.Name="{DynamicResource StudioPart}"/>
+     <TextBlock Text="{DynamicResource StudioTexture}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource SubTextBrush}" Margin="0 14 0 6"/>
+     <ComboBox Style="{StaticResource TacticalSettingsComboBox}" x:Name="Textures" SelectionChanged="ChannelChanged" DisplayMemberPath="Label" AutomationProperties.Name="{DynamicResource StudioTexture}"/>
+     <TextBlock Text="{DynamicResource StudioChannel}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource SubTextBrush}" Margin="0 14 0 6"/>
+     <ComboBox Style="{StaticResource TacticalSettingsComboBox}" x:Name="Channel" SelectedIndex="0" SelectionChanged="ChannelChanged" AutomationProperties.Name="{DynamicResource StudioChannel}">
+      <ComboBoxItem Content="RGBA"/><ComboBoxItem Content="R"/><ComboBoxItem Content="G"/><ComboBoxItem Content="B"/><ComboBoxItem Content="A"/>
+     </ComboBox>
+     <Image x:Name="Swatch" Height="120" Margin="0 12"/>
+     <TextBlock x:Name="MaterialInfo" Foreground="{StaticResource SubTextBrush}" FontSize="13" TextWrapping="Wrap"/>
+    </StackPanel></ScrollViewer>
+   </Border>
+  </Grid>
+  <TextBlock Grid.Row="2" Text="{DynamicResource VPHelp}" Foreground="{StaticResource SubTextBrush}" FontSize="13" Margin="0 12 0 0"/>
+ </Grid>
+</UserControl>

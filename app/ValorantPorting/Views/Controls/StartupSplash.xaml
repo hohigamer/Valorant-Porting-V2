@@ -1,0 +1,104 @@
+<UserControl x:Class="ValorantPorting.Views.Controls.StartupSplash"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:ValorantPorting"
+    xmlns:controls="clr-namespace:ValorantPorting.Views.Controls"
+    Background="{StaticResource BgBrush}" Focusable="True" ClipToBounds="True"
+    KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle">
+    <UserControl.Resources>
+        <Style x:Key="Telemetry" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}"/>
+        </Style>
+        <Style x:Key="Tick" TargetType="Path">
+            <Setter Property="Stroke" Value="{DynamicResource AccentRedBrush}"/>
+            <Setter Property="Data" Value="M0,5 H10 M5,0 V10"/>
+            <Setter Property="StrokeThickness" Value="1.5"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Rectangle Opacity=".12">
+            <Rectangle.Fill>
+                <RadialGradientBrush RadiusX=".46" RadiusY=".62" Center=".5,.42" GradientOrigin=".5,.42">
+                    <GradientStop Color="{DynamicResource AccentRedColor}" Offset="0"/>
+                    <GradientStop Color="{StaticResource BgColor}" Offset="1"/>
+                </RadialGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+        <Rectangle>
+            <Rectangle.Fill>
+                <DrawingBrush ViewportUnits="Absolute" Viewport="0,0,54,54" TileMode="Tile">
+                    <DrawingBrush.Drawing>
+                        <GeometryDrawing Geometry="M0,54 V0 H54">
+                            <GeometryDrawing.Pen><Pen Brush="#08ECE8E1" Thickness="1"/></GeometryDrawing.Pen>
+                        </GeometryDrawing>
+                    </DrawingBrush.Drawing>
+                </DrawingBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+        <Path Data="M0,0 L330,420 H165 L0,210 Z M0,245 L138,420 H118 L0,270 Z"
+              Fill="{DynamicResource AccentRedBrush}" Opacity=".048" HorizontalAlignment="Left" VerticalAlignment="Bottom">
+            <Path.RenderTransform><TranslateTransform x:Name="LeftShard"/></Path.RenderTransform>
+        </Path>
+        <Path Data="M320,0 V210 L208,350 H46 Z M36,350 L320,0 H298 L14,350 Z"
+              Fill="{DynamicResource AccentRedBrush}" Opacity=".054" HorizontalAlignment="Right" VerticalAlignment="Top">
+            <Path.RenderTransform><TranslateTransform x:Name="RightShard"/></Path.RenderTransform>
+        </Path>
+        <Grid Margin="42 60 42 36">
+            <Border Margin="5" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Opacity=".58"/>
+            <Path Style="{StaticResource Tick}" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+            <Path Style="{StaticResource Tick}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+            <Path Style="{StaticResource Tick}" HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
+            <Path Style="{StaticResource Tick}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+            <TextBlock Margin="24 22" Style="{StaticResource Telemetry}" HorizontalAlignment="Left" VerticalAlignment="Top"
+                       Text="// INITIALIZING_PROTOCOL"/>
+            <TextBlock Margin="24 22" Style="{StaticResource Telemetry}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                       Text="{Binding Source={x:Static local:Globals.APP_VERSION}, StringFormat=VP   /   v{0}}"/>
+        </Grid>
+        <StackPanel x:Name="Hud" Width="508" VerticalAlignment="Center" RenderTransformOrigin=".5,.5">
+            <StackPanel.RenderTransform><ScaleTransform x:Name="HudScale"/></StackPanel.RenderTransform>
+            <Grid Width="280" Height="280">
+                <Ellipse Margin="16" Stroke="{StaticResource LineBrush}"/>
+                <Ellipse Margin="25" Stroke="{StaticResource SubTextBrush}" Opacity=".52"
+                         StrokeThickness="5" StrokeDashArray=".22 1.02"/>
+                <Ellipse Margin="36" Stroke="{StaticResource LineBrush}" StrokeThickness="1"/>
+                <Grid RenderTransformOrigin=".5,.5">
+                    <Grid.RenderTransform><RotateTransform x:Name="OuterRing"/></Grid.RenderTransform>
+                    <Path Stroke="{DynamicResource AccentRedBrush}" StrokeThickness="3"
+                          Data="M16,140 A124,124 0 0 1 78,32.61 M264,140 A124,124 0 0 1 202,247.39 M104,21.34 A124,124 0 0 1 140,16 M176,258.66 A124,124 0 0 1 140,264"/>
+                </Grid>
+                <Grid RenderTransformOrigin=".5,.5">
+                    <Grid.RenderTransform><RotateTransform x:Name="InnerRing"/></Grid.RenderTransform>
+                    <Path Stroke="{StaticResource MainTextBrush}" Opacity=".52" StrokeThickness="1.5"
+                          Data="M36,140 A104,104 0 0 1 66.46,66.46 M140,36 A104,104 0 0 1 213.54,66.46 M244,140 A104,104 0 0 1 213.54,213.54 M140,244 A104,104 0 0 1 66.46,213.54"/>
+                </Grid>
+                <Path Stroke="{StaticResource SubTextBrush}" Data="M0,140 H22 M258,140 H280 M140,0 V22 M140,258 V280"/>
+                <Path Fill="{DynamicResource AccentRedBrush}" Data="M136,43 H144 L140,49 Z M136,237 H144 L140,231 Z"/>
+                <Image x:Name="Mark" Source="{StaticResource LogoIcon}" Width="140" Height="104" Margin="0 5 0 0" RenderTransformOrigin=".5,.5">
+                    <Image.RenderTransform><ScaleTransform x:Name="MarkScale"/></Image.RenderTransform>
+                    <Image.Effect><DropShadowEffect Color="{DynamicResource AccentRedColor}" BlurRadius="24" ShadowDepth="0" Opacity=".36"/></Image.Effect>
+                </Image>
+            </Grid>
+            <TextBlock FontFamily="{StaticResource DisplayFont}" FontWeight="Bold" FontSize="38"
+                       HorizontalAlignment="Center" Foreground="{StaticResource MainTextBrush}" Margin="0 14 0 40"><Run Text="VALORANT "/><Run Text="PORTING" Foreground="{DynamicResource AccentRedBrush}"/></TextBlock>
+            <Grid Margin="0 0 0 10">
+                <TextBlock x:Name="Phase" VerticalAlignment="Center" Foreground="{StaticResource SubTextBrush}"
+                           FontFamily="{StaticResource DisplayFont}" FontWeight="SemiBold" FontSize="15"
+                           AutomationProperties.LiveSetting="Polite"/>
+                <TextBlock x:Name="Percent" HorizontalAlignment="Right" Text="0%" FontFamily="Consolas"
+                           FontWeight="Bold" FontSize="18" Foreground="{DynamicResource AccentRedBrush}"/>
+            </Grid>
+            <Grid Height="10" Background="{StaticResource Surface3Brush}" Clip="M0,0 H498 L508,10 H10 Z">
+                <Grid x:Name="Fill" Background="{DynamicResource AccentRedBrush}">
+                    <Grid.Clip><RectangleGeometry x:Name="ProgressClip" Rect="0,0,0,10"/></Grid.Clip>
+                    <Path HorizontalAlignment="Left" Data="M10,0 H82 L72,10 H0 Z" Opacity=".46">
+                        <Path.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#00FFFFFF"/><GradientStop Color="White" Offset="1"/></LinearGradientBrush></Path.Fill>
+                        <Path.RenderTransform><TranslateTransform x:Name="Sweep" X="-90"/></Path.RenderTransform>
+                    </Path>
+                </Grid>
+            </Grid>
+        </StackPanel>
+        <Grid x:Name="SetupHost" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+    </Grid>
+</UserControl>

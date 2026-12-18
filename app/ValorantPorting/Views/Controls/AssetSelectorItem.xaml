@@ -1,0 +1,23 @@
+<UserControl x:Class="ValorantPorting.Views.Controls.AssetSelectorItem"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ValorantPorting.Views.Controls"
+             DataContext="{Binding RelativeSource={RelativeSource Self}}">
+    <StackPanel x:Name="CardBody" HorizontalAlignment="Center" Width="136" Background="Transparent">
+        <Grid x:Name="Artwork" Height="124" Width="136" Margin="0 2 0 0">
+            <Border x:Name="Placeholder" Margin="10 4 10 2" CornerRadius="10"/>
+            <Path x:Name="AccentRibbon" Data="M62,116 L112,66 L136,66 L136,92 L106,122 L62,122 Z" Fill="{Binding PortraitAccent}" Opacity=".5"/>
+            <Grid x:Name="ImageHost"><Image x:Name="DisplayImage" Width="128" Height="124" Stretch="Uniform" AutomationProperties.Name="{Binding DisplayName}" RenderOptions.BitmapScalingMode="HighQuality" Style="{StaticResource ArtworkZoom}"/></Grid>
+            <!-- Hidden until the card is hovered or focused, unless the asset is a favorite: a faint star
+                 drawn over every portrait got lost in the artwork. The shadow keeps it readable on light art. -->
+            <Button x:Name="Star" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource IconGhostButton}" ToolTip="{DynamicResource VPStar}" AutomationProperties.Name="{DynamicResource VPStar}" Opacity="0">
+                <local:AppIcon x:Name="StarIcon" Kind="Star" Width="16" Height="16">
+                    <local:AppIcon.Effect><DropShadowEffect BlurRadius="6" ShadowDepth="0" Opacity=".9" Color="#0F1923"/></local:AppIcon.Effect>
+                </local:AppIcon>
+            </Button>
+        </Grid>
+        <Grid x:Name="Caption" Height="28" Margin="0 4 0 0">
+            <TextBlock x:Name="CaptionText" Text="{Binding DisplayName, RelativeSource={RelativeSource AncestorType=local:AssetSelectorItem}}" FontSize="13" TextAlignment="Center" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{StaticResource MainTextBrush}"/>
+        </Grid>
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,93 @@
+<UserControl x:Class="ValorantPorting.Views.Controls.PropBrowser"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:controls="clr-namespace:ValorantPorting.Views.Controls"
+ xmlns:motion="clr-namespace:ValorantPorting.Views.Extensions"
+ Loaded="Open" Unloaded="Leave" PreviewKeyDown="OnKey">
+ <UserControl.Resources>
+  <Style x:Key="PropCard" TargetType="Button">
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="FocusVisualStyle" Value="{StaticResource CardKeyboardFocus}"/>
+   <Setter Property="motion:Motion.HoverVariant" Value="Card"/>
+   <Setter Property="motion:Motion.Hover" Value="True"/>
+   <Setter Property="AutomationProperties.Name" Value="{Binding Entry.Name}"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <controls:TacticalFrame Card="True" x:Name="Card" CornerRadius="0" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource ControlEdge}" BorderThickness="1.5" Width="152" Height="170" Margin="5">
+     <ContentPresenter/>
+    </controls:TacticalFrame>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Card" Property="Background" Value="{StaticResource Surface3Brush}"/></Trigger>
+     <DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentRedBrush}"/></DataTrigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+ </UserControl.Resources>
+ <Grid Margin="8">
+  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+  <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <!-- Rows are virtualized and recycled: only the cards on screen (plus one page) exist at any time. -->
+  <ListBox x:Name="Rows" Background="Transparent" BorderThickness="0" Focusable="False" SizeChanged="Resize"
+           AutomationProperties.Name="{DynamicResource PropsTab}"
+           VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+           VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.CacheLength="1" VirtualizingPanel.CacheLengthUnit="Page"
+           ScrollViewer.CanContentScroll="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
+   <ListBox.ItemContainerStyle>
+    <Style TargetType="ListBoxItem">
+     <Setter Property="Focusable" Value="False"/>
+     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value></Setter>
+    </Style>
+   </ListBox.ItemContainerStyle>
+   <ListBox.ItemTemplate><DataTemplate>
+    <ItemsControl ItemsSource="{Binding}" Focusable="False" HorizontalAlignment="Center">
+     <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+     <ItemsControl.ItemTemplate><DataTemplate>
+      <Button Style="{StaticResource PropCard}" Click="Choose" Loaded="CardLoaded" Unloaded="CardUnloaded">
+       <StackPanel Margin="8">
+        <Grid Height="108">
+         <Border x:Name="Skeleton" Margin="14 6" Background="{StaticResource Surface2Brush}"/>
+         <TextBlock x:Name="Unavailable" Visibility="Collapsed" Text="{DynamicResource PreviewUnavailable}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource MutedTextBrush}"/>
+         <Image Source="{Binding Thumbnail, NotifyOnTargetUpdated=True}" Binding.TargetUpdated="Arrived" Width="136" Height="108" RenderOptions.BitmapScalingMode="HighQuality"/>
+        </Grid>
+        <TextBlock Text="{Binding Entry.Name}" Foreground="{StaticResource MainTextBrush}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" FontSize="13" Margin="0 4 0 0"/>
+        <TextBlock Text="{Binding Entry.MapLabel}" Foreground="{StaticResource SubTextBrush}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" FontSize="12" Margin="0 4 0 0"/>
+       </StackPanel>
+      </Button>
+      <DataTemplate.Triggers>
+       <DataTrigger Binding="{Binding HasThumbnail}" Value="True"><Setter TargetName="Skeleton" Property="Visibility" Value="Collapsed"/></DataTrigger>
+       <DataTrigger Binding="{Binding Failed}" Value="True">
+        <Setter TargetName="Skeleton" Property="Visibility" Value="Collapsed"/>
+        <Setter TargetName="Unavailable" Property="Visibility" Value="Visible"/>
+       </DataTrigger>
+      </DataTemplate.Triggers>
+     </DataTemplate></ItemsControl.ItemTemplate>
+    </ItemsControl>
+   </DataTemplate></ListBox.ItemTemplate>
+  </ListBox>
+  <TextBlock x:Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource SubTextBrush}"/>
+  <TextBlock x:Name="Count" Grid.Row="1" Margin="6 8 6 2" FontSize="12" Foreground="{StaticResource MutedTextBrush}"/>
+  <controls:TacticalFrame Grid.Column="1" Grid.RowSpan="2" x:Name="Drawer" Visibility="Collapsed" Width="304" Margin="8" Padding="16" CornerRadius="0" Background="{StaticResource SurfaceBrush}" BorderThickness="1" BorderBrush="{StaticResource ControlEdge}">
+   <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <DockPanel>
+     <Button DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8 -4 -6 0" Style="{StaticResource IconGhostButton}" Click="Close" ToolTip="{DynamicResource ClosePreview}" AutomationProperties.Name="{DynamicResource Close}"><controls:AppIcon Kind="Close" Width="16" Height="16"/></Button>
+     <TextBlock x:Name="Title" TextWrapping="Wrap" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource MainTextBrush}" Margin="0 0 0 8"/>
+    </DockPanel>
+    <Grid Grid.Row="1" x:Name="Stage" Background="Transparent" MouseLeftButtonDown="StartOrbit" MouseMove="Orbit" MouseLeftButtonUp="EndOrbit" MouseWheel="Zoom" Cursor="SizeAll">
+     <Viewport3D x:Name="Inspector" IsHitTestVisible="False">
+      <Viewport3D.Camera><OrthographicCamera x:Name="Camera" Width="2.5" Position="3,2,5" LookDirection="-3,-2,-5"/></Viewport3D.Camera>
+      <ModelVisual3D><ModelVisual3D.Content><Model3DGroup>
+       <AmbientLight Color="#AAAAAA"/><DirectionalLight Direction="1,-2,-2" Color="#AAAAAA"/>
+      </Model3DGroup></ModelVisual3D.Content></ModelVisual3D>
+      <ModelVisual3D x:Name="Model"/>
+     </Viewport3D>
+     <TextBlock x:Name="Message" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource SubTextBrush}"/>
+    </Grid>
+    <StackPanel Grid.Row="2">
+     <TextBlock Text="{DynamicResource OrbitHint}" HorizontalAlignment="Center" Foreground="{StaticResource SubTextBrush}" FontSize="12" Margin="0 12"/>
+     <Button x:Name="Import" Click="Send" Style="{StaticResource PrimaryButton}" Content="{DynamicResource ImportToBlender}" Height="42"/>
+     <TextBlock x:Name="Status" TextWrapping="Wrap" Foreground="{StaticResource SubTextBrush}" Margin="0 8 0 0"/>
+    </StackPanel>
+   </Grid>
+  </controls:TacticalFrame>
+ </Grid>
+</UserControl>

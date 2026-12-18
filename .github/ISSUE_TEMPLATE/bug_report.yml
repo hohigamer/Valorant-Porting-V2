@@ -1,0 +1,49 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem. Please do not attach game files, exported assets or screenshots of extracted game content: they cannot be shared here.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Assets and choose …
+        2. Send it to Blender
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: Valorant Porting version
+      description: Shown on the Home page.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: blender-version
+    attributes:
+      label: Blender version
+      placeholder: "4.2.3, 5.1.2…"
+  - type: input
+    id: game-version
+    attributes:
+      label: Valorant version
+      description: Shown in Diagnostics, for example release-13.11.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or bug report
+      description: Diagnostics can export a bug report. Review it before sharing, since logs can contain local paths. You can also paste the relevant lines here.
+      render: text

@@ -1,0 +1,179 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using CUE4Parse.FileProvider.Objects;
+using CUE4Parse.FileProvider.Vfs;
+using CUE4Parse.UE4.IO;
+using CUE4Parse.UE4.IO.Objects;
+using CUE4Parse.UE4.Pak;
+using CUE4Parse.UE4.Readers;
+using CUE4Parse.UE4.Versions;
+using CUE4Parse.Utils;
+
+namespace ValorantPorting.Services.Endpoints;
+
+/// <summary>
+///     This class is used as a base type for all other custom file provider implementations
+///     It includes constructors and methods from both <see cref="CUE4Parse.FileProvider.StreamedFileProvider" /> and
+///     <see cref="CUE4Parse.FileProvider.DefaultFileProvider" />
+/// </summary>
+public abstract class CustomFileProvider : AbstractVfsFileProvider
+{
+    private readonly List<DirectoryInfo> _extraDirectories = new();
+    private readonly SearchOption _searchOption;
+    private DirectoryInfo _workingDirectory;
+    private readonly bool _isCaseInsensitive;
+
+    public CustomFileProvider(bool isCaseInsensitive = false, VersionContainer versions = null) : base(
+        versions, isCaseInsensitive ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
+    {
+        _isCaseInsensitive = isCaseInsensitive;
+    }
+
+    public CustomFileProvider(string directory, SearchOption searchOption, bool isCaseInsensitive = false,
+        VersionContainer versions = null)
+        : this(new DirectoryInfo(directory), searchOption, isCaseInsensitive, versions)
+    {
+    }
+
+    public CustomFileProvider(DirectoryInfo directory, SearchOption searchOption, bool isCaseInsensitive = false,
+        VersionContainer versions = null)
+        : base(versions, isCaseInsensitive ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
+    {
+        _isCaseInsensitive = isCaseInsensitive;
+        _workingDirectory = directory;
+        _searchOption = searchOption;
+    }
+
+    public CustomFileProvider(DirectoryInfo mainDirectory, List<DirectoryInfo> extraDirectories,
+        SearchOption searchOption, bool isCaseInsensitive = false, VersionContainer versions = null)
+        : base(versions, isCaseInsensitive ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
+    {
+        _isCaseInsensitive = isCaseInsensitive;
+        _workingDirectory = mainDirectory;
+        _extraDirectories = extraDirectories;
+        _searchOption = searchOption;
+    }
+
+
+    /// <summary>
+    ///     Initialize all local files in the directory
+    /// </summary>
+    /// <exception cref="ArgumentException">Caused by having a not valid working directory</exception>
+    public void InitializeLocal()
+    {
+        if (!_workingDirectory.Exists)
+            throw new ArgumentException("Given directory must exist", nameof(_workingDirectory));
+
+        IterateFiles(_workingDirectory, _searchOption);
+        foreach (var dir in _extraDirectories) IterateFiles(dir, _searchOption);
+    }
+
+    public void InitializeRawFiles(DirectoryInfo info)
+    {
+        Files.AddFiles(IterateFiles(info, _searchOption));
+    }
+
+    public override void Initialize()
+    {
+        Initialize(string.Empty, null, null);
+    }
+
+    /// <summary>
+    ///     Used to initialize individual local files, and all streamed files.
+    /// </summary>
+    /// <param name="file">Name of file</param>
+    /// <param name="stream">Stream containing either a single pak file, or utoc/ucas combination</param>
+    /// <param name="openContainerStreamFunc">Used to initialize another file with a utoc</param>
+    public void Initialize(string file = "", Stream[] stream = null,
+        Func<string, FArchive> openContainerStreamFunc = null)
+    {
+        var ext = file.SubstringAfterLast('.');
+        if (string.IsNullOrEmpty(ext) || stream == null) return;
+
+        if (ext.Equals("pak", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var reader = new PakFileReader(file, stream[0], Versions)
+                    { IsConcurrent = true, CustomEncryption = CustomEncryption };
+                if (reader.IsEncrypted && !_requiredKeys.ContainsKey(reader.EncryptionKeyGuid))
+                    _requiredKeys[reader.EncryptionKeyGuid] = null;
+                _unloadedVfs[reader] = null;
+            }
+            catch (Exception e)
+            {
+                Log.Warning("{Exception}", e.ToString());
+            }
+        }
+        else if (ext.Equals("utoc", StringComparison.OrdinalIgnoreCase))
+        {
+            openContainerStreamFunc ??= it => new FStreamArchive(it, stream[1], Versions);
+
+            try
+            {
+                var reader =
+                    new IoStoreReader(file, stream[0], openContainerStreamFunc,
+                            EIoStoreTocReadOptions.ReadDirectoryIndex, Versions)
+                        { IsConcurrent = true, CustomEncryption = CustomEncryption };
+                if (reader.IsEncrypted && !_requiredKeys.ContainsKey(reader.EncryptionKeyGuid))
+                    _requiredKeys[reader.EncryptionKeyGuid] = null;
+                _unloadedVfs[reader] = null;
+            }
+            catch (Exception e)
+            {
+                Log.Warning("{Exception}", e.ToString());
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Registers a local file into the provider
+    /// </summary>
+    /// <param name="file">Info for a file</param>
+    public void RegisterFile(FileInfo file)
+    {
+        var ext = file.FullName.SubstringAfterLast('.');
+        if (ext.Equals("pak", StringComparison.OrdinalIgnoreCase))
+        {
+            Initialize(file.FullName, new Stream[] { file.OpenRead() });
+        }
+        else if (ext.Equals("utoc", StringComparison.OrdinalIgnoreCase))
+        {
+            Initialize(file.FullName, new Stream[] { file.OpenRead() },
+                it => new FStreamArchive(it, File.OpenRead(it), Versions));
+        }
+    }
+
+    /// <summary>
+    ///     Iterate through all files in a directory to load into the provider
+    /// </summary>
+    /// <param name="directory">Directory to files</param>
+    /// <param name="option">File search options</param>
+    private Dictionary<string, GameFile> IterateFiles(DirectoryInfo directory, SearchOption option)
+    {
+        if (!directory.Exists) return new Dictionary<string, GameFile>();
+
+        var osFiles = new Dictionary<string, GameFile>();
+        foreach (var file in directory.EnumerateFiles("*.*", option))
+        {
+            var ext = file.Extension.SubstringAfter('.');
+            if (!file.Exists || string.IsNullOrEmpty(ext)) continue;
+
+            if (!GameFile.UeKnownExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+            {
+                RegisterFile(file);
+            }
+            else
+            {
+                var osFile = new OsGameFile(directory, file, string.Empty, Versions);
+                if (_isCaseInsensitive) osFiles[osFile.Path.ToLowerInvariant()] = osFile;
+                else osFiles[osFile.Path] = osFile;
+            }
+        }
+
+        return osFiles;
+    }
+}

@@ -1,0 +1,504 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-13T14:49:00.498609+00:00",
+  "title": "Design System: Valorant Porting",
+  "extensions": {
+    "platform": "Native WPF; component HTML/CSS snippets are portable documentation approximations, not application source. Native XAML borders and effects remain authoritative.",
+    "evidence": {
+      "sources": [
+        "app/ValorantPorting/Resources/Theme.xaml",
+        "app/ValorantPorting/Resources/ColorOverrides.xaml",
+        "app/ValorantPorting/Views/MainView.xaml",
+        "app/ValorantPorting/Views/Extensions/Motion.cs",
+        "app/ValorantPorting/Views/Controls/BrandBackdrop.cs"
+      ],
+      "renders": [
+        ".impeccable/review/desktop.png",
+        ".impeccable/review/compact.png"
+      ],
+      "method": "Real WPF component rendering with fixture collections using real portrait images and synthetic variant swatches. Focus capture composes the actual isolated focus template; not live OS focus evidence. No live Windows screenshot or game-to-Blender import verification.",
+      "approvedReference": "private reference image, not published"
+    },
+    "colorMeta": {
+      "accent-red": {
+        "role": "primary",
+        "displayName": "Accent Red",
+        "canonical": "#FF294F",
+        "tonalRamp": [
+          "oklch(15% 0.0843 19.20)",
+          "oklch(26% 0.1444 19.20)",
+          "oklch(38% 0.2046 19.20)",
+          "oklch(50% 0.2407 19.20)",
+          "oklch(62% 0.2287 19.20)",
+          "oklch(74% 0.1806 19.20)",
+          "oklch(85% 0.1083 19.20)",
+          "oklch(95% 0.0361 19.20)"
+        ],
+        "tonalRampProvenance": "OKLCH synthesis for documentation only; not shipped application tokens."
+      },
+      "accent-red-hover": {
+        "role": "primary",
+        "displayName": "Accent Red Hover",
+        "canonical": "#FF526F",
+        "tonalRamp": [
+          "oklch(15% 0.0728 14.95)",
+          "oklch(26% 0.1249 14.95)",
+          "oklch(38% 0.1769 14.95)",
+          "oklch(50% 0.2081 14.95)",
+          "oklch(62% 0.1977 14.95)",
+          "oklch(74% 0.1561 14.95)",
+          "oklch(85% 0.0936 14.95)",
+          "oklch(95% 0.0312 14.95)"
+        ],
+        "tonalRampProvenance": "OKLCH synthesis for documentation only; not shipped application tokens."
+      },
+      "accent-red-pressed": {
+        "role": "primary",
+        "displayName": "Accent Red Pressed",
+        "canonical": "#E6415A",
+        "tonalRamp": [
+          "oklch(15% 0.0701 16.89)",
+          "oklch(26% 0.1202 16.89)",
+          "oklch(38% 0.1703 16.89)",
+          "oklch(50% 0.2004 16.89)",
+          "oklch(62% 0.1904 16.89)",
+          "oklch(74% 0.1503 16.89)",
+          "oklch(85% 0.0902 16.89)",
+          "oklch(95% 0.0301 16.89)"
+        ],
+        "tonalRampProvenance": "OKLCH synthesis for documentation only; not shipped application tokens."
+      },
+      "background": {
+        "role": "neutral",
+        "displayName": "Background",
+        "canonical": "#0D0C10",
+        "tonalRamp": [
+          "oklch(15% 0.0030 296.86)",
+          "oklch(26% 0.0051 296.86)",
+          "oklch(38% 0.0073 296.86)",
+          "oklch(50% 0.0085 296.86)",
+          "oklch(62% 0.0081 296.86)",
+          "oklch(74% 0.0064 296.86)",
+          "oklch(85% 0.0038 296.86)",
+          "oklch(95% 0.0013 296.86)"
+        ],
+        "tonalRampProvenance": "OKLCH synthesis for documentation only; not shipped application tokens."
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#15151B",
+        "tonalRamp": [
+          "oklch(15% 0.0042 285.26)",
+          "oklch(26% 0.0072 285.26)",
+          "oklch(38% 0.0102 285.26)",
+          "oklch(50% 0.0119 285.26)",
+          "oklch(62% 0.0113 285.26)",
+          "oklch(74% 0.0090 285.26)",
+          "oklch(85% 0.0054 285.26)",
+          "oklch(95% 0.0018 285.26)"
+        ],
+        "tonalRampProvenance": "OKLCH synthesis for documentation only; not shipped application tokens."
+      },
+      "surface-raised": {
+        "role": "neutral",
+        "displayName": "Surface Raised",
+        "canonical": "#1C1B22",
+        "tonalRamp": [
+          "oklch(15% 0.0047 291.83)",
+          "oklch(26% 0.0081 291.83)",
+          "oklch(38% 0.0115 291.83)",
+          "oklch(50% 0.0135 291.83)",
+          "oklch(62% 0.0128 291.83)",
+          "oklch(74% 0.0101 291.83)",
+          "oklch(85% 0.0061 291.83)",
+          "oklch(95% 0.0020 291.83)"
+        ],
+        "tonalRampProvenance": "OKLCH synthesis for documentation only; not shipped application tokens."
+      },
+      "surface-hover": {
+        "role": "neutral",
+        "displayName": "Surface Hover",
+        "canonical": "#26242D",
+        "tonalRamp": [
+          "oklch(15% 0.0059 295.42)",
+          "oklch(26% 0.0101 295.42)",
+          "oklch(38% 0.0143 295.42)",
+          "oklch(50% 0.0168 295.42)",
+          "oklch(62% 0.0159 295.42)",
+          "oklch(74% 0.0126 295.42)",
+          "oklch(85% 0.0076 295.42)",
+          "oklch(95% 0.0025 295.42)"
+        ],
+        "tonalRampProvenance": "OKLCH synthesis for documentation only; not shipped application tokens."
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Border",
+        "canonical": "#2C2A34",
+        "tonalRamp": [
+          "oklch(15% 0.0064 294.41)",
+          "oklch(26% 0.0109 294.41)",
+          "oklch(38% 0.0155 294.41)",
+          "oklch(50% 0.0182 294.41)",
+          "oklch(62% 0.0173 294.41)",
+          "oklch(74% 0.0137 294.41)",
+          "oklch(85% 0.0082 294.41)",
+          "oklch(95% 0.0027 294.41)"
+        ],
+        "tonalRampProvenance": "OKLCH synthesis for documentation only; not shipped application tokens."
+      },
+      "border-hover": {
+        "role": "neutral",
+        "displayName": "Border Hover",
+        "canonical": "#45414D",
+        "tonalRamp": [
+          "oklch(15% 0.0073 300.62)",
+          "oklch(26% 0.0124 300.62)",
+          "oklch(38% 0.0176 300.62)",
+          "oklch(50% 0.0207 300.62)",
+          "oklch(62% 0.0197 300.62)",
+          "oklch(74% 0.0156 300.62)",
+          "oklch(85% 0.0093 300.62)",
+          "oklch(95% 0.0031 300.62)"
+        ],
+        "tonalRampProvenance": "OKLCH synthesis for documentation only; not shipped application tokens."
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Text",
+        "canonical": "#E4E0E7",
+        "tonalRamp": [
+          "oklch(15% 0.0036 311.17)",
+          "oklch(26% 0.0062 311.17)",
+          "oklch(38% 0.0088 311.17)",
+          "oklch(50% 0.0103 311.17)",
+          "oklch(62% 0.0098 311.17)",
+          "oklch(74% 0.0077 311.17)",
+          "oklch(85% 0.0046 311.17)",
+          "oklch(95% 0.0015 311.17)"
+        ],
+        "tonalRampProvenance": "OKLCH synthesis for documentation only; not shipped application tokens."
+      },
+      "text-secondary": {
+        "role": "neutral",
+        "displayName": "Text Secondary",
+        "canonical": "#C2BEC8",
+        "tonalRamp": [
+          "oklch(15% 0.0051 304.09)",
+          "oklch(26% 0.0087 304.09)",
+          "oklch(38% 0.0124 304.09)",
+          "oklch(50% 0.0145 304.09)",
+          "oklch(62% 0.0138 304.09)",
+          "oklch(74% 0.0109 304.09)",
+          "oklch(85% 0.0065 304.09)",
+          "oklch(95% 0.0022 304.09)"
+        ],
+        "tonalRampProvenance": "OKLCH synthesis for documentation only; not shipped application tokens."
+      },
+      "text-muted": {
+        "role": "neutral",
+        "displayName": "Text Muted",
+        "canonical": "#9D98A5",
+        "tonalRamp": [
+          "oklch(15% 0.0069 303.27)",
+          "oklch(26% 0.0118 303.27)",
+          "oklch(38% 0.0167 303.27)",
+          "oklch(50% 0.0196 303.27)",
+          "oklch(62% 0.0186 303.27)",
+          "oklch(74% 0.0147 303.27)",
+          "oklch(85% 0.0088 303.27)",
+          "oklch(95% 0.0029 303.27)"
+        ],
+        "tonalRampProvenance": "OKLCH synthesis for documentation only; not shipped application tokens."
+      },
+      "on-accent": {
+        "role": "neutral",
+        "displayName": "On Accent",
+        "canonical": "#F5F2F5",
+        "tonalRamp": [
+          "oklch(15% 0.0018 325.62)",
+          "oklch(26% 0.0030 325.62)",
+          "oklch(38% 0.0043 325.62)",
+          "oklch(50% 0.0051 325.62)",
+          "oklch(62% 0.0048 325.62)",
+          "oklch(74% 0.0038 325.62)",
+          "oklch(85% 0.0023 325.62)",
+          "oklch(95% 0.0008 325.62)"
+        ],
+        "tonalRampProvenance": "OKLCH synthesis for documentation only; not shipped application tokens."
+      },
+      "success": {
+        "role": "status",
+        "displayName": "Success",
+        "canonical": "#3DDC97",
+        "tonalRamp": [
+          "oklch(15% 0.0573 159.69)",
+          "oklch(26% 0.0982 159.69)",
+          "oklch(38% 0.1391 159.69)",
+          "oklch(50% 0.1636 159.69)",
+          "oklch(62% 0.1554 159.69)",
+          "oklch(74% 0.1227 159.69)",
+          "oklch(85% 0.0736 159.69)",
+          "oklch(95% 0.0245 159.69)"
+        ],
+        "tonalRampProvenance": "OKLCH synthesis for documentation only; not shipped application tokens."
+      },
+      "warning": {
+        "role": "status",
+        "displayName": "Warning",
+        "canonical": "#FFC24B",
+        "tonalRamp": [
+          "oklch(15% 0.0519 80.73)",
+          "oklch(26% 0.0890 80.73)",
+          "oklch(38% 0.1261 80.73)",
+          "oklch(50% 0.1484 80.73)",
+          "oklch(62% 0.1409 80.73)",
+          "oklch(74% 0.1113 80.73)",
+          "oklch(85% 0.0668 80.73)",
+          "oklch(95% 0.0223 80.73)"
+        ],
+        "tonalRampProvenance": "OKLCH synthesis for documentation only; not shipped application tokens."
+      }
+    },
+    "typographyMeta": {
+      "page-title": {
+        "displayName": "Page Title",
+        "purpose": "Utility page heading."
+      },
+      "empty-title": {
+        "displayName": "Empty Title",
+        "purpose": "Collection empty state."
+      },
+      "preview-title": {
+        "displayName": "Preview Title",
+        "purpose": "Selected asset name."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Navigation and ordinary content."
+      },
+      "subtitle": {
+        "displayName": "Subtitle",
+        "purpose": "Supporting copy and status."
+      },
+      "form": {
+        "displayName": "Form",
+        "purpose": "Editable values."
+      },
+      "log": {
+        "displayName": "Log",
+        "purpose": "Activity output."
+      }
+    },
+    "shadows": [
+      {
+        "name": "navigation-selected",
+        "value": "WPF DropShadowEffect #E92049; BlurRadius=17; ShadowDepth=0; Opacity=.28",
+        "purpose": "Global navigation selection."
+      },
+      {
+        "name": "empty-logo",
+        "value": "WPF DropShadowEffect #FF1748; BlurRadius=45; ShadowDepth=0; Opacity=.6",
+        "purpose": "Empty collection brand mark."
+      },
+      {
+        "name": "primary-hover",
+        "value": "WPF DropShadowEffect #FF4655; BlurRadius=20; ShadowDepth=0; Opacity=.35",
+        "purpose": "Primary hover on supported rendering tiers."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "CubicEase EaseOut",
+        "purpose": "All native property animations."
+      },
+      {
+        "name": "hover",
+        "value": "160ms",
+        "purpose": "Controls scale 1.015 and rise 2; navigation moves X=2; swatches scale 1.04."
+      },
+      {
+        "name": "glow",
+        "value": "200ms",
+        "purpose": "Primary hover glow."
+      },
+      {
+        "name": "page",
+        "value": "180ms; X=+10 or -10 to 0",
+        "purpose": "Directional page reveal."
+      },
+      {
+        "name": "drawer",
+        "value": "240ms; X=18 to 0",
+        "purpose": "Preview opening."
+      },
+      {
+        "name": "swap",
+        "value": "140ms; X=+5 or -5 to 0; opacity .45 to 1",
+        "purpose": "Category replacement."
+      },
+      {
+        "name": "dismiss",
+        "value": "130ms; X=12; opacity=0",
+        "purpose": "Preview dismissal."
+      },
+      {
+        "name": "reduced",
+        "value": "SystemParameters.ClientAreaAnimation=false",
+        "purpose": "Reset transforms and reveal immediately; respect Windows preference."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "minimum-window",
+        "value": "1180x720 WPF DIPs"
+      },
+      {
+        "name": "default-window",
+        "value": "1672x941 WPF DIPs"
+      },
+      {
+        "name": "sidebar-ribbon-visible",
+        "value": "height >=850 WPF DIPs"
+      }
+    ],
+    "materials": {
+      "neutralGlass": "linear top-to-bottom #1B1A21 to #100F14",
+      "selectedGlass": "linear diagonal #64182E to #25151F",
+      "selectedEdge": "linear left-to-right #FF294F to #782139",
+      "neutralEdge": "linear top-to-bottom #49444F to #2C2933",
+      "backdrop": "Native radial lighting, angular vector ribbons and frozen cached 48x48 DrawingBrush grain; no new shipping raster."
+    },
+    "layout": {
+      "globalRail": 248,
+      "categoryHeader": 44,
+      "previewWidth": 340,
+      "previewReservedWidth": 352,
+      "previewPadding": 20,
+      "homePage": 6,
+      "assetsPage": 0,
+      "cardRadius": 14,
+      "previewRadius": 16,
+      "portraitSlot": [
+        136,
+        124
+      ],
+      "categoryColumn": 216,
+      "categoryGutter": 16,
+      "categoryItemHeight": 42,
+      "toolbarHeight": 44,
+      "showNamesToggle": true
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Red glass action. HTML/CSS is a documentation-panel approximation of the native WPF template; source WPF effect remains authoritative.",
+      "html": "<button class=\"ds-primary\">Send to Blender <svg width=\"18\" height=\"14\" viewBox=\"0 0 20 16\" aria-hidden=\"true\"><path d=\"M2 8H18M12 2L18 8L12 14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg></button>",
+      "css": ".ds-primary{font-family:Segoe UI,sans-serif;font-size:16px;color:#E4E0E7;box-sizing:border-box;font-weight:600;min-height:44px;padding:10px 20px;border-radius:23px;border:1.5px solid #FF294F;background:linear-gradient(135deg,#64182E,#25151F);cursor:pointer;transition:transform 160ms ease-out,box-shadow 200ms ease-out}.ds-primary svg{vertical-align:middle;margin-left:16px}.ds-primary:hover{transform:translateY(-2px) scale(1.015);box-shadow:0 0 20px #FF465559}.ds-primary:focus-visible{outline:2px solid #FF294F;outline-offset:2px}.ds-primary:active{background:#64182D;transform:scale(.98)}.ds-primary:disabled{opacity:.4;transform:none;box-shadow:none;cursor:default}@media(prefers-reduced-motion:reduce){.ds-primary{transition:none}.ds-primary:hover,.ds-primary:active{transform:none}}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Neutral glass toolbar action; native minimum height is 44.",
+      "html": "<button class=\"ds-secondary\">Sort A-Z</button>",
+      "css": ".ds-secondary{font-family:Segoe UI,sans-serif;font-size:16px;color:#E4E0E7;box-sizing:border-box;min-height:44px;padding:10px 18px;border:1.5px solid #49444F;border-radius:24px;background:linear-gradient(#1B1A21,#100F14);cursor:pointer;transition:transform 160ms ease-out}.ds-secondary:hover{border-color:#70616F;transform:translateY(-2px) scale(1.015)}.ds-secondary:focus-visible{outline:2px solid #FF294F;outline-offset:2px}.ds-secondary:active{background:#26242D;transform:scale(.98)}.ds-secondary:disabled{opacity:.4;transform:none}@media(prefers-reduced-motion:reduce){.ds-secondary{transition:none}.ds-secondary:hover,.ds-secondary:active{transform:none}}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Small unfilled utility action; active transform represents native Motion.Hover.",
+      "html": "<button class=\"ds-ghost\">Close</button>",
+      "css": ".ds-ghost{font-family:Segoe UI,sans-serif;font-size:16px;color:#E4E0E7;box-sizing:border-box;font-size:13px;color:#C2BEC8;background:transparent;border:0;border-radius:6px;padding:4px 8px;cursor:pointer}.ds-ghost:hover{background:#26242D;color:#E4E0E7}.ds-ghost:focus-visible{outline:2px solid #FF294F;outline-offset:2px}.ds-ghost:active{transform:scale(.98)}.ds-ghost:disabled{opacity:.4;transform:none}"
+    },
+    {
+      "name": "Navigation Capsule",
+      "kind": "nav",
+      "refersTo": "navigation",
+      "description": "Selected global navigation, with a vector icon and zero-offset glow.",
+      "html": "<button class=\"ds-nav\" aria-current=\"page\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2 10L11 2L20 10M5 8V21H10V14H14V21H18V8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/></svg>Home</button>",
+      "css": ".ds-nav{font-family:Segoe UI,sans-serif;font-size:16px;color:#E4E0E7;box-sizing:border-box;height:40px;padding:9px 16px;border:1.5px solid transparent;border-radius:21px;background:transparent;cursor:pointer;text-align:left;min-width:220px}.ds-nav svg{vertical-align:middle;margin-right:15px}.ds-nav:hover{background:linear-gradient(#1B1A21,#100F14);border-color:#49444F}.ds-nav[aria-current=page]{background:linear-gradient(135deg,#64182E,#25151F);border-color:#FF294F;box-shadow:0 0 17px #E9204947}.ds-nav:focus-visible{outline:2px solid #FF294F;outline-offset:2px}.ds-nav:active{background:#441321}.ds-nav:disabled{opacity:.4}"
+    },
+    {
+      "name": "Search Capsule",
+      "kind": "input",
+      "refersTo": "search",
+      "description": "Search with integrated vector magnifier; native clear action appears when text is present.",
+      "html": "<label class=\"ds-search\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M14 14L21 21M17 9A8 8 0 1 1 1 9A8 8 0 1 1 17 9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/></svg><input aria-label=\"Search collection\" placeholder=\"Search...\" /></label>",
+      "css": ".ds-search{font-family:Segoe UI,sans-serif;font-size:16px;color:#E4E0E7;box-sizing:border-box;height:46px;display:flex;align-items:center;gap:12px;padding:0 18px;border:1.5px solid #49444F;border-radius:24px;background:linear-gradient(#1B1A21,#100F14)}.ds-search:hover{border-color:#6C616E}.ds-search:focus-within{border-color:#FF294F}.ds-search input{font:inherit;color:inherit;background:transparent;border:0;outline:0;min-width:0;caret-color:#FF294F}.ds-search input::placeholder{color:#9D98A5}.ds-search input:focus-visible{outline:0}.ds-search:active{border-color:#FF294F}"
+    },
+    {
+      "name": "Form Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Native input with hover, keyboard-focus and validation border states; no additional custom disabled state is defined.",
+      "html": "<input class=\"ds-input\" aria-label=\"Blender port\" value=\"24280\" />",
+      "css": ".ds-input{font-family:Segoe UI,sans-serif;font-size:16px;color:#E4E0E7;box-sizing:border-box;font-size:14px;min-height:44px;padding:0 12px;border:1px solid #2C2A34;border-radius:10px;background:#1C1B22;caret-color:#FF294F}.ds-input:hover{border-color:#45414D}.ds-input:focus-visible{outline:0;border-color:#FF294F}.ds-input:active{border-color:#FF294F}.ds-input[aria-invalid=true]{border-color:#FF294F}"
+    },
+    {
+      "name": "Asset Card",
+      "kind": "card",
+      "refersTo": "asset-card",
+      "description": "Compact radius16 portrait selection card with an always-visible centered name, portrait-derived tint and red selection border. Documentation cube is a placeholder, not a shipping image.",
+      "html": "<button class=\"ds-card\" aria-pressed=\"true\"><svg width=\"64\" height=\"64\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 2L3 7V17L12 22L21 17V7ZM3 7L12 12L21 7M12 12V22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg><span>Breach</span></button>",
+      "css": ".ds-card{font-family:Segoe UI,sans-serif;font-size:16px;color:#E4E0E7;box-sizing:border-box;display:inline-flex;flex-direction:column;align-items:center;gap:6px;padding:8px;margin:6px;border:1px solid #2C2A34;border-radius:16px;background:#15151B;cursor:pointer;transition:transform 160ms ease-out}.ds-card span{font-size:13px}.ds-card:hover{background:#26242D;border-color:#45414D;transform:translateY(-2px) scale(1.015)}.ds-card[aria-pressed=true]{background:#27171F;border-color:#FF294F}.ds-card:focus-visible{outline:2px solid #FF294F;outline-offset:2px}.ds-card:active{transform:scale(.98)}@media(prefers-reduced-motion:reduce){.ds-card{transition:none}.ds-card:hover,.ds-card:active{transform:none}}"
+    },
+    {
+      "name": "Variant Chip",
+      "kind": "chip",
+      "refersTo": "variant-chip",
+      "description": "Variant selection primitive; documentation cube stands in for real variant imagery.",
+      "html": "<button class=\"ds-chip\" aria-pressed=\"true\" aria-label=\"Selected variant\"><svg width=\"36\" height=\"36\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 2L3 7V17L12 22L21 17V7ZM3 7L12 12L21 7M12 12V22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg></button>",
+      "css": ".ds-chip{font-family:Segoe UI,sans-serif;font-size:16px;color:#E4E0E7;box-sizing:border-box;padding:3px;margin:5px;border:2px solid #2C2A34;border-radius:12px;background:#15151B;cursor:pointer;transition:transform 160ms ease-out}.ds-chip:hover{border-color:#45414D;transform:scale(1.04)}.ds-chip[aria-pressed=true]{border-color:#FF294F;background:#22191A}.ds-chip:focus-visible{outline:2px solid #FF294F;outline-offset:2px}.ds-chip:active{transform:scale(.98)}@media(prefers-reduced-motion:reduce){.ds-chip{transition:none}.ds-chip:hover,.ds-chip:active{transform:none}}"
+    },
+    {
+      "name": "Content Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Static settings panel; has no hover, focus or active interaction in the native implementation.",
+      "html": "<section class=\"ds-panel\" aria-label=\"Blender connection\"><h2>Blender</h2><p>Connect the Valorant Porting addon.</p></section>",
+      "css": ".ds-panel{font-family:Segoe UI,sans-serif;font-size:16px;color:#E4E0E7;box-sizing:border-box;padding:28px;border:1px solid #2C2A34;border-radius:22px;background:#15151B}.ds-panel h2{font-size:28px;font-weight:600;margin:0}.ds-panel p{font-size:13px;color:#C2BEC8;margin:6px 0 0}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Red Glass Armory",
+    "overview": "The user-approved desktop reference defines a dark, restrained Windows workspace. Violet-black planes carry fine luminous edges, translucent red selection capsules and angular ribbons. Segoe UI is explicitly required by the reference direction; native vector geometry supplies the icons, logo and atmospheric canvas.\n\nThe collection remains the dominant work surface. Use the same materials on Files, Activity, Blender, App Settings and Help, preserving the existing application capabilities. The reference is a visual direction, not evidence that every pixel or game-import path has been verified.",
+    "keyCharacteristics": [
+      "Violet-black tonal layers with warm white text.",
+      "Red glass selection capsules and localized edge glow.",
+      "Quiet native vector atmosphere behind functional content.",
+      "Fixed global navigation, a vertical category column and a flexible collection canvas."
+    ],
+    "rules": [
+      {
+        "name": "The Local Light Rule",
+        "body": "Red glow belongs to selected controls, the logo and the canvas atmosphere; large ordinary reading surfaces stay dark.",
+        "section": "colors"
+      },
+      {
+        "name": "The Stable Rails Rule",
+        "body": "Preserve the fixed desktop navigation structure at supported window sizes and let the collection canvas absorb width changes.",
+        "section": "layout"
+      }
+    ],
+    "dos": [
+      "Do retain the 248-unit global rail, the vertical category column and the flexible collection canvas.",
+      "Do use Signal Red (`#FF294F`) for selection, action emphasis and validation edges.",
+      "Do use Segoe UI for native interface text and Consolas 13 for activity output.",
+      "Do preserve native vector icons, angular ribbons and cached vector grain.",
+      "Do keep Windows animation preferences and visible keyboard focus intact."
+    ],
+    "donts": [
+      "Don't add unsupported account, news, season, map, music or cosmetic destinations.",
+      "Don't replace the established red glass capsules with unrelated cards, badges or decorative gradients.",
+      "Don't apply the 12-unit navigation group captions as a new general eyebrow style.",
+      "Don't treat fixture renders as proof of live game loading, Blender import or exact pixel identity with the reference."
+    ]
+  }
+}

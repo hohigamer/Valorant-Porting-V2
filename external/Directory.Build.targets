@@ -1,0 +1,38 @@
+<Project>
+  <!--
+    Applied to the CUE4Parse submodule projects, which have no Directory.Build.targets of their own,
+    so the submodule stays an unmodified upstream checkout. See docs/developer/building.md.
+  -->
+
+  <!--
+    ImageSharp 3.1.x has TIFF decoder vulnerabilities (GHSA-v76p-62qx-wwq2, GHSA-wmxv-xphr-5c9g), fixed in 3.2.0.
+    CUE4Parse only builds images from raw pixels and encodes them, so the TIFF decoder is never reached.
+    From 3.2.0, Release builds need a Six Labors license key, free for open source projects. With the
+    project's key in sixlabors.lic at the repository root, the fixed version is used; without it, the
+    build stays on the version pinned by CUE4Parse and says so.
+  -->
+  <PropertyGroup>
+    <VpSixLaborsLicense>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\sixlabors.lic'))</VpSixLaborsLicense>
+  </PropertyGroup>
+  <PropertyGroup Condition="Exists('$(VpSixLaborsLicense)')">
+    <SixLaborsLicenseFile>$(VpSixLaborsLicense)</SixLaborsLicenseFile>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(VpSixLaborsLicense)')">
+    <PackageVersion Update="SixLabors.ImageSharp" Version="[3.2.1]" />
+  </ItemGroup>
+  <Target Name="VpImageSharpNotice" BeforeTargets="CoreCompile"
+          Condition="'$(MSBuildProjectName)' == 'CUE4Parse-Conversion' and !Exists('$(VpSixLaborsLicense)')">
+    <Warning Text="sixlabors.lic not found: building with the ImageSharp version pinned by CUE4Parse, which has known advisories. See docs/developer/building.md." />
+  </Target>
+
+  <!-- Key tables, a native decryptor and name maps only used for other games. They are never loaded for
+       Valorant, and the app should not redistribute them. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'CUE4Parse'">
+    <EmbeddedResource Remove="Resources\ACE7Key.bin" />
+    <EmbeddedResource Remove="Resources\MogKeyPool.bin" />
+    <EmbeddedResource Remove="Resources\ProSpiDecryptor.dll.gz" />
+    <EmbeddedResource Remove="Resources\PUBGNameHashMap.json" />
+    <EmbeddedResource Remove="Resources\PUBGNewStateNameHashMap.json" />
+    <EmbeddedResource Remove="Resources\BL4SoundTagsMap.json" />
+  </ItemGroup>
+</Project>

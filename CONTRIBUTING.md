@@ -1,0 +1,30 @@
+# Contributing
+
+## Getting set up
+
+See [Building](docs/developer/building.md) and [Architecture](docs/developer/architecture.md).
+
+## Rules
+
+- Never commit game files, extracted content, mappings, Oodle, or screenshots showing game artwork. See [What may be published](docs/developer/releasing.md#what-may-be-published). Run `python tools/check_package.py --repo` before committing.
+- Keep private files in `local/` (ignored by Git).
+- `main` must always build. Work on a branch (`feature/...`, `fix/...`) and open a pull request.
+- When a change touches both the app and the add-on (protocol, JSON, exported file names), change both sides in the same commit and update [protocol.md](docs/developer/protocol.md).
+- If you change a shipped `.blend`, audit it and update its hash ([Blender files](docs/developer/releasing.md#blender-files)).
+- Run the relevant [tests](docs/developer/testing.md).
+
+The CI workflow (`.github/workflows/build.yml`) runs the tests and leak checks, builds the app, packages the add-ons and runs the Blender tests on Blender 4.2, 4.5, 5.2 and 5.3 on every push and pull request.
+
+## License
+
+Valorant Porting is licensed under [GPL-3.0-or-later](LICENSE). By contributing, you agree that your contribution is released under the same license. Only add third-party code whose license is compatible, and list it in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+## Issues and security
+
+Bug reports and feature requests use the issue forms, and pull requests start from a short checklist. Please report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md), rather than in a public issue.
+
+## After a Valorant patch
+
+- **Mappings**: downloaded automatically. At startup the app reads the installed game version and downloads the matching `.usmap` from valorant-api.com into `%APPDATA%\ValorantPorting\Mappings`. If that fails, place `<version>.usmap` there manually (for example `release-13.11.usmap`).
+- **AES keys**: the app ships no key. Users enter the main key during setup or in Settings; it is saved in `AesResponse.MainKey`, and `CUE4ParseViewModel.InitializeKeys` stops with a message if it is missing or rejected. Never commit a key: the leak check rejects it.
+- **Engine version**: `CUE4ParseViewModel.Version` uses `EGame.GAME_Valorant`.

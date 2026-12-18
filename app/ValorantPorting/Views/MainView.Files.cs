@@ -1,0 +1,124 @@
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using ValorantPorting.AppUtils;
+using ValorantPorting.ViewModels;
+using ValorantPorting.Views.Extensions;
+
+namespace ValorantPorting.Views;
+
+/// <summary>The Files page: browse everything exported, preview it and reuse it.</summary>
+public partial class MainView
+{
+    private void InitFiles()
+    {
+        VM.PropertyChanged += OnFilesPropertyChanged;
+        // Sizes and dates follow the language's culture, so rebind the details when it changes.
+        LocalizationManager.LanguageChanged += () => { FileDetail.DataContext = null; FileDetail.DataContext = VM.SelectedFile; };
+    }
+
+    private void OnFilesPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(MainViewModel.FileSummary):
+                Motion.SwapText(FileSummaryText, VM.FileSummary);
+                break;
+            case nameof(MainViewModel.ExportFiles):
+                var none = VM.HasExports && VM.ExportFiles.Count == 0;
+                if (none && FilesNoMatch.Visibility != Visibility.Visible) Motion.Show(FilesNoMatch, MotionVariant.Rise);
+                FilesNoMatch.Visibility = none ? Visibility.Visible : Visibility.Collapsed;
+                break;
+            case nameof(MainViewModel.HasExports) when VM.HasExports:
+                Motion.Show(FileTools, MotionVariant.Drop);
+                Motion.Show(FileBrowser, MotionVariant.Rise, .05);
+                break;
+            case nameof(MainViewModel.HasExports):
+                Motion.Show(FilesEmpty, MotionVariant.Rise);
+                break;
+        }
+    }
+
+    private void OnFileKindChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.AddedItems.Count == 0 || FileKindChips.ItemContainerGenerator.ContainerFromItem(e.AddedItems[0]) is not FrameworkElement chip) return;
+        Motion.Pulse(chip, 1.05);
+        if (FilesList.IsVisible) Motion.Show(FilesList, MotionVariant.Refresh);
+        if (FilesList.Items.Count > 0) FilesList.ScrollIntoView(FilesList.Items[0]);
+    }
+
+    private async void OnFileSelected(object sender, SelectionChangedEventArgs e)
+    {
+        FileDetail.DataContext = VM.SelectedFile;
+        if (VM.SelectedFile is not { } file)
+        {
+            if (FileDetail.IsVisible) Motion.CrossFade(FileDetail, FileNoSelection);
+            return;
+        }
+        if (!FileDetail.IsVisible) Motion.CrossFade(FileNoSelection, FileDetail);
+        else Motion.Show(FileDetail, e.RemovedItems.Count > 0 && FilesList.Items.IndexOf(e.RemovedItems[0]) > FilesList.SelectedIndex
+            ? MotionVariant.SwapBackward : MotionVariant.SwapForward);
+        FileStudio.Visibility = file.IsImage ? Visibility.Visible : Visibility.Collapsed;
+        FileCopy.SetResourceReference(ContentControl.ContentProperty, "FileCopyPath");
+        FileDimensions.Text = "";
+        FileDimensionsLabel.Visibility = FileDimensions.Visibility = Visibility.Collapsed;
+        var dims = file.IsImage ? await Task.Run(() => FileThumbs.Dimensions(file.FullPath)) : null;
+        if (VM.SelectedFile != file) return;
+        FileDimensionsLabel.Visibility = FileDimensions.Visibility = dims is null ? Visibility.Collapsed : Visibility.Visible;
+        if (dims is { } d) Motion.SwapText(FileDimensions, $"{d.Width:N0} × {d.Height:N0}");
+    }
+
+    private void OnFilesKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        RevealFile(sender, e);
+        e.Handled = true;
+    }
+
+    private void OnFileDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject source && ItemsControl.ContainerFromElement(FilesList, source) is not null)
+            RevealFile(sender, e);
+    }
+
+    private void RevealFile(object sender, RoutedEventArgs e)
+    {
+        if (VM.SelectedFile is not { } file) return;
+        try
+        {
+            if (File.Exists(file.FullPath))
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{file.FullPath}\"") { UseShellExecute = false });
+            else
+            {
+                AppLog.Warning($"{file.Name} no longer exists.");
+                _filesDirty = true;
+                _ = VM.RefreshFilesCommand.ExecuteAsync(null);
+            }
+        }
+        catch (Exception ex) { AppLog.Warning(ex.Message); }
+    }
+
+    private void CopyFilePath(object sender, RoutedEventArgs e)
+    {
+        if (VM.SelectedFile is not { } file) return;
+        try
+        {
+            Clipboard.SetText(file.FullPath);
+            FileCopy.Content = LocalizationManager.Get("FileCopied");
+            Motion.Pulse(FileCopy);
+        }
+        catch (Exception ex) { AppLog.Warning(ex.Message); }
+    }
+
+    private void InspectFile(object sender, RoutedEventArgs e)
+    {
+        if (VM.SelectedFile is not { IsImage: true } file || !File.Exists(file.FullPath)) return;
+        Navigate(8);
+        StudioPanel.ShowTexture(file.FullPath);
+    }
+}

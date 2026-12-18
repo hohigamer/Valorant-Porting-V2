@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/hohigamer/Valorant-Porting-V2/security/advisories/new
+    about: Please report vulnerabilities privately instead of opening an issue.
+  - name: Troubleshooting
+    url: https://github.com/hohigamer/Valorant-Porting-V2/blob/main/docs/user/getting-started.md#troubleshooting
+    about: Common setup problems and how to fix them.
