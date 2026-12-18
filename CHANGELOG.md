@@ -4,9 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). One version co
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-17
+## [1.0.0] - 2026-12-18
 - First public version. Numbering restarts at 1.0.0 for the app and the add-on; the 2.x versions below are development milestones that were never published.
-- Simpler Home: Blender status, recent items and release notes make way for the essentials (browse, continue, export queue, links).
+- Simpler Home: Blender status, recent items and release notes make way for the essentials: browsing the assets and the project links.
 - Library tab removed (global search, groups, card sizes). Favorites remain available with the star.
 - Export to Blender: 3 attempts to find an active session, and a Blender busy importing is no longer treated as disconnected.
 - Export queue: **Add** queues assets without starting the export. A Start / Stop button runs the queue or cancels the export in progress, which can be started again. The Pause button is removed.
