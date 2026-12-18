@@ -380,7 +380,14 @@ internal static class Program
         var queued = vm.Jobs.Single();
         Check(!vm.QueueRunning && queued.State == JobState.Waiting, "Adding does not start the queue");
         var reportZip = Path.Combine(Path.GetTempPath(), "vp-report-check.zip");
+        // A fresh machine (CI) has no logs or settings yet: add fixtures only where files are missing.
+        var logsFolder = Directory.CreateDirectory(Path.Combine(App.DataFolder.FullName, "Logs"));
+        var fixtures = new List<string>();
+        if (!logsFolder.EnumerateFiles("*.log").Any()) fixtures.Add(Path.Combine(logsFolder.FullName, "vp-report-check.log"));
+        if (!File.Exists(AppSettings.FilePath.FullName)) fixtures.Add(AppSettings.FilePath.FullName);
+        foreach (var fixture in fixtures) File.WriteAllText(fixture, fixture.EndsWith(".json") ? "{}" : "fixture");
         ((Task)typeof(MainView).GetMethod("WriteReport", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(main, [reportZip])!).GetAwaiter().GetResult();
+        fixtures.ForEach(File.Delete);
         using (var zip = System.IO.Compression.ZipFile.OpenRead(reportZip))
         {
             var names = zip.Entries.Select(e => e.FullName).ToArray();
