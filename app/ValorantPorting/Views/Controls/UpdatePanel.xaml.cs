@@ -94,8 +94,8 @@ public partial class UpdatePanel : UserControl
                 else
                 {
                     _available = latest;
-                    Present("UpdateAvailable", latest.Download == null ? "UpdateViewRelease" :
-                        latest.IsSetup ? "UpdateNow" : "UpdateRunRelease", true, latest.Version);
+                    Present("UpdateAvailable", latest.Download == null ? "UpdateViewRelease" : "UpdateNow", true,
+                        latest.Version);
                     ActionButton.ToolTip = latest.Filename ?? latest.Page.AbsoluteUri;
                 }
             }
@@ -155,12 +155,17 @@ public partial class UpdatePanel : UserControl
             Busy(release.IsSetup ? "UpdateLaunchingInstaller" : "UpdateLaunchingRelease");
             await Task.Delay(450, token);
             if (!CanExit()) return;
-            using var installer = Process.Start(new ProcessStartInfo(path)
+            // A new app version replaces this exe, so shortcuts and the next start use it.
+            var replaced = release.IsSetup ? null : GitHubUpdater.ReplaceApp(path);
+            var target = replaced ?? path;
+            using var installer = Process.Start(new ProcessStartInfo(target)
             {
-                WorkingDirectory = Path.GetDirectoryName(path)!,
+                WorkingDirectory = Path.GetDirectoryName(target)!,
+                Arguments = release.IsSetup ? "" : App.AfterUpdateArgument,
                 UseShellExecute = true
             }) ?? throw new InvalidOperationException();
             launched = true;
+            if (replaced is not null) GitHubUpdater.Discard(path);
             Application.Current.Shutdown();
         }
         finally

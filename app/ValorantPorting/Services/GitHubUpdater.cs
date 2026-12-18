@@ -155,6 +155,56 @@ public sealed class GitHubUpdater
         }
     }
 
+    // Windows lets a running exe be renamed: the downloaded one takes its place, and the old one is kept
+    // as .old until the next start. Returns the path to launch, or null when the folder is not writable.
+    internal static string? ReplaceApp(string downloaded)
+    {
+        var current = Environment.ProcessPath;
+        if (current is null || !current.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return null;
+        var next = current + ".new";
+        var old = current + ".old";
+        try
+        {
+            File.Copy(downloaded, next, overwrite: true);
+            File.Move(current, old, overwrite: true);
+            try { File.Move(next, current); }
+            catch
+            {
+                File.Move(old, current);
+                throw;
+            }
+            return current;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Serilog.Log.Warning("Could not replace the app, starting the update from its download folder: {Reason}", ex.Message);
+            try { File.Delete(next); }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
+            return null;
+        }
+    }
+
+    // The previous instance may still be exiting, so retry for a while.
+    public static void RemoveReplacedApp()
+    {
+        if (Environment.ProcessPath is not { } current || !File.Exists(current + ".old")) return;
+        Task.Run(async () =>
+        {
+            for (var attempt = 0; attempt < 20; attempt++)
+            {
+                try
+                {
+                    File.Delete(current + ".old");
+                    return;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    await Task.Delay(500).ConfigureAwait(false);
+                }
+            }
+        });
+    }
+
     internal static void Discard(string path)
     {
         try { File.Delete(path); Directory.Delete(Path.GetDirectoryName(path)!); }

@@ -512,8 +512,6 @@ public partial class MainView
         _previewClosing = false;
         AppVM.MainVM.CurrentAsset = selected;
         selected.ShowIcon();
-        Shelf.Last = MainViewModel.Mark(selected);
-        Resume.IsEnabled = true; Resume.Content = L("Continue") + " · " + selected.DisplayName;
         AppVM.MainVM.Styles.Clear();
         if (firstOpen)
         {

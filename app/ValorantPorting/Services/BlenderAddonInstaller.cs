@@ -101,16 +101,39 @@ public static class BlenderAddonInstaller
         }
     }
 
+    private static readonly Lazy<string?> EmbeddedPackage = new(ExtractEmbeddedPackage, LazyThreadSafetyMode.PublicationOnly);
+
+    private static string PackageVersion()
+    {
+        var version = typeof(BlenderAddonInstaller).Assembly.GetName().Version ?? new Version(0, 0);
+        return $"{version.Major}.{version.Minor}.{Math.Max(version.Build, 0)}";
+    }
+
+    // Release builds carry the add-on of their own version. Zip APIs need a file, so it is copied
+    // to the data folder, and rewritten only when it differs (another version, or a damaged file).
+    private static string? ExtractEmbeddedPackage()
+    {
+        using var resource = typeof(BlenderAddonInstaller).Assembly.GetManifestResourceStream("ValorantPorting-Blender.zip");
+        if (resource is null) return null;
+        var bytes = new byte[resource.Length];
+        resource.ReadExactly(bytes);
+        var path = Path.Combine(App.DataFolder.FullName, $"ValorantPorting-Blender-{PackageVersion()}.zip");
+        if (File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes)) return path;
+        Directory.CreateDirectory(App.DataFolder.FullName);
+        var temp = path + ".tmp";
+        File.WriteAllBytes(temp, bytes);
+        File.Move(temp, path, overwrite: true);
+        return path;
+    }
+
     private static string FindAddonPackage()
     {
-        var version = typeof(BlenderAddonInstaller).Assembly.GetName().Version;
-        if (version is not null)
-        {
-            var packageVersion = $"{version.Major}.{version.Minor}.{Math.Max(version.Build, 0)}";
-            var archivePath = Path.Combine(AppContext.BaseDirectory, $"ValorantPorting-Blender-{packageVersion}.zip");
-            if (File.Exists(archivePath))
-                return archivePath;
-        }
+        if (EmbeddedPackage.Value is { } embedded)
+            return embedded;
+
+        var archivePath = Path.Combine(AppContext.BaseDirectory, $"ValorantPorting-Blender-{PackageVersion()}.zip");
+        if (File.Exists(archivePath))
+            return archivePath;
 
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {

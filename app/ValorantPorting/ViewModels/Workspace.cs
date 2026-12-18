@@ -32,7 +32,6 @@ public sealed class Library
     public Dictionary<string, RenderOptions> Presets = new();
     public double Width, Height, Left, Top;
     public bool Maximized;
-    public Bookmark? Last;
     private static string Location => Path.Combine(App.DataFolder.FullName, "workspace.json");
     public static Library Read()
     {

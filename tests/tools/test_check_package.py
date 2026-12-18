@@ -157,7 +157,8 @@ class LeakCheckTests(unittest.TestCase):
         self.assertIn("ValorantPorting-Blender-1.0.0.zip: no license file", check.check_release(self.folder))
 
         self.zip_with({"valorant_porting/__init__.py": "bl_info = {}"})
-        (self.folder / "ValorantPorting.exe").write_bytes(self.bundle(["ValorantPorting.dll"]))
+        addon = (self.folder / "ValorantPorting-Blender-1.0.0.zip").read_bytes()
+        (self.folder / "ValorantPorting.exe").write_bytes(self.bundle(["ValorantPorting.dll"], dll=addon))
         self.write_sums(self.folder)
         errors = check.check_release(self.folder)
         self.assertIn("LICENSE.txt: missing next to ValorantPorting.exe", errors)
@@ -191,9 +192,26 @@ class LeakCheckTests(unittest.TestCase):
         app.write_bytes(b"MZ not a bundle")
         self.assertTrue(check.check_app(app))
 
+    def test_app_embeds_exactly_the_released_addon(self):
+        self.zip_with({"valorant_porting/__init__.py": ""})
+        addon = self.folder / "ValorantPorting-Blender-1.0.0.zip"
+        app = self.folder / "ValorantPorting.exe"
+        app.write_bytes(self.bundle(["ValorantPorting.dll"], dll=addon.read_bytes()))
+        self.assertEqual([], check.check_app(app, addon))
+        # An archive in a build shipped without its add-on zip.
+        self.assertTrue(any("unreviewed embedded archive" in e for e in check.check_app(app)))
+        # The released zip changed after the build.
+        self.zip_with({"valorant_porting/__init__.py": "changed"})
+        self.assertTrue(any("does not embed" in e for e in check.check_app(app, addon)))
+        # A second archive next to the add-on.
+        app.write_bytes(self.bundle(["ValorantPorting.dll"], dll=addon.read_bytes() * 2))
+        self.assertTrue(any("unreviewed embedded archive" in e for e in check.check_app(app, addon)))
+
     @unittest.skipUnless((ROOT / "dist" / "ValorantPorting.exe").is_file(), "no local build in dist/")
     def test_built_app_passes(self):
-        self.assertEqual([], check.check_app(ROOT / "dist" / "ValorantPorting.exe"))
+        dist = ROOT / "dist"
+        addons = sorted(dist.glob("ValorantPorting-Blender-*.zip"))
+        self.assertEqual([], check.check_app(dist / "ValorantPorting.exe", addons[0] if addons else None))
 
 
 if __name__ == "__main__":

@@ -27,7 +27,7 @@ Problems in Valorant itself, in Blender or in third-party libraries should be re
 SixLabors.ImageSharp 3.1.12, pinned by CUE4Parse, is affected by GHSA-v76p-62qx-wwq2, GHSA-j9gm-c75j-xc9q, GHSA-jjfr-hcj7-qf5w, GHSA-j3p4-wp97-rph4, GHSA-wmxv-xphr-5c9g and GHSA-gwg2-r3hj-4w44. All are fixed in 3.2.0.
 
 - **Exposure.** These issues need a crafted TIFF file, an ICC color profile or the histogram equalization filter. CUE4Parse only builds images from raw pixel data it has already decoded, encodes them as PNG, TGA, GIF or WebP, and resizes them. It never decodes an image file or calls those filters, and the app itself does not use ImageSharp. None of the affected code paths can be reached through Valorant Porting.
-- **Fix.** Release builds made with the project's Six Labors license key use ImageSharp 3.2.1 (see [Building](docs/developer/building.md#cue4parse-build-settings)). A build without the key stays on 3.1.12 and prints a warning; the advisories are not hidden.
+- **Fix.** Published releases are built with the project's Six Labors license key and use ImageSharp 3.2.1 (see [Building](docs/developer/building.md#cue4parse-build-settings)). A build without the key, such as the CI build or a build from source, stays on 3.1.12 and prints a warning; the advisories are not hidden.
 
 ## How the app protects you
 

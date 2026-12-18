@@ -16,6 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). One version co
 - Repository prepared for public release: English documentation split into user and developer guides, third-party notices, build output in `dist/`, add-on zips built from an explicit file list and reproducible, a leak check that blocks game files and unreviewed binaries in the repository and in releases, and shipped `.blend` files rebuilt without third-party leftovers.
 - Safer downloads: app updates must match the SHA-256 published by GitHub, the Oodle library must match a pinned hash, and mappings are only accepted from valorant-api.com and when they are a valid `.usmap` file.
 - The Blender add-on only imports files inside the exported assets folder.
+- The app includes the Blender add-on of its version, so the executable alone can install it. Updates replace the executable in place and restart the new version.
 - Blender 4.1: transparent and alpha-clipped materials now render correctly in EEVEE.
 - The game's AES key is built into release builds from a local, untracked file, so there is nothing to enter during setup. A key entered in **Settings > Game files** overrides it if a game update changes it. The key never appears as text in the repository, the app, the add-on archives, the logs or bug reports, and the leak check enforces it.
 - CUE4Parse is built without the key tables, decryptor and name maps it only uses for other games. Builds made with a Six Labors license key use ImageSharp 3.2.1, which fixes the advisories in 3.1.12.

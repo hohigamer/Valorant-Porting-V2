@@ -32,6 +32,8 @@ Both are stored in your data folder (`%APPDATA%\ValorantPorting`). Everything th
 1. Download `ValorantPorting.exe` from a release, or [build it](../developer/building.md).
 2. Run it from any folder. The setup assistant asks for the game language and the `Paks` folder.
 
+The executable includes the Blender add-on of its version, so it is the only file you need. **Updates** at the bottom of the menu downloads a new version, replaces the executable in place and restarts it. If the folder is not writable, the new version starts from a temporary folder instead: download it from the release page to replace yours.
+
 Only one instance runs at a time; launching it again shows a notice and exits.
 
 ## Installing the Blender add-on
@@ -45,7 +47,7 @@ Open the **Blender** page in the app.
 
 ### Manual installation
 
-1. Download `ValorantPorting-Blender-X.Y.Z.zip` from the same release. **Do not unzip it.**
+1. Download `ValorantPorting-Blender-X.Y.Z.zip` from the release of your app version. **Do not unzip it.**
 2. In Blender:
    - **4.2 and newer**: drag the zip into the Blender window, or use *Edit > Preferences > Get Extensions > ▾ > Install from Disk*.
    - **4.0 and 4.1**: *Edit > Preferences > Add-ons > Install…*, then enable "Valorant Porting".

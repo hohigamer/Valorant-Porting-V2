@@ -69,7 +69,7 @@ REVIEWED_REPO_BINARIES = {
     "app/ValorantPorting/ValorantPorting.ico": "429a673c45ea0b1d476ae94bb007dc4e656108b08117c8fa0fae2c93a3425ea7",
     "app/ValorantPorting/Resources/KoFi.png": "f3dd455f74cd3b02a526bb139cbfb432e25984b87122d814f7e6a99b689d7481",
     "docs/images/logo.png": "8b17f341fa2d0d2217e58110459104b90b086d016e406e8566aa8308d06b8c3a",
-    "docs/images/home.png": "c35d8fcc247510685eba12fc5b70c243057502e10775ec72b813bf53b0be6df1",
+    "docs/images/home.png": "d27479bc2fbb8a8a49877629a97c72983f128c48c6a8d8a3fbe489b7bd9ee8fc",
     "docs/images/blender.png": "d9f05d0f8763c50aa68a140f860d7c982df83db71d380778e428e644cac3ea3d",
 }
 REPO_BINARY_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".blend", ".zip", ".7z", ".rar"}
@@ -278,7 +278,8 @@ def reviewed_images() -> set[str]:
     return hashes
 
 
-def check_app(path: Path) -> list[str]:
+def check_app(path: Path, addon: Path | None = None) -> list[str]:
+    """addon: the released add-on zip, the only archive the app may embed (byte for byte)."""
     data = path.read_bytes()
     try:
         apphost_size, entries = bundle_entries(data)
@@ -301,6 +302,12 @@ def check_app(path: Path) -> list[str]:
         for image in embedded_images(blob):
             if image not in allowed:
                 errors.append(f"{path.name}: {name}: unreviewed embedded image {image[:16]}")
+    dll = b"".join(blob for name, blob in entries if name == "ValorantPorting.dll")
+    package = addon.read_bytes() if addon else b""
+    if package and package not in dll:
+        errors.append(f"{path.name}: does not embed {addon.name}")
+    elif dll.count(b"PK\x05\x06") != package.count(b"PK\x05\x06"):
+        errors.append(f"{path.name}: ValorantPorting.dll: unreviewed embedded archive")
     return errors
 
 
@@ -336,7 +343,8 @@ def check_release(folder: Path) -> list[str]:
         elif path.suffix == ".zip":
             errors.extend(check_zip(path))
         elif path.suffix == ".exe":
-            errors.extend(check_app(path))
+            addons = sorted(path.parent.glob("ValorantPorting-Blender-*.zip"))
+            errors.extend(check_app(path, addons[0] if addons else None))
             errors += [f"{name}: missing next to {path.name}" for name in APP_LICENSE_FILES
                        if not (path.parent / name).is_file()]
         elif path.suffix == ".txt" and (problem := _content_problem(path.read_bytes())):

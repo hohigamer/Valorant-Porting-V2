@@ -71,13 +71,11 @@ public partial class MainView
             box.Click += UpdateOptions;
         }
         _ready = true;
-        VM.LibraryChanged += RefreshHome;
         VM.Settings.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(VM.Settings.AppLanguage))
-                Dispatcher.BeginInvoke(new Action(() => { RefreshHome(); PopulatePresets(Math.Max(0, Preset.SelectedIndex)); }));
+                Dispatcher.BeginInvoke(new Action(() => PopulatePresets(Math.Max(0, Preset.SelectedIndex))));
         };
-        RefreshHome();
         PopulatePresets(0);
         try
         {
@@ -105,12 +103,6 @@ public partial class MainView
         _refresh.Start();
     }
 
-    private void RefreshHome()
-    {
-        Resume.IsEnabled = Shelf.Last != null;
-        Resume.Content = Shelf.Last == null ? L("Continue") : L("Continue") + " · " + Shelf.Last.Name;
-    }
-
     private async Task LoadKinds(IEnumerable<EAssetType> kinds)
     {
         if (!VM.IsReady || AppVM.AssetHandlerVM is not { } handler) throw new InvalidOperationException(L("Status"));
@@ -127,31 +119,12 @@ public partial class MainView
         }
         finally { _loadingIndex = false; }
     }
-    private async Task Reveal(Bookmark entry)
-    {
-        if (!Enum.TryParse<EAssetType>(entry.Key.Split(':')[0], out var kind)) return;
-        try
-        {
-            SearchBox.Clear(); VM.SelectedAbilityAgent = ""; ApplySearch(this, EventArgs.Empty);
-            Navigate(0);
-            AssetControls.SelectedItem = AssetControls.Items.Cast<TabItem>().First(t => (EAssetType)t.Tag == kind);
-            await LoadKinds(new[] { kind });
-            if (VM.CurrentAssetType != kind) return;
-            var asset = VM.AllAssets.FirstOrDefault(a => MainViewModel.Key(a) == entry.Key);
-            if (asset == null) throw new InvalidDataException(entry.Name + " · unavailable");
-            if (Active == null) return;
-            Active.SelectedItem = asset;
-            Active.ScrollIntoView(asset);
-        }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message); }
-    }
-    private async void ResumeLast(object sender, RoutedEventArgs e) { if (Shelf.Last != null) await Reveal(Shelf.Last); }
     private IEnumerable<Bookmark> Chosen() => Selected.Select(MainViewModel.Mark);
     private void ToggleStars(object sender, RoutedEventArgs e)
     {
         foreach (var mark in Chosen().ToArray())
             if (Shelf.Stars.RemoveAll(b => b.Key == mark.Key) == 0) Shelf.Stars.Add(mark);
-        Shelf.Save(); RefreshHome(); ScheduleIcons();
+        Shelf.Save(); ScheduleIcons();
     }
     private void ActionsMenu(object sender, RoutedEventArgs e)
     {

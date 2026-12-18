@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Threading;
@@ -30,18 +31,21 @@ public partial class App
             Log.Warning("Could not load {Library} at startup. Native preview support may be unavailable.", name);
     }
 
-    private static bool TryAcquireInstance(System.Threading.Mutex mutex)
+    // Passed by the updater to the new version, which waits for the old one to close.
+    public const string AfterUpdateArgument = "--after-update";
+
+    private static bool TryAcquireInstance(System.Threading.Mutex mutex, bool afterUpdate)
     {
         // A previous instance that crashed leaves the mutex abandoned. Ownership still
         // transfers to us, so treat it as acquired instead of failing at startup.
-        try { return mutex.WaitOne(1500); }
+        try { return mutex.WaitOne(afterUpdate ? 30000 : 1500); }
         catch (System.Threading.AbandonedMutexException) { return true; }
     }
 
     protected override void OnStartup(StartupEventArgs e)
     {
         _instance = new System.Threading.Mutex(true, @"Local\ValorantPorting.Desktop", out _primary);
-        if (!_primary && !TryAcquireInstance(_instance))
+        if (!_primary && !TryAcquireInstance(_instance, e.Args.Contains(AfterUpdateArgument)))
         {
             System.Windows.MessageBox.Show("Valorant Porting is already open.");
             Shutdown();
@@ -71,6 +75,7 @@ public partial class App
         LoadPreviewLibrary("CUE4Parse-Natives.dll");
         LoadPreviewLibrary("libSkiaSharp.dll");
 
+        GitHubUpdater.RemoveReplacedApp();
         MigrateLegacyData();
         AssetsFolder.Create();
         ExportsFolder.Create();

@@ -990,16 +990,12 @@
                                     <TextBlock FontFamily="{StaticResource DisplayFont}" FontSize="44" FontWeight="SemiBold" VerticalAlignment="Center"><Run Text="VALORANT "/><Run Text="PORTING" Foreground="{DynamicResource AccentRedBrush}"/></TextBlock>
                                 </StackPanel>
                                 <TextBlock Text="{DynamicResource HomeDescription}" Foreground="{StaticResource SubTextBrush}" FontSize="16" TextWrapping="Wrap" Margin="0 10 0 16"/>
-                                <WrapPanel>
-                                    <Button Tag="0" Click="OnNavigate" Style="{StaticResource PrimaryButton}" Margin="0 4 10 4">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Tag="{DynamicResource BrowseAssets}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" FontFamily="{StaticResource DisplayFont}" VerticalAlignment="Center"/>
-                                            <controls:AppIcon Kind="ArrowRight" Margin="14 0 0 0" Width="20" Height="20"/>
-                                        </StackPanel>
-                                    </Button>
-                                    <Button Style="{StaticResource SecondaryButton}" Margin="0 4 10 4" x:Name="Resume" Content="{DynamicResource VPContinue}" Click="ResumeLast"/>
-                                    <Button Style="{StaticResource SecondaryButton}" Margin="0 4" Content="{DynamicResource VPQueue}" Tag="7" Click="OnNavigate"/>
-                                </WrapPanel>
+                                <Button Tag="0" Click="OnNavigate" Style="{StaticResource PrimaryButton}" Margin="0 4" HorizontalAlignment="Left">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Tag="{DynamicResource BrowseAssets}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" FontFamily="{StaticResource DisplayFont}" VerticalAlignment="Center"/>
+                                        <controls:AppIcon Kind="ArrowRight" Margin="14 0 0 0" Width="20" Height="20"/>
+                                    </StackPanel>
+                                </Button>
                             </StackPanel>
                             <StackPanel Grid.Row="3">
                                 <Border Background="{StaticResource LineBrush}" Height="1" Margin="0 0 0 14"/>

@@ -2,7 +2,7 @@
 .SYNOPSIS
     Builds the release artifacts into ./dist (ignored by git):
       - ValorantPorting.exe                 (the app, single file)
-      - ValorantPorting-Blender-X.Y.Z.zip   (the Blender add-on, bundles the rig; the app installs it)
+      - ValorantPorting-Blender-X.Y.Z.zip   (the Blender add-on, bundles the rig; also embedded in the app)
       - ValorantPorting-Rig-X.Y.Z.zip       (optional standalone rig add-on, own version)
       - LICENSE.txt, THIRD-PARTY-NOTICES.txt (licenses shipped with the app)
       - SHA256SUMS.txt
@@ -16,7 +16,7 @@
     ./tools/build.ps1                     # Release build of everything into dist/
     ./tools/build.ps1 -Configuration Debug
     ./tools/build.ps1 -AddonOnly
-    ./tools/build.ps1 -AppOnly            # App plus the add-on package required by its installer
+    ./tools/build.ps1 -AppOnly            # App plus the add-on package it embeds
     ./tools/build.ps1 -CleanAfterBuild:$false # Keep intermediate files for incremental builds
     ./tools/build.ps1 -OutDir C:\Temp\VP          # custom output folder (default: dist/)
 #>
@@ -72,6 +72,15 @@ Get-ChildItem $dist -File | Where-Object {
     $_.Name -in "ValorantPorting.exe", "LICENSE.txt", "THIRD-PARTY-NOTICES.txt", "SHA256SUMS.txt" -or $_.Name -like "ValorantPorting-*.zip"
 } | Remove-Item -Force
 
+# Packaged first: the app embeds the add-on zip of its version.
+& $python (Join-Path $PSScriptRoot "package_addons.py") $dist
+if ($LASTEXITCODE -ne 0) { throw "Add-on packaging failed" }
+if ($AppOnly) {
+    # The app only needs the main add-on archive.
+    Get-ChildItem $dist -Filter "ValorantPorting-Rig-*.zip" | Remove-Item -Force
+}
+$addonZip = (Get-ChildItem $dist -Filter "ValorantPorting-Blender-*.zip" | Select-Object -First 1).FullName
+
 if (-not $AddonOnly) {
     if (-not (Test-Path (Join-Path $root "external/CUE4Parse/CUE4Parse"))) {
         throw "CUE4Parse is missing. Run: git submodule update --init --recursive"
@@ -82,7 +91,7 @@ if (-not $AddonOnly) {
         dotnet publish (Join-Path $root "app/ValorantPorting/ValorantPorting.csproj") `
             -c $Configuration -r win-x64 --no-self-contained -o $publish `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-            -p:DebugType=$(if ($debug) { "Full" } else { "None" }) -p:DebugSymbols=$debug @buildProps
+            -p:DebugType=$(if ($debug) { "Full" } else { "None" }) -p:DebugSymbols=$debug "-p:VpAddonPackage=$addonZip" @buildProps
         if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
         # Only the single-file app is released; anything else in the publish folder is not.
         Copy-Item (Join-Path $publish "ValorantPorting.exe") $dist
@@ -94,12 +103,6 @@ if (-not $AddonOnly) {
     }
 }
 
-& $python (Join-Path $PSScriptRoot "package_addons.py") $dist
-if ($LASTEXITCODE -ne 0) { throw "Add-on packaging failed" }
-if ($AppOnly) {
-    # The app's in-app installer only needs the main add-on archive.
-    Get-ChildItem $dist -Filter "ValorantPorting-Rig-*.zip" | Remove-Item -Force
-}
 
 $sums = Get-ChildItem $dist -File | Sort-Object Name | ForEach-Object {
     "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name

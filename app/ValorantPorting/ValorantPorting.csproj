@@ -32,6 +32,13 @@
     <ItemGroup>
         <Resource Include="Resources\KoFi.png" />
     </ItemGroup>
+    <!--
+    tools/build.ps1 embeds the packaged Blender add-on of this version (-p:VpAddonPackage=...), so the exe can
+    install it on its own. Builds without it use the zip next to the exe, or addon/ in the source tree.
+    -->
+    <ItemGroup Condition="'$(VpAddonPackage)' != ''">
+        <EmbeddedResource Include="$(VpAddonPackage)" LogicalName="ValorantPorting-Blender.zip" />
+    </ItemGroup>
     <!-- Checked after the CUE4Parse reference has built its natives, so a fresh clone does not ship both DLLs. -->
     <Target Name="FallbackNatives" DependsOnTargets="ResolveProjectReferences" BeforeTargets="AssignTargetPaths">
         <ItemGroup Condition="!Exists('$(MSBuildThisFileDirectory)..\..\external\CUE4Parse\CUE4Parse-Natives\bin\$(Configuration)\CUE4Parse-Natives.dll')">

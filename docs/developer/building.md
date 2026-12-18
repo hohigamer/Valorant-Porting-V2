@@ -25,7 +25,7 @@ CUE4Parse's nested submodules exceed the 260-character Windows path limit, so wi
 ./tools/build.ps1 -Variant public      # ready-to-publish variant from release.local.psd1 (see below)
 ./tools/build.ps1                      # Release build of the app and both add-ons into dist/
 ./tools/build.ps1 -AddonOnly           # add-on zips only
-./tools/build.ps1 -AppOnly             # app and the main add-on zip its installer needs
+./tools/build.ps1 -AppOnly             # app and the main add-on zip it embeds
 ./tools/build.ps1 -Configuration Debug
 ./tools/build.ps1 -OutDir C:\Temp\VP   # custom output folder
 ```
@@ -45,8 +45,8 @@ The script writes to `dist/` (ignored by Git):
 Steps:
 
 1. `tools/set-version.ps1 -Check` stops the build if the add-on version differs from `VERSION`.
-2. `dotnet publish` runs in a temporary folder; only `ValorantPorting.exe` is copied to `dist/`, and `tools/release_notices.py` writes the license files next to it.
-3. `tools/package_addons.py` builds both zips from an explicit file list. Any unlisted file in an add-on folder fails the build, and the zips are byte-for-byte reproducible (sorted entries, fixed timestamps).
+2. `tools/package_addons.py` builds both zips from an explicit file list. Any unlisted file in an add-on folder fails the build, and the zips are byte-for-byte reproducible (sorted entries, fixed timestamps).
+3. `dotnet publish` runs in a temporary folder and embeds the main add-on zip in the app (`-p:VpAddonPackage=...`); only `ValorantPorting.exe` is copied to `dist/`, and `tools/release_notices.py` writes the license files next to it.
 4. `tools/check_package.py dist` checks the output (see [Releasing](releasing.md)).
 5. A Release build of everything into `dist/` then runs `tools/clean.ps1` to remove `bin/` and `obj/`. Pass `-CleanAfterBuild:$false` to keep them.
 
@@ -84,7 +84,7 @@ Release builds include the game's main AES key, so users never have to enter it.
 - When the key is known, `tools/check_package.py` also rejects it in text form anywhere it scans, and fails if the built app does not contain it.
 - Users can override the built-in key in **Settings > Game files** if a game update changes it. When the game changes its key, update the key file and publish a new build.
 
-When run from source, the in-app add-on installer falls back to `addon/valorant_porting` if no `ValorantPorting-Blender-X.Y.Z.zip` sits next to the executable.
+The in-app add-on installer uses the zip embedded by `tools/build.ps1`, copied to `%APPDATA%\ValorantPorting\.data` when needed. Builds without it (`dotnet build`, `dotnet run`) use `ValorantPorting-Blender-X.Y.Z.zip` next to the executable, then `addon/valorant_porting` in the source tree.
 
 ## Working on the add-on
 
