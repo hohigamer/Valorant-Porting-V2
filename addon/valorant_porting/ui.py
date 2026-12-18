@@ -1,4 +1,5 @@
 """Properties, preferences, operators and the sidebar panel."""
+import os
 import socket
 import time
 
@@ -105,7 +106,7 @@ class VP_HistoryItem(PropertyGroup):
 
 def record_history(result=None, name="", message=""):
     wm = bpy.context.window_manager
-    item = wm.vp_history.add()
+    wm.vp_history.add()
     wm.vp_history.move(len(wm.vp_history) - 1, 0)
     item = wm.vp_history[0]
     item.stamp = time.strftime("%H:%M")
@@ -288,17 +289,23 @@ class VP_OT_copy_log(Operator):
         return {"FINISHED"}
 
 
+def _assets_folder():
+    # Before the first import, use the app's default folder (%APPDATA%\ValorantPorting\Assets).
+    folder = state.assets_root or os.path.join(os.getenv("APPDATA") or "", "ValorantPorting", "Assets")
+    return folder if os.path.isdir(folder) else ""
+
+
 class VP_OT_open_assets(Operator):
     bl_idname = "valorant_porting.open_assets"
     bl_label = "Open Assets Folder"
-    bl_description = "Open the folder the app exported meshes and textures to"
+    bl_description = "Open the folder the app exports meshes and textures to"
 
     @classmethod
     def poll(cls, context):
-        return bool(state.assets_root)
+        return bool(_assets_folder())
 
     def execute(self, context):
-        bpy.ops.wm.path_open(filepath=state.assets_root)
+        bpy.ops.wm.path_open(filepath=_assets_folder())
         return {"FINISHED"}
 
 

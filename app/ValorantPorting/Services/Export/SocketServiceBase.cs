@@ -34,7 +34,7 @@ public static class SocketServiceBase
         }
     }
 
-    public static void SendMessage(int port, string message, bool requireReceipt = false)
+    public static void SendMessage(int port, string message)
     {
         using var client = new UdpClient();
         client.Connect(IPAddress.Loopback, port);
@@ -44,8 +44,7 @@ public static class SocketServiceBase
         foreach (var chunk in bytes.Chunk(Globals.BUFFER_SIZE))
             client.Send(chunk);
         var digest = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-        client.Send(Encoding.ASCII.GetBytes(requireReceipt ? $"{MessageFinished}:{digest}" : MessageFinished));
-        if (!requireReceipt) return;
+        client.Send(Encoding.ASCII.GetBytes($"{MessageFinished}:{digest}"));
         try
         {
             var remote = new IPEndPoint(IPAddress.Any, 0);

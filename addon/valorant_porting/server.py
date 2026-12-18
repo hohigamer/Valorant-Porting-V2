@@ -5,8 +5,7 @@ queue, which the main-thread timer in __init__.py drains.
 
 Wire protocol (must match app/.../Services/Export/BlenderService.cs, see docs/developer/protocol.md):
   * the client sends the JSON payload in UDP datagrams of <= 4096 bytes
-  * followed by "MessageFinished:<sha256>"; valid messages receive "Received:<sha256>"
-  * legacy messages ending with "MessageFinished" are accepted without a receipt
+  * followed by "MessageFinished:<sha256>"; valid messages receive "Received:<sha256>", others "Rejected"
   * a datagram containing exactly "Ping" is answered with "Ping"
 """
 import atexit
@@ -36,14 +35,12 @@ class ImportServer:
         self.port = 24283
         self.messages = queue.Queue()
         self.error = ""
-        self.received = 0
         self.version = "unknown"
         self.blender_version = ""
         self.session = ""
         self._registration = None
         self._lock = threading.Lock()
         self._jobs = {}
-        self.last_message_time = 0.0
         self._sock = None
         self._thread = None
         self._stop = threading.Event()
@@ -157,27 +154,21 @@ class ImportServer:
                     pass
                 continue
 
-            verified = data.startswith(FINISHED_BYTES + b":")
-            if data == FINISHED_BYTES or verified:
+            if data.startswith(FINISHED_BYTES + b":"):
                 entry = buffers.pop(addr, None)
+                reply = b"Rejected"
                 if entry:
                     raw = b"".join(entry[0])
                     digest = hashlib.sha256(raw).hexdigest().encode("ascii")
-                    valid = not verified or data == FINISHED_BYTES + b":" + digest
                     try:
-                        delivered = valid and self._deliver(raw.decode("utf-8"))
+                        if data == FINISHED_BYTES + b":" + digest and self._deliver(raw.decode("utf-8")):
+                            reply = b"Received:" + digest
                     except UnicodeDecodeError:
-                        delivered = False
-                    if verified:
-                        try:
-                            sock.sendto(b"Received:" + digest if delivered else b"Rejected", addr)
-                        except OSError:
-                            pass
-                elif verified:
-                    try:
-                        sock.sendto(b"Rejected", addr)
-                    except OSError:
                         pass
+                try:
+                    sock.sendto(reply, addr)
+                except OSError:
+                    pass
                 continue
 
             entry = buffers.setdefault(addr, [[], 0, time.time()])
@@ -226,8 +217,6 @@ class ImportServer:
                         return False
                     del self._jobs[done]
                 self._jobs[job] = dict(stage="Queued", progress=0)
-        self.received += 1
-        self.last_message_time = time.time()
         self.messages.put(payload)
         return True
 

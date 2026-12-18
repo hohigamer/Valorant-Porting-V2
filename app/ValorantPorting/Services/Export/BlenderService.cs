@@ -26,6 +26,6 @@ public static partial class BlenderService
             AssetsRoot = App.AssetsFolder.FullName.Replace("\\", "/")
         };
 
-        SocketServiceBase.SendMessage(target.Port, JsonConvert.SerializeObject(export), requireReceipt: true);
+        SocketServiceBase.SendMessage(target.Port, JsonConvert.SerializeObject(export));
     }
 }

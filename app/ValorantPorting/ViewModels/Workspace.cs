@@ -133,7 +133,6 @@ public partial class MainViewModel
                 ImportAgentTools = Settings.ImportAgentTools,
                 ImportAnimations = opt.Animations ?? Settings.ImportAnimations,
                 AnimationFolder = Settings.AnimationFolder,
-                AccentColor = Settings.AccentColor,
                 TextureLimit = opt.Texture,
                 GeometryOnly = opt.GeometryOnly,
                 DraftGeometry = opt.Draft,
@@ -162,7 +161,7 @@ public partial class MainViewModel
         {
             Prop = prop, Port = BlenderService.Port, TargetPaths = Blender.SelectedPaths,
             Recipe = new SceneItem(key, null, CharacterPerspective, new RenderOptions()),
-            Settings = new BlenderExportSettings { LinkKey = key, AccentColor = Settings.AccentColor }
+            Settings = new BlenderExportSettings { LinkKey = key }
         };
         Enqueue(new[] { job }, start: true);
         return job;

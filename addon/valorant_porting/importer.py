@@ -1058,10 +1058,10 @@ def run_import(payload, opts):
             if not images:
                 result.errors.append("No linked textures found")
             return result
-        opts.collection_mode = "NEW"
+        opts.collection_mode = "UNIQUE"
 
     if settings.get("DraftGeometry") or settings.get("TextureLimit"):
-        opts.collection_mode = "NEW"
+        opts.collection_mode = "UNIQUE"
     if settings.get("GeometryOnly"):
         opts.build_materials = opts.import_textures = False
     result = yield from _run_import(payload, opts)
@@ -1212,7 +1212,7 @@ def _run_import(payload, opts):
             else:
                 result.warnings.append("Animation folder not found")
 
-        rig_setting = ctx.payload_settings.get("RigType", ctx.payload_settings.get("CharacterRig", 0))
+        rig_setting = ctx.payload_settings.get("RigType", 0)
         is_tasty = _is_tasty_rig(rig_setting)
         rig_name = "Tasty" if is_tasty else "Normal"
         if is_tasty and not armatures:

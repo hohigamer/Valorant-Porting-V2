@@ -17,9 +17,9 @@ Sequence:
 1. The app serializes a `BlenderExport` to JSON, splits it into 4096-byte packets and sends them.
 2. The app sends `MessageFinished:<sha256>` (lowercase hex digest of the JSON bytes).
 3. The add-on checks the digest, decodes strict UTF-8, validates the JSON and queues it for import.
-4. It replies `Received:<sha256>` if the message is accepted, otherwise `Rejected`. The app waits at most 5 seconds. This reply confirms queuing, not a successful Blender import.
+4. It replies `Received:<sha256>` if the message is accepted, otherwise `Rejected`. The app waits at most 15 seconds. This reply confirms queuing, not a successful Blender import.
 
-Nothing is resent automatically, to avoid duplicates when a reply is lost. Older messages ending with `MessageFinished` are still accepted without an acknowledgement. The current app requires the current add-on.
+Nothing is resent automatically, to avoid duplicates when a reply is lost. The app and the add-on of the same version must be used together.
 
 The configured port is the preferred port. If it is taken, the add-on asks the system for a free UDP port. Without a registered installation, the app keeps the manual connection on the configured port.
 

@@ -97,10 +97,10 @@ class ServerTests(unittest.TestCase):
         self.assertTrue(self.server.start(port=0))
         self.assertTrue(self.server.running)
 
-    def test_legacy_message(self):
-        self.client.send(self.raw)
-        self.client.send(b"MessageFinished")
-        self.assertEqual(self.server.messages.get(timeout=1)["AssetsRoot"], "C:/Assets")
+    def test_finish_without_message_is_rejected(self):
+        self.client.send(b"MessageFinished:" + b"0" * 64)
+        self.assertEqual(self.client.recv(4096), b"Rejected")
+        self.assertTrue(self.server.messages.empty())
 
 
 if __name__ == "__main__":
