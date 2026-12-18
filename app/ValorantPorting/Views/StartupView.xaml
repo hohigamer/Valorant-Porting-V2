@@ -36,7 +36,7 @@
                     <StackPanel>
                         <TextBlock Text="{DynamicResource SetupStepTwo}" FontWeight="SemiBold"
                                    Foreground="{StaticResource MainTextBrush}" />
-                        <TextBlock Text="{DynamicResource SetupGameDescription}" Margin="0 5 0 0"
+                        <TextBlock x:Name="WelcomeGameDescription" Text="{DynamicResource SetupGameDescription}" Margin="0 5 0 0"
                                    FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource SubTextBrush}" />
                     </StackPanel>
                 </Border>
@@ -47,7 +47,7 @@
                 <StackPanel>
                     <TextBlock Text="{DynamicResource SetupGameTitle}" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold"
                                Foreground="{StaticResource MainTextBrush}" />
-                    <TextBlock Text="{DynamicResource SetupGameDescription}" Margin="0 6 0 18"
+                    <TextBlock x:Name="SetupGameDescription" Text="{DynamicResource SetupGameDescription}" Margin="0 6 0 18"
                                FontSize="12.5" TextWrapping="Wrap" Foreground="{StaticResource SubTextBrush}" />
                     <TextBlock Text="{DynamicResource GameLanguage}" Style="{StaticResource SectionLabel}" Margin="0 0 0 6" />
                     <ComboBox Style="{StaticResource TacticalSettingsComboBox}" ItemsSource="{extensions:EnumToItemsSource {x:Type cue4Parse:UE4.Versions.ELanguage}}"
@@ -67,12 +67,15 @@
                                 Style="{StaticResource SecondaryButton}" Click="OnClickInstallation" />
                     </Grid>
 
-                    <TextBlock Text="{DynamicResource GameKey}" Style="{StaticResource SectionLabel}" Margin="0 16 0 6" />
-                    <TextBox x:Name="SetupKey" Style="{StaticResource FormInput}" Text="{Binding GameKey, UpdateSourceTrigger=PropertyChanged}"
-                             FontFamily="Consolas" FontSize="13" MaxLength="80" AutomationProperties.Name="AES key"
-                             Tag="0x0000…0000" />
-                    <TextBlock Text="{DynamicResource GameKeyHint}" Margin="0 6 0 0" FontSize="12"
-                               TextWrapping="Wrap" Foreground="{StaticResource SubTextBrush}" />
+                    <!-- Hidden when the build includes the game key: setup then only asks for the folder and language. -->
+                    <StackPanel x:Name="SetupKeyPanel">
+                        <TextBlock Text="{DynamicResource GameKey}" Style="{StaticResource SectionLabel}" Margin="0 16 0 6" />
+                        <TextBox x:Name="SetupKey" Style="{StaticResource FormInput}" Text="{Binding GameKey, UpdateSourceTrigger=PropertyChanged}"
+                                 FontFamily="Consolas" FontSize="13" MaxLength="80" AutomationProperties.Name="AES key"
+                                 Tag="0x0000…0000" />
+                        <TextBlock Text="{DynamicResource GameKeyHint}" Margin="0 6 0 0" FontSize="12"
+                                   TextWrapping="Wrap" Foreground="{StaticResource SubTextBrush}" />
+                    </StackPanel>
                     <TextBlock Text="{Binding ErrorMessage}" Margin="0 10 0 0" FontSize="12"
                                TextWrapping="Wrap" Foreground="{DynamicResource AccentRedBrush}" />
                 </StackPanel>

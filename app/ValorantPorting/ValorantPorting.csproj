@@ -39,4 +39,33 @@
                      Link="CUE4Parse-Natives.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
         </ItemGroup>
     </Target>
+    <!--
+    The game's AES key is compiled into release builds so users never have to look for it. It is read from
+    valorant-aes.key at the repository root (ignored by Git) or the VALORANT_AES_KEY environment variable,
+    and only its bytes are written to a generated file under obj/. See docs/developer/building.md.
+    -->
+    <PropertyGroup>
+        <VpGameKeyFile>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\valorant-aes.key'))</VpGameKeyFile>
+        <VpGameKeyText Condition="Exists('$(VpGameKeyFile)')">$([System.IO.File]::ReadAllText('$(VpGameKeyFile)'))</VpGameKeyText>
+        <VpGameKeyText Condition="'$(VpGameKeyText)' == ''">$(VALORANT_AES_KEY)</VpGameKeyText>
+        <VpGameKeyHex>$([System.Text.RegularExpressions.Regex]::Replace('$(VpGameKeyText)', '^\s*0[xX]|\s', ''))</VpGameKeyHex>
+        <DefineConstants Condition="'$(VpGameKeyHex)' != ''">$(DefineConstants);VP_BUNDLED_GAME_KEY</DefineConstants>
+    </PropertyGroup>
+    <Target Name="BundledGameKey" BeforeTargets="CoreCompile" Condition="'$(VpGameKeyHex)' != ''">
+        <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(VpGameKeyHex)', '^[0-9A-Fa-f]{64}$'))"
+               Text="The game AES key (valorant-aes.key or VALORANT_AES_KEY) must be 64 hexadecimal characters." />
+        <!-- Set here, not at evaluation time, so the file lands in obj/ and never in the source folder. -->
+        <PropertyGroup>
+            <VpGameKeySource>$([MSBuild]::NormalizePath('$(ProjectDir)', '$(IntermediateOutputPath)', 'BundledGameKey.g.cs'))</VpGameKeySource>
+        </PropertyGroup>
+        <WriteLinesToFile File="$(VpGameKeySource)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                          Lines="namespace ValorantPorting.Services%3B;internal static class BundledGameKey { public static System.ReadOnlySpan&lt;byte&gt; Bytes =&gt; [$([System.Text.RegularExpressions.Regex]::Replace('$(VpGameKeyHex)', '([0-9A-Fa-f]{2})', '0x$1,'))]%3B }" />
+        <ItemGroup>
+            <Compile Include="$(VpGameKeySource)" />
+            <FileWrites Include="$(VpGameKeySource)" />
+        </ItemGroup>
+    </Target>
+    <Target Name="NoBundledGameKey" BeforeTargets="CoreCompile" Condition="'$(VpGameKeyHex)' == '' and '$(Configuration)' == 'Release'">
+        <Warning Text="valorant-aes.key not found: this build has no built-in AES key, so users must enter it in Settings. See docs/developer/building.md." />
+    </Target>
 </Project>

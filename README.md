@@ -42,7 +42,7 @@ Valorant Porting is an independent community tool. It is not made, endorsed or s
 ## Getting started
 
 1. Download `ValorantPorting.exe` from the [latest release](https://github.com/hohigamer/Valorant-Porting-V2/releases/latest), or [build it](docs/developer/building.md). The app installs the Blender add-on for you.
-2. Run the app. The setup assistant finds or asks for your Valorant `Paks` folder, and asks for the game's AES key, which Valorant Porting does not include.
+2. Run the app. The setup assistant finds or asks for your Valorant `Paks` folder. No key or other setup is needed.
 3. On the **Blender** page, add your Blender installation to install the add-on.
 4. Pick an asset and send it to Blender.
 
@@ -61,9 +61,28 @@ Check the [troubleshooting tips](docs/user/getting-started.md#troubleshooting) f
 
 ## License
 
-Valorant Porting is free software, released under the [GNU General Public License v3.0 or later](LICENSE) (`GPL-3.0-or-later`). Parts that come from GPL-3.0 projects, such as the Tasty rig from FortnitePorting, stay under their own terms.
+Valorant Porting is free software, released under the [GNU General Public License v3.0 or later](LICENSE) (`GPL-3.0-or-later`). Parts that come from other projects, such as the Tasty rig from FortnitePorting, stay under their own terms.
 
-Valorant Porting started from [ValorantPorting](https://github.com/Ka1serM/ValorantPorting), with code inspired by [FModel](https://github.com/4sval/FModel), [MercuryCommons](https://github.com/FortniteCentral/MercuryCommons) and [FortnitePorting](https://github.com/h4lfheart/FortnitePorting). Credits and third-party licenses are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); releases include them as `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`.
+## Credits & Acknowledgements
+
+Valorant Porting builds on the work of these people and projects.
+
+**Code reused in Valorant Porting**
+
+- [ValorantPorting](https://github.com/Ka1serM/ValorantPorting) by Ka1serM, with catxa2018, djhaled, Bmarquez1997 and halfuwu: the original app this project started from. It has no published license; permission from its authors is still pending.
+- [FortnitePorting](https://github.com/h4lfheart/FortnitePorting) by halfuwu (h4lfheart): the Tasty rig (GPL-3.0).
+- [blender3d_import_psk_psa](https://github.com/Befzz/blender3d_import_psk_psa) by Darknet, flufy3d, camg188 and befzz: the PSK importer (GPL-2.0-or-later).
+
+**Libraries and services**
+
+- [CUE4Parse](https://github.com/FabianFG/CUE4Parse) by FabianFG and contributors reads the game files (Apache-2.0).
+- [valorant-api.com](https://valorant-api.com) provides the mappings for each game version.
+
+**Inspiration**
+
+- [FModel](https://github.com/4sval/FModel) and [MercuryCommons](https://github.com/FortniteCentral/MercuryCommons), which ValorantPorting credited for its game-reading code, and FortnitePorting for the app's design.
+
+The licenses and notices of every dependency are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Releases include them as `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`.
 
 ## Legal
 

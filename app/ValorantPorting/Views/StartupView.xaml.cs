@@ -21,6 +21,12 @@ public partial class StartupView
         InitializeComponent();
         AppVM.StartupVM = new StartupViewModel();
         DataContext = AppVM.StartupVM;
+        if (Services.GameKey.IsBundled)
+        {
+            SetupKeyPanel.Visibility = Visibility.Collapsed;
+            WelcomeGameDescription.SetResourceReference(System.Windows.Controls.TextBlock.TextProperty, "SetupGameDescriptionBundled");
+            SetupGameDescription.SetResourceReference(System.Windows.Controls.TextBlock.TextProperty, "SetupGameDescriptionBundled");
+        }
         ShowStep(0, forward: true);
     }
 
@@ -41,7 +47,7 @@ public partial class StartupView
                 return;
             }
 
-            if (Services.GameKey.Normalize(AppVM.StartupVM.GameKey) is null)
+            if (!Services.GameKey.IsAcceptable(AppVM.StartupVM.GameKey))
             {
                 AppVM.StartupVM.ErrorMessage = LocalizationManager.Get("GameKeyInvalid");
                 SetupKey.Focus();

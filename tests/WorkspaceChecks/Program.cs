@@ -237,6 +237,16 @@ internal static class Program
         AppSettings.Current = new AppSettings();
         LocalizationManager.Apply(EAppLanguage.English);
         AppSettings.ApplyAppearance();
+        var savedKeys = AppSettings.Current.AesResponse;
+        AppSettings.Current.AesResponse = new() { MainKey = key };
+        var overrideWins = GameKey.Effective == GameKey.Normalize(key);
+        GameKey.Store(GameKey.IsBundled ? "" : key);
+        Check(overrideWins && GameKey.Effective == (GameKey.IsBundled ? GameKey.Bundled : GameKey.Normalize(key))
+            && GameKey.IsAcceptable("") == GameKey.IsBundled && !GameKey.IsAcceptable("0x12"),
+            GameKey.IsBundled ? "Built-in AES key, overridable in Settings" : "AES key from Settings (no built-in key in this build)");
+        AppSettings.Current.AesResponse = savedKeys;
+        var redacted = MainView.RedactKeys($$"""{"aesResponse":{"mainKey":"0x{{key}}","dynamicKeys":[{"name":"x","key":"0x{{key}}"}]},"archivePath":"C:/Games"}""");
+        Check(!redacted.Contains(key) && redacted.Contains("<set>") && redacted.Contains("C:/Games"), "Bug report hides AES keys");
         var splash = new StartupSplash();
         if (args.Contains("--setup-preview"))
         {

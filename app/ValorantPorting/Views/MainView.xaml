@@ -842,11 +842,12 @@
                                     <TextBox x:Name="ArchivePathInput" Text="{Binding Settings.ArchivePath, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormInput}" MinWidth="260" AutomationProperties.Name="Valorant Paks folder"/>
                                     <Button Grid.Column="1" Content="{DynamicResource Browse}" Click="OnBrowseInstallationClick" Style="{StaticResource SecondaryButton}" Margin="12 0 0 0"/>
                                 </Grid>
-                                <TextBlock Text="{DynamicResource GameKey}" Style="{StaticResource FieldLabel}" Margin="0 18 0 8"/>
-                                <TextBox x:Name="GameKeyInput" Text="{Binding Settings.GameKey, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormInput}" FontFamily="Consolas" FontSize="13" MaxLength="80" Tag="0x0000…0000" AutomationProperties.Name="AES key"/>
-                                <TextBlock Text="{DynamicResource GameKeyHint}" Margin="0 8 0 0" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource SubTextBrush}"/>
                                 <TextBlock Text="{DynamicResource GameLanguage}" Style="{StaticResource FieldLabel}" Margin="0 18 0 8"/>
                                 <ComboBox Style="{StaticResource TacticalSettingsComboBox}" AutomationProperties.Name="Game language" ItemsSource="{extensions:EnumToItemsSource {x:Type cue4Parse:UE4.Versions.ELanguage}}" SelectedItem="{Binding Settings.Language, Converter={StaticResource EnumToString}}"/>
+                                <!-- With a built-in key this field is an optional override, for when a game update changes the key. -->
+                                <TextBlock x:Name="GameKeyLabel" Text="{DynamicResource GameKey}" Style="{StaticResource FieldLabel}" Margin="0 18 0 8"/>
+                                <TextBox x:Name="GameKeyInput" Text="{Binding Settings.GameKey, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormInput}" FontFamily="Consolas" FontSize="13" MaxLength="80" Tag="0x0000…0000" AutomationProperties.Name="AES key"/>
+                                <TextBlock x:Name="GameKeyHintText" Text="{DynamicResource GameKeyHint}" Margin="0 8 0 0" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource SubTextBrush}"/>
                             </StackPanel>
                         </controls:TacticalFrame>
 

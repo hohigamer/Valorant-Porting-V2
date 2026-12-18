@@ -20,6 +20,10 @@ Build/
 # Six Labors license key (docs/developer/building.md). Keep it out of the repository.
 sixlabors.lic
 
+# Game AES key compiled into the app (docs/developer/building.md). Keep it out of the repository.
+valorant-aes.key
+BundledGameKey.g.cs
+
 # Private local files: archives, release art, exported data. Never published.
 local/
 

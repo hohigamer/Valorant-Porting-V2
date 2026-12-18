@@ -163,12 +163,21 @@ public class CUE4ParseViewModel : ObservableObject
 
     private async Task InitializeKeys()
     {
-        // The key is entered by the user during setup or in Settings; the app does not ship one.
+        // The built-in key, or the override saved in Settings. Never log the key itself.
         var keyResponse = AppSettings.Current.AesResponse;
-        var mainKey = GameKey.Saved ?? throw new GameKeyException(LocalizationManager.Get("GameKeyMissing"));
+        var mainKey = GameKey.Effective ?? throw new GameKeyException(LocalizationManager.Get("GameKeyMissing"));
         var mounted = await Provider.SubmitKeyAsync(Globals.ZERO_GUID, new FAesKey(mainKey));
+        var usedBundled = mainKey == GameKey.Bundled;
+        if (mounted == 0 && !usedBundled && GameKey.Bundled is { } bundled)
+        {
+            // A key saved by an older version may be outdated; a newer build ships the current one.
+            mounted = await Provider.SubmitKeyAsync(Globals.ZERO_GUID, new FAesKey(bundled));
+            usedBundled = mounted > 0;
+            if (usedBundled) AppLog.Warning("The AES key from Settings was rejected; using the built-in key");
+        }
         if (mounted == 0 && Provider.RequiredKeys.Contains(Globals.ZERO_GUID))
-            throw new GameKeyException(LocalizationManager.Get("GameKeyRejected"));
+            throw new GameKeyException(LocalizationManager.Get(GameKey.Override is null ? "GameKeyBundledRejected" : "GameKeyRejected"));
+        AppLog.Information(usedBundled ? "Game files opened with the built-in AES key" : "Game files opened with the AES key from Settings");
 
         if (keyResponse?.DynamicKeys is not { Count: > 0 } dynamicKeys) return;
         var keys = new Dictionary<FGuid, FAesKey>();

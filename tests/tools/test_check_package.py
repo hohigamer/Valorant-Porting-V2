@@ -1,6 +1,8 @@
 """Leak check and packaging tests; run with python -m unittest discover -s tests/tools -p "test_*.py"."""
 import hashlib
 import importlib.util
+import os
+from unittest import mock
 from pathlib import Path
 import struct
 import tempfile
@@ -24,6 +26,13 @@ packager = load("package_addons")
 class LeakCheckTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp(prefix="vp-leak-"))
+        # Ignore the game key of this machine: tests that need one set VALORANT_AES_KEY themselves.
+        for patch in (mock.patch.dict(os.environ, {"VALORANT_AES_KEY": ""}),
+                      mock.patch.object(check, "GAME_KEY_FILE", self.folder / "missing.key")):
+            patch.start()
+            self.addCleanup(patch.stop)
+        check.known_game_key.cache_clear()
+        self.addCleanup(check.known_game_key.cache_clear)
 
     def tearDown(self):
         for path in sorted(self.folder.rglob("*"), reverse=True):
@@ -79,6 +88,21 @@ class LeakCheckTests(unittest.TestCase):
         self.assertIsNone(check._content_problem(("ab" * 32).encode()))
         self.zip_with({"valorant_porting/__init__.py": "", "valorant_porting/keys.py": f"KEY = '{key}'"})
         self.assertTrue(any("AES key" in e for e in check.check_release(self.folder)))
+
+    def test_rejects_known_game_key_in_any_form(self):
+        key = bytes(range(32))
+        check.known_game_key.cache_clear()
+        try:
+            with mock.patch.dict(os.environ, {"VALORANT_AES_KEY": "0x" + key.hex().upper()}):
+                self.assertEqual(key, check.known_game_key())
+                self.assertEqual("AES key", check._content_problem(key.hex().upper().encode()))
+                self.assertEqual("AES key", check._content_problem(key.hex().encode("utf-16-le")))
+                self.assertEqual("AES key", check._content_problem(
+                    ("Bytes => [" + "".join(f"0x{b:02X}," for b in key) + "];").encode()))
+                # Raw bytes are how the app embeds the key; they are not text.
+                self.assertIsNone(check._content_problem(b"\x01" + key))
+        finally:
+            check.known_game_key.cache_clear()
 
     def test_rejects_unreviewed_and_changed_blends(self):
         self.zip_with({"valorant_porting/VP_Materials.blend": b"changed",

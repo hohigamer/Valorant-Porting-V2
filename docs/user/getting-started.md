@@ -18,7 +18,7 @@ C:\Riot Games\VALORANT\live\ShooterGame\Content\Paks
 
 On first launch, the setup assistant tries to find this folder from the Riot Client's installation data. If it cannot, choose it with **Browse**. The folder must contain `.pak` or `.utoc` files.
 
-The game archives are encrypted. The setup assistant also asks for their main **AES key**: 64 hexadecimal characters, with or without the `0x` prefix. Valorant Porting does not include this key and does not download it. It is saved in your settings on this computer only, and you can change it later in **Settings > Game files**.
+The game archives are encrypted. Valorant Porting includes their AES key, so there is nothing to enter. If a game update changes the key before a new version of Valorant Porting is out, you can enter the new key (64 hexadecimal characters, with or without `0x`) in **Settings > Game files > AES key override**. Leave the field empty to use the built-in key.
 
 To read those files, the app also downloads two things at runtime:
 
@@ -30,7 +30,7 @@ Both are stored in your data folder (`%APPDATA%\ValorantPorting`). Everything th
 ## Installing the app
 
 1. Download `ValorantPorting.exe` from a release, or [build it](../developer/building.md).
-2. Run it from any folder. The setup assistant asks for the game language, the `Paks` folder and the AES key.
+2. Run it from any folder. The setup assistant asks for the game language and the `Paks` folder.
 
 Only one instance runs at a time; launching it again shows a notice and exits.
 
@@ -67,6 +67,6 @@ Next: [Using the app](workspace.md).
 ## Troubleshooting
 
 - **"Choose the Valorant Paks folder…"**: the selected folder does not contain game archives. Pick the `Paks` folder itself.
-- **"Enter the game's AES key…"** or **"This AES key does not open the installed game files"**: enter the key in **Settings > Game files**, then restart the app. If the game was updated, check that the key is still the right one.
+- **"The built-in AES key does not open the installed game files"** or **"This AES key does not open the installed game files"**: a game update probably changed the key. Update Valorant Porting, or enter the new key in **Settings > Game files > AES key override**, then restart the app.
 - **Empty collection**: check the game folder in **Settings**, then open **Diagnostics** to check the game version and mappings status. After a game update, mappings for the new version must be available before assets load.
 - **Blender offline**: make sure Blender is open with the add-on enabled, the ports match, then use **Test connection**.

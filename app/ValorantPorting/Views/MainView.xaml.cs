@@ -39,6 +39,12 @@ public partial class MainView
         Height = Math.Min(941, Math.Max(MinHeight, SystemParameters.WorkArea.Height - 40));
         AppVM.MainVM = new MainViewModel();
         DataContext = AppVM.MainVM;
+        if (GameKey.IsBundled)
+        {
+            GameKeyLabel.SetResourceReference(TextBlock.TextProperty, "GameKeyOverride");
+            GameKeyHintText.SetResourceReference(TextBlock.TextProperty, "GameKeyOverrideHint");
+            GameKeyInput.SetResourceReference(TagProperty, "GameKeyBuiltIn");
+        }
         InitWorkspace();
         InitFiles();
         InitQueue();
@@ -138,7 +144,7 @@ public partial class MainView
         try
         {
             await Dispatcher.Yield(DispatcherPriority.Background);
-            if (!Directory.Exists(AppSettings.Current.ArchivePath) || GameKey.Saved is null)
+            if (!Directory.Exists(AppSettings.Current.ArchivePath) || GameKey.Effective is null)
             {
                 await splash.SetupAsync();
                 AppVM.MainVM.Settings.RefreshInstallation();
@@ -225,7 +231,7 @@ public partial class MainView
             return;
         }
         GameKeyInput.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
-        if (GameKey.Normalize(vm.Settings.GameKey) is null)
+        if (!GameKey.IsAcceptable(vm.Settings.GameKey))
         {
             vm.SettingsNotice = LocalizationManager.Get("GameKeyInvalid");
             GameKeyInput.Focus();

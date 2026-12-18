@@ -20,7 +20,9 @@ assemblies are covered by THIRD-PARTY-NOTICES.md, not scanned here.
 from __future__ import annotations
 
 import fnmatch
+import functools
 import hashlib
+import os
 import re
 import struct
 import subprocess
@@ -123,14 +125,33 @@ def _entry_problem(name: str) -> str | None:
     return None
 
 
-# A 256-bit AES key written the way Unreal tools expect it. Valorant Porting must not ship a game key:
-# users enter it themselves (docs/developer/releasing.md).
+# A 256-bit AES key written the way Unreal tools expect it. The game key is only compiled into the app,
+# as raw bytes: it must never appear as text in the repository, the add-ons or the notices
+# (docs/developer/building.md).
 AES_KEY = re.compile(rb"0x[0-9A-Fa-f]{64}(?![0-9A-Fa-f])")
 AES_KEY_UTF16 = re.compile(rb"0\x00x\x00(?:[0-9A-Fa-f]\x00){64}")
+GAME_KEY_FILE = ROOT / "valorant-aes.key"
+
+
+@functools.cache
+def known_game_key() -> bytes | None:
+    """The game key compiled into releases, when this machine has it (VALORANT_AES_KEY or valorant-aes.key)."""
+    text = os.environ.get("VALORANT_AES_KEY") or (GAME_KEY_FILE.read_text(encoding="utf-8") if GAME_KEY_FILE.is_file() else "")
+    digits = re.sub(r"^\s*0[xX]|\s", "", text)
+    return bytes.fromhex(digits) if re.fullmatch(r"[0-9A-Fa-f]{64}", digits) else None
 
 
 def _has_aes_key(data: bytes) -> bool:
-    return bool(AES_KEY.search(data) or AES_KEY_UTF16.search(data))
+    if AES_KEY.search(data) or AES_KEY_UTF16.search(data):
+        return True
+    key = known_game_key()
+    if key is None:
+        return False
+    # The known key also counts without its 0x prefix, in either case, or as a list of bytes in source code.
+    lowered = data.lower()
+    hex_key = key.hex().encode()
+    return (hex_key in lowered or key.hex().encode("utf-16-le") in lowered
+            or hex_key in re.sub(rb"0x|[\s,]", b"", lowered))
 
 
 def _content_problem(data: bytes) -> str | None:
@@ -269,6 +290,8 @@ def check_app(path: Path) -> list[str]:
         errors.append(f"{path.name}: {name}: unexpected bundled file (review it, then update BUNDLED_FILES)")
     if "ValorantPorting.dll" not in names:
         errors.append(f"{path.name}: ValorantPorting.dll is missing from the bundle")
+    elif (key := known_game_key()) is not None and not any(key in blob for name, blob in entries if name == "ValorantPorting.dll"):
+        errors.append(f"{path.name}: built without the game AES key (see docs/developer/building.md)")
     allowed = reviewed_images()
     own = [("apphost", data[:apphost_size])] + [e for e in entries if e[0] == "ValorantPorting.dll"]
     for name, blob in own:

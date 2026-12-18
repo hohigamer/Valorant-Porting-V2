@@ -120,7 +120,7 @@ public class SettingsViewModel : ObservableObject
         var previousAutoCheck = AppSettings.Current.AutoCheckUpdates;
         var previousKey = AppSettings.Current.AesResponse?.MainKey;
         Services.GameKey.Store(GameKey);
-        GameKey = AppSettings.Current.AesResponse!.MainKey;
+        GameKey = AppSettings.Current.AesResponse!.MainKey ?? string.Empty;
         AppSettings.Current.ArchivePath = ArchivePath;
         AppSettings.Current.Language = Language;
         AppSettings.Current.AppLanguage = AppLanguage;

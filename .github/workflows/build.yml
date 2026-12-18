@@ -24,6 +24,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.value }}
       imagesharp-licensed: ${{ steps.sixlabors.outputs.licensed }}
+      game-key: ${{ steps.gamekey.outputs.bundled }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,6 +41,21 @@ jobs:
         run: |
           python -m unittest discover -s tests/addon -p "test_*.py"
           python -m unittest discover -s tests/tools -p "test_*.py"
+
+      # The VALORANT_AES_KEY secret holds the game's AES key, which the build compiles into the app
+      # (docs/developer/building.md). Written before the leak checks so they also look for it as text.
+      - name: Game AES key
+        id: gamekey
+        shell: pwsh
+        env:
+          VALORANT_AES_KEY: ${{ secrets.VALORANT_AES_KEY }}
+        run: |
+          if ($env:VALORANT_AES_KEY) {
+              [IO.File]::WriteAllText("valorant-aes.key", $env:VALORANT_AES_KEY.Trim())
+              "bundled=true" >> $env:GITHUB_OUTPUT
+          } else {
+              "bundled=false" >> $env:GITHUB_OUTPUT
+          }
 
       - name: Leak check (repository)
         run: python tools/check_package.py --repo
@@ -182,6 +198,12 @@ jobs:
         if: needs.build.outputs.imagesharp-licensed != 'true'
         run: |
           echo "::error::Set the SIXLABORS_LICENSE secret so the release uses the patched ImageSharp (docs/developer/releasing.md)."
+          exit 1
+
+      - name: Require the built-in AES key
+        if: needs.build.outputs.game-key != 'true'
+        run: |
+          echo "::error::Set the VALORANT_AES_KEY secret so the release works without entering a key (docs/developer/releasing.md)."
           exit 1
 
       - name: Publish release

@@ -219,6 +219,16 @@ public partial class MainView
     }
 
     /// <summary>Builds the zip off the UI thread; log files are read shared because Serilog keeps them open.</summary>
+    /// <summary>The settings JSON with every AES key value (main and dynamic) replaced by "&lt;set&gt;".</summary>
+    public static string RedactKeys(string json)
+    {
+        var settings = Newtonsoft.Json.Linq.JObject.Parse(json);
+        foreach (var key in settings.Descendants().OfType<Newtonsoft.Json.Linq.JProperty>()
+                     .Where(p => p.Name.Equals("mainKey", StringComparison.OrdinalIgnoreCase) || p.Name.Equals("key", StringComparison.OrdinalIgnoreCase)).ToList())
+            if (key.Value.Type == Newtonsoft.Json.Linq.JTokenType.String && !string.IsNullOrEmpty((string?)key.Value)) key.Value = "<set>";
+        return settings.ToString();
+    }
+
     internal Task WriteReport(string path)
     {
         var report = ReportText();
@@ -250,7 +260,12 @@ public partial class MainView
                 if (logs.Exists)
                     foreach (var log in logs.EnumerateFiles("*.log").OrderByDescending(f => f.LastWriteTimeUtc).Take(7))
                         Copy(log.FullName, "logs/" + log.Name);
-                Copy(AppSettings.FilePath.FullName, "AppSettings.json");
+                // The report may be shared publicly: keep the settings but never the AES key.
+                if (File.Exists(AppSettings.FilePath.FullName))
+                {
+                    try { Text("AppSettings.json", RedactKeys(File.ReadAllText(AppSettings.FilePath.FullName))); }
+                    catch (Exception ex) when (ex is IOException or Newtonsoft.Json.JsonException) { }
+                }
                 Copy(Path.Combine(App.DataFolder.FullName, "workspace.json"), "workspace.json");
             }
             File.Move(temporary, path, true);

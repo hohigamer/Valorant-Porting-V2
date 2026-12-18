@@ -29,7 +29,7 @@ Being needed by the app does not make a file redistributable.
 - `python tools/check_package.py dist` allows only the release files in the folder (the app, the add-on zips, `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt` and `SHA256SUMS.txt`) and checks that `SHA256SUMS.txt` matches them. The app must have both license files next to it, and every add-on zip must contain a license.
   - **Add-on zips**: rejects any entry that is a game file, extracted content, a DLL or executable, an Oodle binary, a nested archive, an image, a font, a file under a game or data folder, or an unsafe path (absolute, `..`, duplicate). Files are recognised by their content as well as their name, so a renamed file is still caught.
   - **App**: reads the single-file bundle of `ValorantPorting.exe`. Only the assemblies listed in `BUNDLED_FILES` may be bundled, and the only images allowed in the executable and in `ValorantPorting.dll` are the frames of `app.ico` and the Ko-fi logo.
-- **AES keys**: any `0x` followed by 64 hexadecimal characters, in ASCII or UTF-16, is rejected in the repository, the add-on zips, the executable and `ValorantPorting.dll`. The app does not ship the game's key; users enter it. `CUE4Parse.dll` is not scanned for keys, because its upstream code contains keys for other games that Valorant Porting does not use (see [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)).
+- **AES keys**: any `0x` followed by 64 hexadecimal characters, in ASCII or UTF-16, is rejected in the repository, the add-on zips, the executable and `ValorantPorting.dll`. The app ships the game's key only as raw bytes compiled into `ValorantPorting.dll` ([Building](building.md#game-aes-key)); when the key is known, it is also rejected as text in any form, and the app fails the check if it was built without it. `CUE4Parse.dll` is not scanned for keys, because its upstream code contains keys for other games that Valorant Porting does not use (see [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)).
 - `python tools/check_package.py --repo` applies the same rules to every file Git would publish. Binaries are allowed only when their SHA-256 matches `REVIEWED_REPO_BINARIES` or `REVIEWED_BLENDS`, and unexpectedly large files are rejected.
 
 `tools/build.ps1` and the CI workflow fail when either check fails. Add-on zips are built from the allowlist in `tools/package_addons.py`, so a stray file in an add-on folder also fails the build.
@@ -67,6 +67,7 @@ Only `Noise.png` is packed, in `VP_Materials.blend`.
 ## Release checklist
 
 - [ ] `sixlabors.lic` is present and not expired, and the build does not print the ImageSharp warning ([Building](building.md#cue4parse-build-settings)). The CI release job refuses to publish when the `SIXLABORS_LICENSE` secret is not set.
+- [ ] `valorant-aes.key` holds the current game key and the build does not print the AES key warning ([Building](building.md#game-aes-key)). The CI release job refuses to publish when the `VALORANT_AES_KEY` secret is not set.
 - [ ] `python tools/check_package.py --repo` passes
 - [ ] Tests pass ([Testing](testing.md))
 - [ ] `./tools/build.ps1` passes and `dist/` holds only the expected files

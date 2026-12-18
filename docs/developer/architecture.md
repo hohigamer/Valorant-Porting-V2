@@ -42,7 +42,7 @@ Valorant-Porting-V2/
 | Settings | `AppUtils/AppSettings.cs` (stored in `%APPDATA%\ValorantPorting`) |
 | Strings (EN/FR) | `AppUtils/LocalizationManager.cs` |
 
-At startup the app reads the installed game version, downloads the matching mappings from valorant-api.com, loads the AES key the user entered in setup or Settings (the app ships none) and mounts the `Paks` folder with CUE4Parse. Oodle is downloaded at runtime into the data folder.
+At startup the app reads the installed game version, downloads the matching mappings from valorant-api.com, loads the AES key (the override from Settings if set, otherwise the key compiled into the app; see `Services/GameKey.cs`) and mounts the `Paks` folder with CUE4Parse. Oodle is downloaded at runtime into the data folder.
 
 ## Add-on
 

@@ -51,6 +51,15 @@ Steps:
 
 You can also open `app/ValorantPorting.sln` in Rider or Visual Studio.
 
+## Game AES key
+
+Release builds include the game's main AES key, so users never have to enter it. The build reads it from a file named `valorant-aes.key` at the repository root (64 hexadecimal characters, with or without `0x`), or from the `VALORANT_AES_KEY` environment variable. The key is compiled into `ValorantPorting.dll` as raw bytes, never as text.
+
+- `valorant-aes.key` is ignored by Git. Never commit the key or write it in documentation, issues or logs. In GitHub Actions, store it in a repository secret named `VALORANT_AES_KEY`; the workflow writes the file before building.
+- Without the key, the build prints a warning and the app asks for the key during setup instead.
+- When the key is known, `tools/check_package.py` also rejects it in text form anywhere it scans, and fails if the built app does not contain it.
+- Users can override the built-in key in **Settings > Game files** if a game update changes it. When the game changes its key, update `valorant-aes.key` (and the secret) and publish a new build.
+
 When run from source, the in-app add-on installer falls back to `addon/valorant_porting` if no `ValorantPorting-Blender-X.Y.Z.zip` sits next to the executable.
 
 ## Working on the add-on
