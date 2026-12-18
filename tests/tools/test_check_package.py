@@ -1,7 +1,6 @@
 """Leak check and packaging tests; run with python -m unittest discover -s tests/tools -p "test_*.py"."""
 import hashlib
 import importlib.util
-import os
 from unittest import mock
 from pathlib import Path
 import struct
@@ -26,11 +25,10 @@ packager = load("package_addons")
 class LeakCheckTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp(prefix="vp-leak-"))
-        # Ignore the game key of this machine: tests that need one set VALORANT_AES_KEY themselves.
-        for patch in (mock.patch.dict(os.environ, {"VALORANT_AES_KEY": ""}),
-                      mock.patch.object(check, "GAME_KEY_FILE", self.folder / "missing.key")):
-            patch.start()
-            self.addCleanup(patch.stop)
+        # Ignore the game key of this machine: tests that need one write their own key file.
+        patch = mock.patch.object(check, "GAME_KEY_FILE", self.folder / "missing.key")
+        patch.start()
+        self.addCleanup(patch.stop)
         check.known_game_key.cache_clear()
         self.addCleanup(check.known_game_key.cache_clear)
 
@@ -91,9 +89,11 @@ class LeakCheckTests(unittest.TestCase):
 
     def test_rejects_known_game_key_in_any_form(self):
         key = bytes(range(32))
+        key_file = self.folder / "game.key"
+        key_file.write_text("0x" + key.hex().upper() + "\n", encoding="utf-8")
         check.known_game_key.cache_clear()
         try:
-            with mock.patch.dict(os.environ, {"VALORANT_AES_KEY": "0x" + key.hex().upper()}):
+            with mock.patch.object(check, "GAME_KEY_FILE", key_file):
                 self.assertEqual(key, check.known_game_key())
                 self.assertEqual("AES key", check._content_problem(key.hex().upper().encode()))
                 self.assertEqual("AES key", check._content_problem(key.hex().encode("utf-16-le")))

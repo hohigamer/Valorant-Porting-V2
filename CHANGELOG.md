@@ -22,6 +22,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). One version co
 - The workspace background watermark is now the Valorant Porting mark instead of a V shape resembling the game's logo.
 - Valorant Porting is licensed under GPL-3.0-or-later. Releases include `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`, and the add-on zips include the license and notices.
 - The leak check also inspects the app executable, its embedded images and the release checksums, and the CI runs the Blender tests on Blender 4.2, 4.5 LTS, 5.2 LTS and 5.3.
+- Releases are built locally: `tools/build.ps1 -Variant <name>` builds a variant described in the untracked `release.local.psd1` into a ready-to-publish folder. The CI only verifies and needs no secret.
 
 ## [2.1.3]
 - Blender 5: VP Base Material and VP Material Build groups for characters and skins. Parameters without an equivalent are kept in separate frames.

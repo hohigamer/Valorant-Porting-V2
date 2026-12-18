@@ -44,7 +44,7 @@ For 1.0.0, the four smoke scripts passed on the official Windows x64 builds of B
 
 ## Continuous integration
 
-`.github/workflows/build.yml` runs the Python tests, the leak check, the workspace checks and the build on every push and pull request. A second job then downloads Blender 4.2.23, 4.5.18 LTS, 5.2.6 LTS and 5.3.1 from download.blender.org, verifies them against pinned checksums, and runs the four smoke scripts and `check_extension.py` with the packaged add-on. On 5.3.1 it also audits the shipped `.blend` files. To move CI to a newer Blender, update the version and the SHA-256 from the matching `blender-<version>.sha256` file.
+`.github/workflows/build.yml` only verifies: it needs no secret and publishes nothing. It runs the Python tests, the leak check, the workspace checks and the build (without a built-in AES key) on every push and pull request. A second job then downloads Blender 4.2.23, 4.5.18 LTS, 5.2.6 LTS and 5.3.1 from download.blender.org, verifies them against pinned checksums, and runs the four smoke scripts and `check_extension.py` with the packaged add-on. On 5.3.1 it also audits the shipped `.blend` files. To move CI to a newer Blender, update the version and the SHA-256 from the matching `blender-<version>.sha256` file.
 
 ## UI captures
 

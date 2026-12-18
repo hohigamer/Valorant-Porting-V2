@@ -22,7 +22,8 @@ CUE4Parse's nested submodules exceed the 260-character Windows path limit, so wi
 ## Build
 
 ```powershell
-./tools/build.ps1                      # Release build of the app and both add-ons
+./tools/build.ps1 -Variant public      # ready-to-publish variant from release.local.psd1 (see below)
+./tools/build.ps1                      # Release build of the app and both add-ons into dist/
 ./tools/build.ps1 -AddonOnly           # add-on zips only
 ./tools/build.ps1 -AppOnly             # app and the main add-on zip its installer needs
 ./tools/build.ps1 -Configuration Debug
@@ -51,14 +52,37 @@ Steps:
 
 You can also open `app/ValorantPorting.sln` in Rider or Visual Studio.
 
+## Distribution variants
+
+Releases are built on your own machine. Each variant of the app is described once in `release.local.psd1` at the repository root, ignored by Git, so nothing in the source changes between builds. Copy [`tools/release.example.psd1`](../../tools/release.example.psd1) to start:
+
+```powershell
+@{
+    Variants = @{
+        public = @{ GameKeyFile = 'valorant-aes.key'; SixLaborsLicense = 'sixlabors.lic' }
+        nokey  = @{ SixLaborsLicense = 'sixlabors.lic' }
+    }
+}
+```
+
+A variant accepts only these settings, all optional:
+
+| Setting | Effect | Empty or missing |
+|---|---|---|
+| `GameKeyFile` | Game AES key compiled into the app ([Game AES key](#game-aes-key)) | No built-in key; users enter it during setup |
+| `SixLaborsLicense` | License key that selects the patched ImageSharp ([CUE4Parse build settings](#cue4parse-build-settings)) | ImageSharp 3.1.12, with a warning |
+| `OutDir` | Output folder, relative to the repository root | `releases/<version>/<variant>` |
+
+`./tools/build.ps1 -Variant <name>` stops if a file listed by the variant is missing, then writes the release files to the output folder and checks them, including that the app contains the variant's key. `releases/` is ignored by Git. Without `-Variant`, the build uses `valorant-aes.key` and `sixlabors.lic` at the repository root when they exist, and writes to `dist/`.
+
 ## Game AES key
 
-Release builds include the game's main AES key, so users never have to enter it. The build reads it from a file named `valorant-aes.key` at the repository root (64 hexadecimal characters, with or without `0x`), or from the `VALORANT_AES_KEY` environment variable. The key is compiled into `ValorantPorting.dll` as raw bytes, never as text.
+Release builds include the game's main AES key, so users never have to enter it. The build reads it from `valorant-aes.key` at the repository root (64 hexadecimal characters, with or without `0x`), or from the variant's `GameKeyFile`. The key is compiled into `ValorantPorting.dll` as raw bytes, never as text.
 
-- `valorant-aes.key` is ignored by Git. Never commit the key or write it in documentation, issues or logs. In GitHub Actions, store it in a repository secret named `VALORANT_AES_KEY`; the workflow writes the file before building.
-- Without the key, the build prints a warning and the app asks for the key during setup instead.
+- `valorant-aes.key` is ignored by Git and stays on your machine. Never commit the key or write it in documentation, issues or logs.
+- Without the key, the build prints a warning and the app asks for the key during setup instead. The CI builds this way.
 - When the key is known, `tools/check_package.py` also rejects it in text form anywhere it scans, and fails if the built app does not contain it.
-- Users can override the built-in key in **Settings > Game files** if a game update changes it. When the game changes its key, update `valorant-aes.key` (and the secret) and publish a new build.
+- Users can override the built-in key in **Settings > Game files** if a game update changes it. When the game changes its key, update the key file and publish a new build.
 
 When run from source, the in-app add-on installer falls back to `addon/valorant_porting` if no `ValorantPorting-Blender-X.Y.Z.zip` sits next to the executable.
 
@@ -79,7 +103,7 @@ Replace `4.2` with your Blender version. *F3 > Reload Scripts* then reloads the 
 - **Unused resources.** CUE4Parse embeds key tables, a native decryptor and name maps that it only uses for other games (`ACE7Key.bin`, `MogKeyPool.bin`, `ProSpiDecryptor.dll.gz`, `PUBGNameHashMap.json`, `PUBGNewStateNameHashMap.json`, `BL4SoundTagsMap.json`). They are left out of the build. Each one is loaded lazily, only for its own game, so Valorant support is unaffected. `WorkspaceChecks` verifies that they are absent.
 - **ImageSharp.** CUE4Parse pins SixLabors.ImageSharp 3.1.12, which has known advisories (see [SECURITY.md](../../SECURITY.md)). They are fixed in 3.2.0, but from that version on, Release builds need a Six Labors license key. If a file named `sixlabors.lic` is at the repository root, the build uses ImageSharp 3.2.1 with that key. Otherwise it stays on 3.1.12 and prints a warning. `WorkspaceChecks` checks the ImageSharp version whenever `sixlabors.lic` is present.
 
-To get a key, request a free open source license at [licensing.sixlabors.com](https://licensing.sixlabors.com) for the `CUE4Parse-Conversion` assembly, and save it as `sixlabors.lic`. The key must be renewed when it expires. Release builds should always be made with the key. `sixlabors.lic` is ignored by Git; in GitHub Actions, store the key in a repository secret named `SIXLABORS_LICENSE` and the workflow writes the file before building.
+To get a key, request a free open source license at [licensing.sixlabors.com](https://licensing.sixlabors.com) for the `CUE4Parse-Conversion` assembly, and save it as `sixlabors.lic`. The key must be renewed when it expires. Release builds should always be made with the key. `sixlabors.lic` is ignored by Git and stays on your machine; a variant can point to it with `SixLaborsLicense`.
 
 ## Updating CUE4Parse
 

@@ -13,7 +13,7 @@ See [Building](docs/developer/building.md) and [Architecture](docs/developer/arc
 - If you change a shipped `.blend`, audit it and update its hash ([Blender files](docs/developer/releasing.md#blender-files)).
 - Run the relevant [tests](docs/developer/testing.md).
 
-The CI workflow (`.github/workflows/build.yml`) runs the tests and leak checks, builds the app, packages the add-ons and runs the Blender tests on Blender 4.2, 4.5, 5.2 and 5.3 on every push and pull request.
+The CI workflow (`.github/workflows/build.yml`) runs the tests and leak checks, builds the app, packages the add-ons and runs the Blender tests on Blender 4.2, 4.5, 5.2 and 5.3 on every push and pull request. It does not publish releases; see [Releasing](docs/developer/releasing.md).
 
 ## License
 

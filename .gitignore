@@ -13,8 +13,10 @@ Release/
 __pycache__/
 *.py[cod]
 
-# Release artifacts (tools/build.ps1, local only)
+# Release artifacts and local variant settings (tools/build.ps1, local only)
 dist/
+releases/
+release.local.psd1
 Build/
 
 # Six Labors license key (docs/developer/building.md). Keep it out of the repository.

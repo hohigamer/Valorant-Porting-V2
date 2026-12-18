@@ -2,6 +2,7 @@
 
   python tools/check_package.py dist      # check release artifacts in dist/
   python tools/check_package.py --repo    # check files git would publish
+  python tools/check_package.py --game-key=FILE dist   # key built into this app ('' = none)
 
 Release folders may only contain the app, the add-on zips, the license files
 and SHA256SUMS.txt, and every checksum must match. The app must ship with
@@ -22,7 +23,6 @@ from __future__ import annotations
 import fnmatch
 import functools
 import hashlib
-import os
 import re
 import struct
 import subprocess
@@ -135,8 +135,8 @@ GAME_KEY_FILE = ROOT / "valorant-aes.key"
 
 @functools.cache
 def known_game_key() -> bytes | None:
-    """The game key compiled into releases, when this machine has it (VALORANT_AES_KEY or valorant-aes.key)."""
-    text = os.environ.get("VALORANT_AES_KEY") or (GAME_KEY_FILE.read_text(encoding="utf-8") if GAME_KEY_FILE.is_file() else "")
+    """The game key compiled into the build being checked, if any (valorant-aes.key, or --game-key)."""
+    text = GAME_KEY_FILE.read_text(encoding="utf-8") if GAME_KEY_FILE and GAME_KEY_FILE.is_file() else ""
     digits = re.sub(r"^\s*0[xX]|\s", "", text)
     return bytes.fromhex(digits) if re.fullmatch(r"[0-9A-Fa-f]{64}", digits) else None
 
@@ -374,6 +374,11 @@ def check_repo() -> list[str]:
 
 
 def main(argv: list[str]) -> int:
+    global GAME_KEY_FILE
+    if argv and argv[0].startswith("--game-key="):
+        # The key file of the variant being checked (tools/build.ps1 -Variant), or none.
+        value = argv.pop(0).split("=", 1)[1]
+        GAME_KEY_FILE = Path(value).resolve() if value else None
     if argv == ["--repo"]:
         errors = check_repo()
         scope = "repository"

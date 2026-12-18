@@ -69,7 +69,7 @@ Valorant Porting builds on the work of these people and projects.
 
 **Code reused in Valorant Porting**
 
-- [ValorantPorting](https://github.com/Ka1serM/ValorantPorting) by Ka1serM, with catxa2018, djhaled, Bmarquez1997 and halfuwu: the original app this project started from. It has no published license; permission from its authors is still pending.
+- [ValorantPorting](https://github.com/Ka1serM/ValorantPorting) by Ka1serM, with catxa2018, djhaled, Bmarquez1997 and halfuwu: the original app this project started from.
 - [FortnitePorting](https://github.com/h4lfheart/FortnitePorting) by halfuwu (h4lfheart): the Tasty rig (GPL-3.0).
 - [blender3d_import_psk_psa](https://github.com/Befzz/blender3d_import_psk_psa) by Darknet, flufy3d, camg188 and befzz: the PSK importer (GPL-2.0-or-later).
 

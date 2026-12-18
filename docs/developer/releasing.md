@@ -4,10 +4,19 @@
 
 The app and the main add-on share the version in `VERSION`. The standalone rig add-on keeps its own `bl_info` version.
 
+Releases are built and published from your own machine; the CI only verifies each push ([Testing](testing.md#continuous-integration)).
+
 1. `./tools/set-version.ps1 X.Y.Z` updates `VERSION`, the add-on `bl_info` and `blender_manifest.toml`.
-2. Add a section to `CHANGELOG.md`.
-3. Commit and push to `main`.
-4. In GitHub Actions, run the **Build** workflow manually with **release** checked. It builds, runs every check and publishes `vX.Y.Z` with the contents of `dist/`.
+2. Add a section to `CHANGELOG.md`, then commit and push to `main`.
+3. Run the tests ([Testing](testing.md)).
+4. Build each variant ([Building](building.md#distribution-variants)), for example `./tools/build.ps1 -Variant public`. The files to publish are in `releases/X.Y.Z/public`.
+5. Tag the commit and publish the release with the [GitHub CLI](https://cli.github.com):
+   ```powershell
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
+   gh release create vX.Y.Z (Get-ChildItem releases/X.Y.Z/public -File).FullName --title "Valorant Porting vX.Y.Z" --notes-file NOTES.md
+   ```
+   or create the release on GitHub and upload the same files.
 
 `tools/build.ps1` refuses to build when the versions disagree.
 
@@ -32,7 +41,7 @@ Being needed by the app does not make a file redistributable.
 - **AES keys**: any `0x` followed by 64 hexadecimal characters, in ASCII or UTF-16, is rejected in the repository, the add-on zips, the executable and `ValorantPorting.dll`. The app ships the game's key only as raw bytes compiled into `ValorantPorting.dll` ([Building](building.md#game-aes-key)); when the key is known, it is also rejected as text in any form, and the app fails the check if it was built without it. `CUE4Parse.dll` is not scanned for keys, because its upstream code contains keys for other games that Valorant Porting does not use (see [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)).
 - `python tools/check_package.py --repo` applies the same rules to every file Git would publish. Binaries are allowed only when their SHA-256 matches `REVIEWED_REPO_BINARIES` or `REVIEWED_BLENDS`, and unexpectedly large files are rejected.
 
-`tools/build.ps1` and the CI workflow fail when either check fails. Add-on zips are built from the allowlist in `tools/package_addons.py`, so a stray file in an add-on folder also fails the build.
+`tools/build.ps1` and the CI workflow fail when either check fails. `tools/build.ps1 -Variant` passes the variant's key file to the check with `--game-key=FILE` (empty for none). Add-on zips are built from the allowlist in `tools/package_addons.py`, so a stray file in an add-on folder also fails the build.
 
 When a dependency update adds an assembly to the app, check its license, add it to [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md) and then to `BUNDLED_FILES`. When an app image changes, update its hash in `REVIEWED_REPO_BINARIES`.
 
@@ -66,11 +75,11 @@ Only `Noise.png` is packed, in `VP_Materials.blend`.
 
 ## Release checklist
 
-- [ ] `sixlabors.lic` is present and not expired, and the build does not print the ImageSharp warning ([Building](building.md#cue4parse-build-settings)). The CI release job refuses to publish when the `SIXLABORS_LICENSE` secret is not set.
-- [ ] `valorant-aes.key` holds the current game key and the build does not print the AES key warning ([Building](building.md#game-aes-key)). The CI release job refuses to publish when the `VALORANT_AES_KEY` secret is not set.
+- [ ] The variant lists `sixlabors.lic`, which is present and not expired ([Building](building.md#cue4parse-build-settings))
+- [ ] The variant lists the current game key file ([Building](building.md#game-aes-key))
 - [ ] `python tools/check_package.py --repo` passes
 - [ ] Tests pass ([Testing](testing.md))
-- [ ] `./tools/build.ps1` passes and `dist/` holds only the expected files
+- [ ] `./tools/build.ps1 -Variant <name>` passes for every variant you publish
 - [ ] `CHANGELOG.md` is up to date
 - [ ] The release is made from a tag, and its notes give the CUE4Parse commit
 - [ ] The app starts on a clean profile and shows the game-files step

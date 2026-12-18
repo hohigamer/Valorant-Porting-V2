@@ -1,19 +1,14 @@
 name: Build
 
-# - Every push / pull request: builds the app, packages the addons (artifacts downloadable from the run)
-#   and runs the Blender tests on Blender 4.2, the current LTS releases and the latest stable release.
-# - Manual run ("Run workflow") with "release" checked: also publishes a GitHub release tagged v<VERSION>
-#   once every job above has passed.
+# Verification only. On every push and pull request: builds the app and the add-ons without any secret
+# (so without a built-in AES key, and with ImageSharp 3.1.12), runs the checks and tests, and runs the
+# Blender tests on Blender 4.2, the current LTS releases and the latest stable release.
+# Releases are built and published from a local machine (docs/developer/releasing.md).
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      release:
-        description: "Publish a GitHub release (tag v<VERSION>)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -21,10 +16,6 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    outputs:
-      version: ${{ steps.version.outputs.value }}
-      imagesharp-licensed: ${{ steps.sixlabors.outputs.licensed }}
-      game-key: ${{ steps.gamekey.outputs.bundled }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,38 +33,8 @@ jobs:
           python -m unittest discover -s tests/addon -p "test_*.py"
           python -m unittest discover -s tests/tools -p "test_*.py"
 
-      # The VALORANT_AES_KEY secret holds the game's AES key, which the build compiles into the app
-      # (docs/developer/building.md). Written before the leak checks so they also look for it as text.
-      - name: Game AES key
-        id: gamekey
-        shell: pwsh
-        env:
-          VALORANT_AES_KEY: ${{ secrets.VALORANT_AES_KEY }}
-        run: |
-          if ($env:VALORANT_AES_KEY) {
-              [IO.File]::WriteAllText("valorant-aes.key", $env:VALORANT_AES_KEY.Trim())
-              "bundled=true" >> $env:GITHUB_OUTPUT
-          } else {
-              "bundled=false" >> $env:GITHUB_OUTPUT
-          }
-
       - name: Leak check (repository)
         run: python tools/check_package.py --repo
-
-      # The SIXLABORS_LICENSE secret holds the Six Labors open source license key, which selects the
-      # patched ImageSharp (docs/developer/building.md). Without it the build warns and stays on 3.1.12.
-      - name: Six Labors license
-        id: sixlabors
-        shell: pwsh
-        env:
-          SIXLABORS_LICENSE: ${{ secrets.SIXLABORS_LICENSE }}
-        run: |
-          if ($env:SIXLABORS_LICENSE) {
-              [IO.File]::WriteAllText("sixlabors.lic", $env:SIXLABORS_LICENSE.Trim())
-              "licensed=true" >> $env:GITHUB_OUTPUT
-          } else {
-              "licensed=false" >> $env:GITHUB_OUTPUT
-          }
 
       - name: Workspace checks
         run: dotnet run --project tests/WorkspaceChecks -c Release -r win-x64
@@ -94,11 +55,6 @@ jobs:
             dist/LICENSE.txt
             dist/THIRD-PARTY-NOTICES.txt
             dist/SHA256SUMS.txt
-
-      - name: Read version
-        id: version
-        shell: pwsh
-        run: echo "value=$((Get-Content VERSION -Raw).Trim())" >> $env:GITHUB_OUTPUT
 
   blender:
     needs: build
@@ -181,37 +137,3 @@ jobs:
               & $env:BLENDER --background --factory-startup $blend --python-exit-code 1 --python tests/blender/audit_blend.py @($blends[$blend])
               if ($LASTEXITCODE) { throw "$blend failed the audit" }
           }
-
-  release:
-    needs: [build, blender]
-    if: github.event_name == 'workflow_dispatch' && inputs.release
-    runs-on: windows-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: ValorantPorting
-          path: dist
-
-      - name: Require the patched ImageSharp
-        if: needs.build.outputs.imagesharp-licensed != 'true'
-        run: |
-          echo "::error::Set the SIXLABORS_LICENSE secret so the release uses the patched ImageSharp (docs/developer/releasing.md)."
-          exit 1
-
-      - name: Require the built-in AES key
-        if: needs.build.outputs.game-key != 'true'
-        run: |
-          echo "::error::Set the VALORANT_AES_KEY secret so the release works without entering a key (docs/developer/releasing.md)."
-          exit 1
-
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: pwsh
-        run: |
-          $v = "${{ needs.build.outputs.version }}"
-          $notes = "See CHANGELOG.md for the changes in this version."
-          $files = Get-ChildItem dist -File | ForEach-Object FullName
-          gh release create "v$v" @files --repo $env:GITHUB_REPOSITORY --title "Valorant Porting v$v" --notes $notes --target $env:GITHUB_SHA
