@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Valorant Porting",
     "author": "Natryzz, Hohigamer",
-    "version": (1, 0, 5),
+    "version": (1, 0, 6),
     "blender": (4, 0, 0),
     "location": "3D Viewport > Sidebar (N) > Valorant",
     "description": "Receives Valorant assets from the Valorant Porting app and builds them in Blender",
