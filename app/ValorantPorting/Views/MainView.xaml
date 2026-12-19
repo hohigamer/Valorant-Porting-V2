@@ -431,7 +431,7 @@
                                                 </TextBlock>
                                             </StackPanel>
                                         </Button>
-                                        <Button Command="{Binding ExportBlenderCommand}" Style="{StaticResource AccentOutlineButton}" AutomationProperties.Name="{Binding Text, ElementName=ImportButtonLabel}" ToolTip="{Binding Text, ElementName=ImportButtonLabel}">
+                                        <Button Command="{Binding ExportBlenderCommand}" Style="{StaticResource AccentOutlineButton}" AutomationProperties.Name="{Binding Tag, ElementName=ImportButtonLabel}" ToolTip="{Binding Tag, ElementName=ImportButtonLabel}">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock x:Name="ImportButtonLabel" FontFamily="{StaticResource DisplayFont}" VerticalAlignment="Center" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}">
                                                     <TextBlock.Style>

@@ -20,6 +20,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). One version co
 - Ability props and other short lists line up with the full grid instead of jumping to the middle.
 - Animations: the import buttons match the other buttons, and the timeline reads as empty while no clip is loaded.
 - Layout polish: page titles share one height on every page, the Diagnostics status cards line up with the log, and the Files filters match the height of the search box.
+- Screen readers and the tooltip read **Send to Blender** as words instead of spelling it letter by letter.
 
 ## [1.0.0] - 2026-12-18
 - First public version. Numbering restarts at 1.0.0 for the app and the add-on; the 2.x versions below are development milestones that were never published.
