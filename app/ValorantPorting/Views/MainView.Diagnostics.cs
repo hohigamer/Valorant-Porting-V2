@@ -192,6 +192,7 @@ public partial class MainView
         text.AppendLine();
         text.AppendLine($"[Queue] running={VM.QueueRunning} busy={VM.IsBusy}");
         foreach (var job in VM.Jobs) text.AppendLine($"{job.State,-9}  {job.Name}  ·  {job.Status}");
+        foreach (var job in VM.DirectExports) text.AppendLine($"{job.State,-9}  {job.Name}  ·  {job.Status}  (direct)");
         return text.ToString();
     }
 

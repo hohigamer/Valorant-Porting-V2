@@ -44,6 +44,12 @@ Valorant-Porting-V2/
 
 At startup the app reads the installed game version, downloads the matching mappings from valorant-api.com, loads the AES key (the override from Settings if set, otherwise the key compiled into the app; see `Services/GameKey.cs`) and mounts the `Paks` folder with CUE4Parse. Oodle is downloaded at runtime into the data folder.
 
+While the splash is still shown, `Services/AssetPreloader.cs` loads every asset category, then the prop and animation indexes, then writes the missing card thumbnails, within a 75 s budget. Each step reports a fraction so the bar keeps moving (`StartupProgress` in `Services/StartupStage.cs`).
+
+- Indexes are scanned in parallel (`IndexCache.Ordered`, half the cores) and cached as `.data/props-v1.json.gz` and `.data/animations-v1.json.gz`, keyed by the archive fingerprint. Change the file name when the entry format changes.
+- Thumbnails go to `.data/thumbnails` and are decoded from the smallest mip that covers the icon size, not from the full texture.
+- Cards keep only the paths of their game objects (`Services/GameObjectRef.cs`). A loaded `UObject` keeps its whole package alive, raw bytes and imported packages included; holding them directly made the app keep about 2 GB after startup. Do not store `UObject`s in long-lived lists: store a path and load on demand.
+
 ## Add-on
 
 | Area | Location |

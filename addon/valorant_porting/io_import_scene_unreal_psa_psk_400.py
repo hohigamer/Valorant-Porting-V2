@@ -319,6 +319,7 @@ def pskimport(filepath,
         bSpltiUVdata = False,
         fBonesize = 5.0,
         fBonesizeRatio = 0.6,
+        fBoneScale = 1.0,
         bDontInvertRoot = True,
         bReorientBones = False,
         bReorientDirectly = False,
@@ -928,7 +929,7 @@ def pskimport(filepath,
                 post_quat = psk_bone.orig_quat.conjugated()
 
             # only length of this vector is matter?
-            edit_bone.tail = Vector(( 0.0, new_bone_size, 0.0))
+            edit_bone.tail = Vector(( 0.0, new_bone_size * fBoneScale, 0.0))
 
             # @
             # edit_bone.matrix = psk_bone.mat_world * post_quat.to_matrix().to_4x4()

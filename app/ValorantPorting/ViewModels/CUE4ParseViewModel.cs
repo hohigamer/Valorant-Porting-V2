@@ -48,7 +48,7 @@ public class CUE4ParseViewModel : ObservableObject
         Provider = new ValorantPortingFileProvider(new DirectoryInfo(directory), SearchOption.AllDirectories, true, Version);
     }
 
-    public async Task Initialize(IProgress<StartupStage>? progress = null)
+    public async Task Initialize(IProgress<StartupProgress>? progress = null)
     {
         if (Provider is null) return;
 

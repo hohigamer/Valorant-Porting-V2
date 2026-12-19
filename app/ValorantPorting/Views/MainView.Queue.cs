@@ -81,9 +81,6 @@ public partial class MainView
             jobs.Count(j => j.State == JobState.Running), jobs.Count(j => j.State == JobState.Waiting),
             jobs.Count(j => j.State is JobState.Done or JobState.Failed or JobState.Cancelled));
         Motion.SwapText(QueueCountsText, text);
-        var finished = jobs.Any(j => j.State is JobState.Done or JobState.Failed or JobState.Cancelled);
-        if (finished && QueueClear.Visibility != Visibility.Visible) Motion.Show(QueueClear, MotionVariant.Fade);
-        QueueClear.Visibility = finished ? Visibility.Visible : Visibility.Hidden;
         QueueHeader.Visibility = jobs.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         UpdateQueueTotal();
         UpdateStartButton();
@@ -105,11 +102,16 @@ public partial class MainView
     {
         var running = VM.QueueRunning;
         var waiting = VM.WaitingCount;
-        StartIcon.Kind = running ? IconKind.Stop : IconKind.Play;
+        var total = VM.Jobs.Count;
+        // Nothing left waiting: Start sends the whole list again.
+        var again = !running && waiting == 0 && total > 0;
+        StartIcon.Kind = running ? IconKind.Stop : again ? IconKind.Retry : IconKind.Play;
         StartLabel.Tag = running ? LocalizationManager.Get("QueueStop")
+            : again ? total > 1 ? string.Format(LocalizationManager.Get("QueueRestartMany"), total) : LocalizationManager.Get("QueueRestart")
             : waiting > 1 ? string.Format(LocalizationManager.Get("QueueStartMany"), waiting) : LocalizationManager.Get("QueueStart");
-        StartButton.IsEnabled = running || waiting > 0;
-        StartButton.ToolTip = LocalizationManager.Get(running ? "QueueStopHelp" : "QueueStartHelp");
+        StartButton.IsEnabled = running || total > 0;
+        StartButton.ToolTip = LocalizationManager.Get(running ? "QueueStopHelp" : again ? "QueueRestartHelp" : "QueueStartHelp");
+        QueueClear.IsEnabled = !running && !VM.Jobs.Any(j => j.State == JobState.Running);
     }
 
     private void QueueMenu(object sender, RoutedEventArgs e)

@@ -1,8 +1,7 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
-using System.Text.Json;
+using System.Threading.Tasks;
 using System.Linq;
 using System.Text.RegularExpressions;
 using CUE4Parse.UE4.Assets.Exports;
@@ -57,79 +56,82 @@ public static class PropCatalog
         path.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase) && Scope.IsMatch(path)
         && !Technical.IsMatch(path) && !NonMesh.IsMatch(path);
 
-    private record Index(string Fingerprint, PropEntry[] Items);
-    public static IEnumerable<PropEntry> Read(CUE4ParseViewModel game)
-    {
-        if (game.ArchiveFingerprint is not {} fingerprint) return Scan(game);
-        var path = Path.Combine(App.DataFolder.FullName,"props-v1.json.gz");
-        try
-        {
-            if (File.Exists(path))
-            {
-                using var input = new GZipStream(File.OpenRead(path), CompressionMode.Decompress);
-                var cache = JsonSerializer.Deserialize<Index>(input);
-                if (cache?.Fingerprint == fingerprint && cache.Items is { Length: > 0 }) return cache.Items;
-            }
-        }
-        catch (Exception ex) { Log.Debug(ex,"Rebuilding prop index"); }
-        return Rebuild();
+    private const string IndexFile = "props-v1.json.gz";
+    private static readonly object Gate = new();
+    private static (CUE4ParseViewModel Game, Task<PropEntry[]> Task)? _shared;
 
-        IEnumerable<PropEntry> Rebuild()
+    /// <summary>The prop index of this game, built once and shared by the startup preload and the
+    /// prop browser.</summary>
+    public static Task<PropEntry[]> LoadAsync(CUE4ParseViewModel game, WorkCounter? counter = null)
+    {
+        lock (Gate)
         {
-            var entries = new List<PropEntry>();
-            foreach (var item in Scan(game)) { entries.Add(item); yield return item; }
-            if (entries.Count == 0) yield break;
-            try
-            {
-                using (var output = new GZipStream(File.Create(path + ".tmp"), CompressionLevel.Fastest))
-                    JsonSerializer.Serialize(output, new Index(fingerprint, entries.ToArray()));
-                File.Move(path + ".tmp",path,true);
-            }
-            catch (Exception ex) { Log.Debug(ex,"Could not persist prop index"); }
+            if (_shared is { } shared && ReferenceEquals(shared.Game, game) && !shared.Task.IsFaulted) return shared.Task;
+            var task = Task.Run(() => Read(game, counter).ToArray());
+            _shared = (game, task);
+            return task;
         }
     }
 
-    public static IEnumerable<PropEntry> Scan(CUE4ParseViewModel game)
+    public static IEnumerable<PropEntry> Read(CUE4ParseViewModel game, WorkCounter? counter = null)
+    {
+        if (IndexCache.Load<PropEntry>(IndexFile, game.ArchiveFingerprint) is { } cached)
+        {
+            if (counter != null) { counter.Total = 1; counter.Add(); }
+            return cached;
+        }
+        var entries = Scan(game, counter).ToArray();
+        IndexCache.Save(IndexFile, game.ArchiveFingerprint, entries);
+        return entries;
+    }
+
+    public static IEnumerable<PropEntry> Scan(CUE4ParseViewModel game, WorkCounter? counter = null)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var file in game.Provider.Files.Keys.Where(Candidate)
-                     .OrderByDescending(x => x.Contains("/Props/", StringComparison.OrdinalIgnoreCase)))
+        var files = game.Provider.Files.Keys.Where(Candidate)
+            .OrderByDescending(x => x.Contains("/Props/", StringComparison.OrdinalIgnoreCase)).ToArray();
+        foreach (var prop in IndexCache.Ordered(files, file => ReadPackage(game, file), counter))
+            if (seen.Add(prop.Path)) yield return prop;
+    }
+
+    private static List<PropEntry> ReadPackage(CUE4ParseViewModel game, string file)
+    {
+        List<PropEntry> batch = new();
+        try
         {
-            List<PropEntry> batch = new();
-            try
+            if (!game.Provider.TryLoadPackage(file, out var package)) return batch;
+            // Inspect export metadata without deserializing vertex buffers for every card.
+            for (int i = 1; i <= package.ExportMapLength; i++)
             {
-                if (!game.Provider.TryLoadPackage(file, out var package)) continue;
-                // Inspect export metadata without deserializing vertex buffers for every card.
-                for (int i = 1; i <= package.ExportMapLength; i++)
+                var entry = package.ResolvePackageIndex(new FPackageIndex(package, i));
+                if (entry == null) continue;
+                string kind = entry.Class?.Name.Text ?? "";
+                if (kind == "StaticMesh")
                 {
-                    var entry = package.ResolvePackageIndex(new FPackageIndex(package, i));
-                    if (entry == null) continue;
-                    string kind = entry.Class?.Name.Text ?? "";
-                    if (kind == "StaticMesh")
+                    var name = entry.Name.Text;
+                    if (!Technical.IsMatch(name))
+                        batch.Add(new(package.Name + "." + name, Label(name), Category(file)));
+                }
+                else if (kind.Contains("StaticMeshComponent") || kind.EndsWith("DataAsset") || kind.EndsWith("_C"))
+                {
+                    var obj = package.GetExport(i - 1);
+                    // Referenced meshes are resolved by name only: loading them would read their
+                    // vertex buffers, which made indexing use gigabytes for a list of paths.
+                    void Add(FPackageIndex? reference)
                     {
-                        var name = entry.Name.Text;
-                        if (!Technical.IsMatch(name))
-                            batch.Add(new(package.Name + "." + name, Label(name), Category(file)));
+                        if (reference?.ResolvedObject is not { } mesh || mesh.Class?.Name.Text != "StaticMesh") return;
+                        var path = mesh.GetPathName();
+                        if (path.StartsWith("/Game/") && !Technical.IsMatch(path))
+                            batch.Add(new(path, Label(mesh.Name.Text), Category(path)));
                     }
-                    else if (kind.Contains("StaticMeshComponent") || kind.EndsWith("DataAsset") || kind.EndsWith("_C"))
-                    {
-                        var obj = package.GetExport(i - 1);
-                        void Add(UStaticMesh mesh)
-                        {
-                            var path = mesh.GetPathName();
-                            if (path.StartsWith("/Game/") && !Technical.IsMatch(path))
-                                batch.Add(new(path, Label(mesh.Name), Category(path)));
-                        }
-                        if (obj is UStaticMeshComponent component && component.GetStaticMesh().Load<UStaticMesh>() is {} sm) Add(sm);
-                        else if (obj != null && obj.TryGetValue(out UStaticMesh? mesh, "StaticMesh","Mesh","PropMesh") && mesh != null) Add(mesh);
-                        if (obj != null && obj.TryGetValue(out UStaticMesh[]? meshes, "StaticMeshes","Meshes") && meshes != null)
-                            foreach (var part in meshes.OfType<UStaticMesh>()) Add(part);
-                    }
+                    if (obj is UStaticMeshComponent component) Add(component.GetStaticMesh());
+                    else if (obj != null && obj.TryGetValue(out FPackageIndex? mesh, "StaticMesh","Mesh","PropMesh")) Add(mesh);
+                    if (obj != null && obj.TryGetValue(out FPackageIndex[]? meshes, "StaticMeshes","Meshes") && meshes != null)
+                        foreach (var part in meshes) Add(part);
                 }
             }
-            catch (Exception ex) { Log.Debug(ex, "Cannot index prop package {File}", file); }
-            foreach (var prop in batch)
-                if (seen.Add(prop.Path)) yield return prop;
         }
+        catch (Exception ex) { Log.Debug(ex, "Cannot index prop package {File}", file); }
+        return batch;
     }
 }

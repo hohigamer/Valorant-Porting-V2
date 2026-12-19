@@ -2,7 +2,9 @@
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media.Imaging;
@@ -14,6 +16,7 @@ using CUE4Parse.UE4.Objects.Core.i18N;
 using CUE4Parse.UE4.Objects.Engine;
 using ValorantPorting.AppUtils;
 using ValorantPorting.Export;
+using ValorantPorting.Services;
 using ValorantPorting.Views.Controls;
 
 namespace ValorantPorting.ViewModels;
@@ -114,11 +117,6 @@ public class AssetHandlerViewModel
         };
         _abilityPropHandler.PrerequisiteHandler = _characterHandler;
     }
-
-    public async Task Initialize()
-    {
-        await _characterHandler.Execute(); // default tab
-    }
 }
 
 public class AssetHandlerData
@@ -130,8 +128,10 @@ public class AssetHandlerData
     public bool HasStarted { get; private set; }
     public bool IsLoaded { get; private set; }
     public Pauser PauseState { get; } = new();
+    public WorkCounter Progress { get; } = new();
     public AssetHandlerData? PrerequisiteHandler { get; set; }
     private Task? _executionTask;
+    private int _added;
 
     // Some characters have 2 distinct underlying asset paths that both resolve to the same
     // visible entry (same UI name/icon) - dedupe on that name so it only loads once.
@@ -235,27 +235,35 @@ public class AssetHandlerData
         }
 
         AppLog.Information($"{AssetType} handler found {items.Count} matching items.");
+        Progress.Total = items.Count;
+        var clock = Stopwatch.StartNew();
 
         if (AssetType == EAssetType.Map)
         {
             // Few entries, and deterministic: when two maps share a name (The Range has a V1 and a
             // V2 data asset) the newest one, sorted last by path, must win the dedupe.
             foreach (var data in items.OrderByDescending(item => item.ObjectPath, StringComparer.OrdinalIgnoreCase))
+            {
                 await DoLoad(data);
-            return;
+                Progress.Add();
+            }
         }
-
-        await Parallel.ForEachAsync(items, async (data, token) => //load if found
+        else
         {
-            await DoLoad(data, abilityAgents: abilityAgents);
-        });
+            await Parallel.ForEachAsync(items, async (data, token) =>
+            {
+                try { await DoLoad(data, abilityAgents: abilityAgents); }
+                finally { Progress.Add(); }
+            });
+        }
+        AppLog.Information($"{AssetType} handler loaded {_added} items in {clock.Elapsed.TotalSeconds:F1}s.");
 
     }
 
     private Dictionary<string, AssetSelectorItem> BuildAbilityAgentLookup()
     {
         var agents = AppVM.MainVM.Outfits
-            .Select(agent => (Agent: agent, Codename: GetAgentCodename(agent.MainAsset.GetPathName())))
+            .Select(agent => (Agent: agent, Codename: GetAgentCodename(agent.MainAssetPath)))
             .Where(item => !string.IsNullOrEmpty(item.Codename))
             .GroupBy(item => item.Codename!, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First().Agent, StringComparer.OrdinalIgnoreCase);
@@ -472,6 +480,7 @@ public class AssetHandlerData
             catch (Exception ex) { AppLog.Warning($"[Map] Could not decode the minimap of {firstTag}: {ex.Message}"); }
         }
 
+        Interlocked.Increment(ref _added);
         await Application.Current.Dispatcher.InvokeAsync(
             () =>
             {

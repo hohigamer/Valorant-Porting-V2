@@ -9,17 +9,10 @@
             <Setter Property="Padding" Value="12 8"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="MinHeight" Value="36"/>
-            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
-            <Style.Triggers>
-                <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="ToolTip" Value="{DynamicResource HomeSoon}"/>
-                    <Setter Property="Cursor" Value="Arrow"/>
-                </Trigger>
-            </Style.Triggers>
         </Style>
     </UserControl.Resources>
     <WrapPanel x:Name="CommunityLinks">
-        <Button Style="{StaticResource CommunityLink}" Click="LaunchLink" Tag="https://discord.gg/Svq9gXfx4q" ToolTip="discord.gg/Svq9gXfx4q" AutomationProperties.Name="Discord">
+        <Button Style="{StaticResource CommunityLink}" Click="LaunchLink" Tag="https://discord.com/invite/valorantporting" ToolTip="discord.com/invite/valorantporting" AutomationProperties.Name="Discord">
             <StackPanel Orientation="Horizontal"><controls:AppIcon Kind="Discord" Width="18" Height="18" Margin="0 0 8 0"/><TextBlock Text="Discord"/></StackPanel>
         </Button>
         <Button Style="{StaticResource CommunityLink}" Click="LaunchLink" Tag="https://x.com/AizenPSD" ToolTip="@AizenPSD" AutomationProperties.Name="Twitter">
@@ -31,7 +24,7 @@
         <Button Style="{StaticResource CommunityLink}" Click="LaunchLink" Tag="https://ko-fi.com/natryzz" ToolTip="ko-fi.com/natryzz" AutomationProperties.Name="Ko-fi">
             <StackPanel Orientation="Horizontal"><Image Width="22" Height="14" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Margin="0 0 8 0" VerticalAlignment="Center"><Image.Source><CroppedBitmap Source="/ValorantPorting;component/Resources/KoFi.png" SourceRect="0 183 1024 659"/></Image.Source></Image><TextBlock Text="Ko-fi"/></StackPanel>
         </Button>
-        <Button Style="{StaticResource CommunityLink}" IsEnabled="False" AutomationProperties.Name="{DynamicResource HomeWebsite}">
+        <Button Style="{StaticResource CommunityLink}" Click="LaunchLink" Tag="https://valorantporting.hohigamer.fr" ToolTip="valorantporting.hohigamer.fr" AutomationProperties.Name="{DynamicResource HomeWebsite}">
             <StackPanel Orientation="Horizontal"><controls:AppIcon Kind="Globe" Width="18" Height="18" Margin="0 0 8 0"/><TextBlock Text="{DynamicResource HomeWebsite}"/></StackPanel>
         </Button>
     </WrapPanel>

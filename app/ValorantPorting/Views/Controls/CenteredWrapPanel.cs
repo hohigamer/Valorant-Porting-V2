@@ -42,7 +42,10 @@ public sealed class CenteredWrapPanel : Panel
     protected override Size ArrangeOverride(Size finalSize)
     {
         var columns = Columns(finalSize.Width);
-        var left = LeftAlignRows ? 0 : Math.Max(0, (finalSize.Width - columns * _cell.Width) / 2);
+        // LeftAlignRows centers the grid as if it were full, so a short filtered list starts where
+        // a full one would instead of jumping to the middle, and still lines up with the other tabs.
+        var span = LeftAlignRows ? Math.Max(1, (int)Math.Floor(finalSize.Width / _cell.Width)) : columns;
+        var left = Math.Max(0, (finalSize.Width - span * _cell.Width) / 2);
         for (var index = 0; index < InternalChildren.Count; index++)
             InternalChildren[index].Arrange(new Rect(
                 left + index % columns * _cell.Width,

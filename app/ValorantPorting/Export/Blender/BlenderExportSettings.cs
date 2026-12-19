@@ -5,6 +5,7 @@ public class BlenderExportSettings
     public bool ReorientBones;
     public ECharacterPerspective CharacterPerspective;
     public ECharacterRig RigType;
+    public int BoneSize = 100;
     public bool ImportAgentTools;
     public bool ImportAnimations;
     public string AnimationFolder;

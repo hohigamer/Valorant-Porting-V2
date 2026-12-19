@@ -48,6 +48,9 @@ public partial class AppSettings : ObservableObject
 
     [ObservableProperty] private ECharacterRig characterRig = ECharacterRig.Normal;
 
+    // Length of imported bones in Blender, in percent of the importer's default.
+    [ObservableProperty] private int boneSize = 100;
+
     [ObservableProperty] private bool importAgentTools = true;
 
     [ObservableProperty] private bool importAnimations;

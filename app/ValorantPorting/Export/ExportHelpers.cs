@@ -768,12 +768,39 @@ public static partial class ExportHelpers
         return path;
     }, JobToken.Value);
 
+    /// <summary>Decodes the smallest mip whose longest side still reaches <paramref name="minSize"/>,
+    /// or the full texture when it is 0. A 2048 px texture costs 16 MB per decode, a 512 px mip 1 MB.</summary>
+    public static CTexture? DecodeTexture(UTexture2D texture, int minSize = 0)
+    {
+        var index = texture.GetFirstMipIndex();
+        var mips = texture.PlatformData.Mips;
+        if (minSize > 0 && texture.PlatformData.VTData == null)
+            for (var i = mips.Length - 1; i > index; i--)
+                if (Math.Max(mips[i].SizeX, mips[i].SizeY) >= minSize && mips[i].EnsureValidBulkData(texture.MipDataProvider, i))
+                {
+                    index = i;
+                    break;
+                }
+        return index < 0 ? null : texture.DecodeMip(index, new ExportOptions());
+    }
+
     public sealed record SprayTexture(UTexture2D Color, UTexture2D? Mask, UTexture2D? Icon)
     {
-        public SKBitmap Decode()
+        public SKBitmap Decode(int minSize = 0)
         {
-            SKBitmap Read(UTexture2D texture) => texture.Decode(new ExportOptions())?.ToSkBitmap()
-                ?? throw new InvalidDataException($"Cannot decode {texture.Name}.");
+            SKBitmap Read(UTexture2D texture)
+            {
+                var bitmap = DecodeTexture(texture, minSize)?.ToSkBitmap()
+                             ?? throw new InvalidDataException($"Cannot decode {texture.Name}.");
+                var longest = Math.Max(bitmap.Width, bitmap.Height);
+                if (minSize <= 0 || longest <= minSize * 2) return bitmap;
+                // Many sprays ship without mips, up to 4096 px: shrink them before the per-pixel
+                // work below, which otherwise copies hundreds of MB for one thumbnail.
+                var scale = minSize * 2.0 / longest;
+                using (bitmap)
+                    return bitmap.Resize(bitmap.Info.WithSize(Math.Max(1, (int)(bitmap.Width * scale)),
+                        Math.Max(1, (int)(bitmap.Height * scale))), SKFilterQuality.High);
+            }
             using var color = Read(Color);
             var pixels = color.Pixels;
             if (pixels.Any(p => p.Alpha < 255) && pixels.Any(p => p.Alpha > 0))

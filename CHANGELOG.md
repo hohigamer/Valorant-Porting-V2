@@ -3,6 +3,21 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). One version covers the app and the add-on (see `VERSION`).
 
 ## [Unreleased]
+- New Discord invite link, and the Website link on Home now opens valorantporting.hohigamer.fr.
+- Startup preload: every asset category, the prop and animation indexes and the card thumbnails load while the logo is shown, so all tabs open complete. The bar now moves within each step. The first launch after a game update takes under a minute; the indexes and thumbnails are then reused from the data folder. The startup screen never waits more than 75 seconds.
+- Lower memory use: with every category loaded, the app uses about 600 MB instead of 1.2 to 2.3 GB, because cards no longer keep their game packages loaded. Prop indexing no longer loads every mesh, and thumbnails decode a smaller mip of the texture.
+- Card icons appear as soon as a tab opens or scrolls, even in long lists such as Weapons and Sprays. Loading placeholders no longer redraw every card of the list on each frame, which held icons back for several seconds.
+- Prop and animation indexing run on several threads and show their progress; the animation index is now cached on disk like the prop index.
+- Settings: **Bone size** in Blender & rigging sets the length of imported bones in Blender, as a percentage from 10% to 500%. The Tasty rig keeps its own.
+- **Send to Blender** exports right away without adding the asset to the queue. The queue only holds the exports you add to run one after another, and starting or stopping it no longer affects a direct export.
+- The queue is a reusable list: exporting no longer uses it up. Once every export has run, **Export all again** sends the whole list a second time, and **Clear queue** empties it.
+- App updates are no longer blocked by assets waiting in a stopped queue; only an export in progress holds them.
+- Log lines written by parallel loaders no longer mix their tags and messages.
+- Cosmetics without a localized name show their asset name instead of a blank card.
+- Long lists (Props, Weapons, Sprays) keep a scrollbar handle large enough to see and grab.
+- Ability props and other short lists line up with the full grid instead of jumping to the middle.
+- Animations: the import buttons match the other buttons, and the timeline reads as empty while no clip is loaded.
+- Layout polish: page titles share one height on every page, the Diagnostics status cards line up with the log, and the Files filters match the height of the search box.
 
 ## [1.0.0] - 2026-12-18
 - First public version. Numbering restarts at 1.0.0 for the app and the add-on; the 2.x versions below are development milestones that were never published.

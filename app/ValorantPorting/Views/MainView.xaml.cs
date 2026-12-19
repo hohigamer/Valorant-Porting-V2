@@ -155,7 +155,7 @@ public partial class MainView
                 Navigate(4);
                 return;
             }
-            var loaded = await LoadCollection(new Progress<StartupStage>(splash.Report));
+            var loaded = await LoadCollection(new Progress<StartupProgress>(splash.Report));
             _timing = $"{_startup.Elapsed.TotalSeconds:F2} s";
             if (!IsLoaded) return;
             if (loaded && AppVM.CUE4ParseVM.AssetDataBuffers.Count == 0)
@@ -185,7 +185,7 @@ public partial class MainView
         });
     }
 
-    private async Task<bool> LoadCollection(IProgress<StartupStage>? progress = null)
+    private async Task<bool> LoadCollection(IProgress<StartupProgress>? progress = null)
     {
         if (_initializing) return false;
         _initializing = true;

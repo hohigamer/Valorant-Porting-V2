@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using SkiaSharp;
 using ValorantPorting.Services;
 using System.Reflection;
@@ -278,7 +278,30 @@ internal static class Program
         Check(percent.Text == "0%", "Startup splash starts at zero");
         splash.Report(StartupStage.Keys);
         splash.Report(StartupStage.Archives);
-        Check(percent.Text == "46%", "Startup splash ignores late reports");
+        Check(percent.Text == $"{(int)StartupStage.Keys}%", "Startup splash ignores late reports");
+        var stages = Enum.GetValues<StartupStage>();
+        Check(stages.Zip(stages.Skip(1)).All(pair => pair.First < pair.Second) && stages[^1] == StartupStage.Ready,
+            "Startup stages are ordered and end at 100%");
+        Check(new StartupProgress(StartupStage.Collection, .5).Percent ==
+              ((int)StartupStage.Collection + (int)StartupStage.Props) / 2 &&
+              new StartupProgress(StartupStage.Thumbnails, 2).Percent == 100 &&
+              new StartupProgress(StartupStage.Props, -1).Percent == (int)StartupStage.Props,
+            "Startup progress interpolates inside a stage");
+        splash.Report(new StartupProgress(StartupStage.Collection, .5));
+        var midway = percent.Text;
+        splash.Report(new StartupProgress(StartupStage.Collection, .25));
+        Check(midway == $"{new StartupProgress(StartupStage.Collection, .5).Percent}%" && percent.Text == midway &&
+              ((TextBlock)splash.FindName("Phase")).Text == "LOADING THE COLLECTION",
+            "Startup splash moves inside a stage and never goes back");
+        var counter = new WorkCounter { Total = 4 };
+        counter.Add(); counter.Add(3); counter.Add();
+        Check(counter.Done == 5 && counter.Fraction == 1 && new WorkCounter().Fraction == 0, "Work counter stays in range");
+        var order = IndexCache.Ordered(Enumerable.Range(0, 500).ToArray(), i =>
+        {
+            Thread.Sleep(i % 7);
+            return new List<int> { i, i };
+        }).ToArray();
+        Check(order.SequenceEqual(Enumerable.Range(0, 500).SelectMany(i => new[] { i, i })), "Parallel index keeps the scan order");
         splash.Report(StartupStage.Ready);
         Check(percent.Text == "100%" && ((TextBlock)splash.FindName("Phase")).Text == "SYSTEM READY",
             "Startup splash shows completion");
@@ -306,15 +329,26 @@ internal static class Program
         Check(vm.Settings.IsDirty, "Updater preference participates in settings changes");
         vm.Settings.Discard();
         Check(!vm.Settings.AutoCheckUpdates, "Updater preference discarded");
+        Check(vm.Settings.BoneSize == 100 && main.FindName("BoneSizeInput") is TextBox, "Bone size defaults to the importer's length");
+        var rejected = new[] { 9, 501 }.All(size =>
+        {
+            try { vm.Settings.BoneSize = size; return false; }
+            catch (ArgumentOutOfRangeException) { return true; }
+        });
+        Check(rejected && vm.Settings.BoneSize == 100, "Bone size stays within the add-on's 10-500% range");
+        vm.Settings.BoneSize = 137;
+        Check(vm.Settings.IsDirty, "Bone size participates in settings changes");
+        vm.Settings.Discard();
+        Check(vm.Settings.BoneSize == 100, "Bone size discarded");
         Check(vm.IsThirdPersonSelected, "Detailed full body is the initial agent selection");
         Check(CharacterMeshes.Folder("/Game/Characters/Test/S0/3P/Models/TP_Test.Test") == "/Characters/Test/S0/", "Agent skin folder");
         var root = (FrameworkElement)main.Content;
         var home = (HomeLinks)main.FindName("Links");
         var links = ((Panel)home.FindName("CommunityLinks")).Children.Cast<Button>().ToArray();
-        Check(links.Length == 5 && links[0].IsEnabled && !links[4].IsEnabled,
-            "Discord enabled and Website still a placeholder");
-        Check(links.Where(b => b.IsEnabled).Select(b => b.Tag as string).SequenceEqual(new[] {
-            "https://discord.gg/Svq9gXfx4q", "https://x.com/AizenPSD", "https://github.com/hohigamer/Valorant-Porting-V2", "https://ko-fi.com/natryzz"
+        Check(links.Length == 5 && links.All(b => b.IsEnabled), "Every community link is enabled");
+        Check(links.Select(b => b.Tag as string).SequenceEqual(new[] {
+            "https://discord.com/invite/valorantporting", "https://x.com/AizenPSD", "https://github.com/hohigamer/Valorant-Porting-V2",
+            "https://ko-fi.com/natryzz", "https://valorantporting.hohigamer.fr"
         }), "Community link destinations");
         if (args.FirstOrDefault() is "--home-preview" or "--page-preview")
         {
@@ -386,6 +420,10 @@ internal static class Program
         var texture = new CUE4Parse.UE4.Assets.Exports.Texture.UTexture2D { Name = "Icon" };
         var asset = new AssetSelectorItem(source, source, source, texture);
         vm.CurrentAsset = asset;
+        var direct = vm.Snapshot(asset);
+        direct.Finished = true;
+        vm.Send(direct);
+        Check(vm.Jobs.Count == 0 && !vm.QueueRunning, "Direct exports stay out of the queue");
         vm.QueueSelection();
         var queued = vm.Jobs.Single();
         Check(!vm.QueueRunning && queued.State == JobState.Waiting, "Adding does not start the queue");
@@ -409,8 +447,12 @@ internal static class Program
         vm.Options = new();
         Check(queued.Asset == asset && queued.Recipe.Options.Parts.HasFlag(EMapParts.Background), "Selection isolated before connection");
         vm.CancelJobCommand.Execute(queued);
+        Check(queued.State == JobState.Cancelled && vm.Jobs.Count == 1, "Cancel pending job");
+        vm.CurrentAsset = asset;
+        vm.QueueSelection();
+        vm.CurrentAsset = null;
         vm.ClearJobsCommand.Execute(null);
-        Check(!vm.IsBusy && vm.Jobs.Count == 0, "Cancel pending job");
+        Check(!vm.IsBusy && vm.Jobs.Count == 0, "Clear empties the whole queue, waiting jobs included");
         var index = Enumerable.Range(1, 1205).Select(i => new ExportFileItem(i % 2 == 0 ? $"{i}.png" : $"{i}.psk",
             $"ShooterGame/Content/folder/{i}" + (i % 2 == 0 ? ".png" : ".psk"), "", i, DateTime.Now)).ToArray();
         typeof(MainViewModel).GetField("_index", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(vm, index);

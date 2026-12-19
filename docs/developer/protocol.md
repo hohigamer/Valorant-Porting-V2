@@ -46,7 +46,8 @@ The top-level `JobId` field holds 32 lowercase hex digits. An id that is already
   "AssetsRoot": "C:/.../Assets",          // folder where the app exported .psk/.pskx/.png files
   "Settings": {
     "ReorientBones": false,
-    "RigType": 1                          // 0 = Normal (FK), 1 = Tasty (IK); Character imports only
+    "RigType": 1,                         // 0 = Normal (FK), 1 = Tasty (IK); Character imports only
+    "BoneSize": 100                       // bone length in percent of the importer default (10-500); ignored for Tasty characters
   },
   "Data": {
     "Name": "Jett",

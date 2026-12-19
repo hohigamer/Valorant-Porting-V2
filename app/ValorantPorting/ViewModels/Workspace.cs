@@ -96,16 +96,22 @@ public partial class MainViewModel
     public void IconReady() => OnPropertyChanged(nameof(StyleImage));
     public Library Library { get; } = global::ValorantPorting.ViewModels.Library.Read();
     public ObservableCollection<WorkItem> Jobs { get; } = new();
+    /// <summary>Exports sent straight from a card or browser. They never enter the queue, which only
+    /// holds the lists the user builds, and they run before its waiting jobs.</summary>
+    private readonly List<WorkItem> _direct = new();
+    public IReadOnlyList<WorkItem> DirectExports => _direct;
     public RenderOptions Options { get; set; } = new();
     [ObservableProperty] private bool isBusy;
     /// <summary>The queue only exports while started; adding assets never starts it.</summary>
     [ObservableProperty] private bool queueRunning;
     [ObservableProperty] private string queueSummary = "";
+    /// <summary>True while the export in progress was sent directly, so it has no row in the queue.</summary>
+    [ObservableProperty] private bool runningDirect;
     private CancellationTokenSource? _cancel;
     private WorkItem? _running;
     public event Action? LibraryChanged;
     public void NotifyLibraryChanged() => LibraryChanged?.Invoke();
-    public static string Key(AssetSelectorItem a) => $"{a.aType}:{a.Asset.GetPathName()}";
+    public static string Key(AssetSelectorItem a) => $"{a.aType}:{a.AssetPath}";
     public static Bookmark Mark(AssetSelectorItem a) => new(Key(a), a.DisplayName);
     public IEnumerable<AssetSelectorItem> AllAssets => Outfits.Concat(Weapons).Concat(Melees)
         .Concat(Gunbuddies).Concat(Maps).Concat(Sprays).Concat(AbilityProps);
@@ -130,6 +136,7 @@ public partial class MainViewModel
             {
                 CharacterPerspective = perspective,
                 RigType = opt.Rig ?? Settings.CharacterRig,
+                BoneSize = Settings.BoneSize,
                 ImportAgentTools = Settings.ImportAgentTools,
                 ImportAnimations = opt.Animations ?? Settings.ImportAnimations,
                 AnimationFolder = Settings.AnimationFolder,
@@ -150,7 +157,7 @@ public partial class MainViewModel
             Recipe=new SceneItem("Animation:"+entry.Path,null,CharacterPerspective,new RenderOptions()),
             Settings=new BlenderExportSettings()
         };
-        Enqueue(new[]{job}, start: true);
+        Send(job);
         return job;
     }
 
@@ -161,9 +168,9 @@ public partial class MainViewModel
         {
             Prop = prop, Port = BlenderService.Port, TargetPaths = Blender.SelectedPaths,
             Recipe = new SceneItem(key, null, CharacterPerspective, new RenderOptions()),
-            Settings = new BlenderExportSettings { LinkKey = key }
+            Settings = new BlenderExportSettings { LinkKey = key, BoneSize = Settings.BoneSize }
         };
-        Enqueue(new[] { job }, start: true);
+        Send(job);
         return job;
     }
 
@@ -191,12 +198,18 @@ public partial class MainViewModel
         return data;
     }
 
-    /// <summary>Send to Blender: queues the selection and starts the queue right away.</summary>
+    /// <summary>Send to Blender: exports the selection right away, outside the queue.</summary>
     [RelayCommand]
     public void ExportBlender()
     {
         if (CurrentAsset is not AssetSelectorItem a) return;
-        Enqueue(Selection.DefaultIfEmpty(a).Select(item => Snapshot(item)).ToArray(), start: true);
+        Send(Selection.DefaultIfEmpty(a).Select(item => Snapshot(item)).ToArray());
+    }
+
+    public void Send(params WorkItem[] jobs)
+    {
+        _direct.AddRange(jobs);
+        _ = Drain();
     }
 
     /// <summary>Adds the selection to the queue without exporting anything yet. Returns how many were added.</summary>
@@ -222,8 +235,13 @@ public partial class MainViewModel
         if (QueueRunning) StopQueue();
         else StartQueue();
     }
+    /// <summary>Runs the waiting jobs. Once the whole list has run, starting again sends it all a second time:
+    /// the queue is a reusable list, exporting never empties it.</summary>
     public void StartQueue()
     {
+        if (!QueueRunning && WaitingCount == 0)
+            for (var i = 0; i < Jobs.Count; i++)
+                if (Jobs[i].Finished) Jobs[i] = Fresh(Jobs[i]);
         if (!Jobs.Any(j => !j.Finished)) return;
         QueueRunning = true;
         _ = Drain();
@@ -232,24 +250,27 @@ public partial class MainViewModel
     public void StopQueue()
     {
         QueueRunning = false;
-        _cancel?.Cancel();
+        if (_running is { } job && IsQueued(job)) _cancel?.Cancel();
     }
+    private bool IsQueued(WorkItem job) => Jobs.Contains(job);
     [RelayCommand]
     private void CancelJob(WorkItem? job)
     {
         if (job is null || job.Finished) return;
         if (_running == job)
         {
-            if (job.Submitted) QueueRunning = false;
+            if (job.Submitted && IsQueued(job)) QueueRunning = false;
             _cancel?.Cancel();
         }
-        else { job.Finished = true; job.State = JobState.Cancelled; job.Status = LocalizationManager.Get("CancelledJob"); }
+        else { _direct.Remove(job); job.Finished = true; job.State = JobState.Cancelled; job.Status = LocalizationManager.Get("CancelledJob"); }
     }
+    /// <summary>Empties the list. Not while it runs: Stop first.</summary>
     [RelayCommand]
     private void ClearJobs()
     {
-        foreach (var j in Jobs.Where(j => j.Finished).ToArray()) Jobs.Remove(j);
-        if (Jobs.Count == 0) QueueSummary = "";
+        if (QueueRunning || (_running is { } job && IsQueued(job))) return;
+        Jobs.Clear();
+        QueueSummary = "";
     }
     /// <summary>Sends a failed or cancelled job again, in place, with the same recipe and settings.</summary>
     [RelayCommand]
@@ -258,13 +279,15 @@ public partial class MainViewModel
         if (job is not { State: JobState.Failed or JobState.Cancelled }) return;
         var index = Jobs.IndexOf(job);
         if (index < 0) return;
-        Jobs[index] = new WorkItem
-        {
-            Recipe = job.Recipe, Asset = job.Asset, Prop = job.Prop, Animation = job.Animation, PoseFrame = job.PoseFrame,
-            Settings = job.Settings, Style = job.Style, Port = BlenderService.Port, TargetPaths = Blender.SelectedPaths
-        };
+        Jobs[index] = Fresh(job);
         StartQueue();
     }
+    /// <summary>A waiting copy of a job, same recipe and settings, sent to the current Blender targets.</summary>
+    private WorkItem Fresh(WorkItem job) => new()
+    {
+        Recipe = job.Recipe, Asset = job.Asset, Prop = job.Prop, Animation = job.Animation, PoseFrame = job.PoseFrame,
+        Settings = job.Settings, Style = job.Style, Port = BlenderService.Port, TargetPaths = Blender.SelectedPaths
+    };
     private void Report(WorkItem j, string status, double? fraction = null)
     {
         j.Status = status;
@@ -274,12 +297,13 @@ public partial class MainViewModel
     }
     private async Task Drain()
     {
-        if (IsBusy || !QueueRunning) return;
+        if (IsBusy) return;
         IsBusy = true;
         try
         {
-            while (QueueRunning && Jobs.FirstOrDefault(j => !j.Finished) is { } job)
+            while (Next() is { } job)
             {
+                RunningDirect = _direct.Remove(job);
                 using var cancel = new CancellationTokenSource();
                 _cancel = cancel;
                 _running = job;
@@ -294,10 +318,14 @@ public partial class MainViewModel
         finally
         {
             IsBusy = false;
+            RunningDirect = false;
             // Everything sent: the queue stops by itself and new additions wait for the next start.
             if (!Jobs.Any(j => !j.Finished)) QueueRunning = false;
         }
     }
+
+    private WorkItem? Next() => _direct.FirstOrDefault(j => !j.Finished)
+        ?? (QueueRunning ? Jobs.FirstOrDefault(j => !j.Finished) : null);
 
     private static string? Incompatible(WorkItem job, JObject? info)
     {
@@ -419,7 +447,7 @@ public partial class MainViewModel
                 update(message, (double?)response?["progress"] ?? 0);
                 if (stage == "Completed") return new(message, true, true, true);
             }
-            QueueRunning = false;
+            if (IsQueued(job)) QueueRunning = false;
             return new(LocalizationManager.Get("TrackingStopped"), true, false, false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

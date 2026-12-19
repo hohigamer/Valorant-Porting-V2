@@ -1,4 +1,4 @@
-<UserControl x:Class="ValorantPorting.Views.Controls.AnimationBrowser"
+﻿<UserControl x:Class="ValorantPorting.Views.Controls.AnimationBrowser"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:controls="clr-namespace:ValorantPorting.Views.Controls"
  xmlns:motion="clr-namespace:ValorantPorting.Views.Extensions"
@@ -6,7 +6,7 @@
  <Grid Margin="10">
   <Grid.ColumnDefinitions><ColumnDefinition Width="2*" MinWidth="195"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
-  <TextBlock x:Name="Count" Margin="8 6 4 12" Foreground="{StaticResource SubTextBrush}"/>
+  <TextBlock x:Name="Count" Margin="8 6 4 12" FontSize="12" Foreground="{StaticResource MutedTextBrush}"/>
   <ListBox x:Name="Clips" Grid.Row="1" Background="Transparent" BorderThickness="0" SelectionChanged="Choose"
     AutomationProperties.Name="{DynamicResource AnimClipList}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
     ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
@@ -68,8 +68,8 @@
       </DockPanel>
       <Slider x:Name="Timeline" Grid.Row="1" Minimum="0" Maximum="0" TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" SmallChange="1" LargeChange="1" Margin="0 10" ValueChanged="Seek" PreviewMouseLeftButtonDown="Scrub" PreviewKeyDown="Scrub" AutomationProperties.Name="{DynamicResource AnimTimeline}"/>
       <UniformGrid Grid.Row="2" Columns="2">
-       <Button Style="{StaticResource PrimaryButton}" Click="SendFull" Margin="0 0 4 0" Padding="4 8" AutomationProperties.Name="{DynamicResource AnimImportFull}"><TextBlock Text="{DynamicResource AnimImportFull}" TextAlignment="Center" TextWrapping="Wrap" FontSize="13"/></Button>
-       <Button Style="{StaticResource SecondaryButton}" Click="SendPose" Margin="4 0 0 0" Padding="4 8" AutomationProperties.Name="{DynamicResource AnimImportPose}"><TextBlock Text="{DynamicResource AnimImportPose}" TextAlignment="Center" TextWrapping="Wrap" FontSize="13"/></Button>
+       <Button Style="{StaticResource PrimaryButton}" Click="SendFull" Margin="0 0 4 0" Padding="8 8" Content="{DynamicResource AnimImportFull}" AutomationProperties.Name="{DynamicResource AnimImportFull}"/>
+       <Button Style="{StaticResource SecondaryButton}" Click="SendPose" Margin="4 0 0 0" Padding="8 8" Content="{DynamicResource AnimImportPose}" AutomationProperties.Name="{DynamicResource AnimImportPose}"/>
       </UniformGrid>
      </Grid>
      <TextBlock x:Name="Status" Margin="0 9 0 0" Foreground="{StaticResource SubTextBrush}" Text="{DynamicResource AnimArmatureHint}" TextWrapping="Wrap" FontSize="12"/>

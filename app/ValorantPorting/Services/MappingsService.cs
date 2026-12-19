@@ -27,7 +27,7 @@ public static class MappingsService
     private static string BundledMappingsFolder => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mappings");
 
     /// <returns>Path of the mappings to use, or null if none could be found.</returns>
-    public static string? Resolve(string? paksDirectory, IProgress<StartupStage>? progress = null)
+    public static string? Resolve(string? paksDirectory, IProgress<StartupProgress>? progress = null)
     {
         Directory.CreateDirectory(MappingsFolder);
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };

@@ -1,4 +1,4 @@
-<Window x:Class="ValorantPorting.Views.MainView"
+﻿<Window x:Class="ValorantPorting.Views.MainView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:extensions="clr-namespace:ValorantPorting.Views.Extensions"
@@ -101,7 +101,7 @@
             <Setter Property="Foreground" Value="{StaticResource SubTextBrush}"/>
             <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
             <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
-                <controls:TacticalFrame x:Name="Chip" Height="36" Padding="14 0" CornerRadius="0" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                <controls:TacticalFrame x:Name="Chip" Height="44" Padding="16 0" CornerRadius="0" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
                     <ContentPresenter VerticalAlignment="Center" TextElement.FontSize="13"/>
                 </controls:TacticalFrame>
                 <ControlTemplate.Triggers>
@@ -440,7 +440,6 @@
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding CurrentAsset.IsSpray}" Value="True"><Setter Property="Tag" Value="{DynamicResource ImportToBlender}"/></DataTrigger>
                                                                 <DataTrigger Binding="{Binding CurrentAsset.IsAbilityProp}" Value="True"><Setter Property="Tag" Value="{DynamicResource ImportToBlender}"/></DataTrigger>
-<DataTrigger Binding="{Binding IsBusy}" Value="True"><Setter Property="Tag" Value="{DynamicResource VPAdd}"/></DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
                                                     </TextBlock.Style>
@@ -461,7 +460,7 @@
                 <Grid Margin="24 20">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="20"/>
+                        <RowDefinition Height="24"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="12"/>
                         <RowDefinition Height="*"/>
@@ -620,7 +619,7 @@
                     </DockPanel>
                     <Grid Grid.Row="2">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="440"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
                             <StackPanel>
                                 <controls:TacticalFrame Style="{StaticResource PanelCard}" Padding="20 18">
                                     <StackPanel>
@@ -662,7 +661,7 @@
                         <StackPanel IsEnabled="{Binding Blender.Idle}">
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding Blender.Summary}" FontSize="13" VerticalAlignment="Center" Foreground="{StaticResource SubTextBrush}"/>
-                                <StackPanel Orientation="Horizontal"><TextBlock Tag="{DynamicResource BlenderInstallations}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" Style="{StaticResource PageTitle}"/><controls:HeadingMark/></StackPanel>
+                                <Grid MinHeight="44"><StackPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Tag="{DynamicResource BlenderInstallations}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" Style="{StaticResource PageTitle}"/><controls:HeadingMark/></StackPanel></Grid>
                             </DockPanel>
                             <WrapPanel Margin="0 24 0 0">
                                 <Button x:Name="AddBlender" Content="{DynamicResource AddBlender}" Click="OnBrowseBlenderExecutableClick" Style="{StaticResource SecondaryButton}" Margin="0 0 10 8"/>
@@ -828,7 +827,7 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24 20">
                     <StackPanel MaxWidth="860" HorizontalAlignment="Stretch" Margin="0 0 0 20">
                         <StackPanel>
-                            <StackPanel Orientation="Horizontal"><TextBlock Tag="{DynamicResource SettingsTitle}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" Style="{StaticResource PageTitle}"/><controls:HeadingMark/></StackPanel>
+                            <Grid MinHeight="44"><StackPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Tag="{DynamicResource SettingsTitle}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" Style="{StaticResource PageTitle}"/><controls:HeadingMark/></StackPanel></Grid>
                         </StackPanel>
 
                         <controls:TacticalFrame Style="{StaticResource TacticalSettingsCard}" Padding="22" Margin="0 24 0 0">
@@ -875,11 +874,57 @@
                                 <StackPanel Margin="0 0 0 16">
                                         <TextBlock Tag="{DynamicResource BlenderRigging}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" FontFamily="{StaticResource DisplayFont}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource MainTextBrush}"/>
                                     </StackPanel>
-                                <TextBlock Text="{DynamicResource RigType}" Style="{StaticResource FieldLabel}" Margin="0 0 0 8"/>
-                                <ComboBox Style="{StaticResource TacticalSettingsComboBox}" AutomationProperties.Name="Rig type" SelectedValue="{Binding Settings.CharacterRig}" SelectedValuePath="Tag">
-                                    <ComboBoxItem Content="{DynamicResource NormalRig}" Tag="{x:Static local:ECharacterRig.Normal}"/>
-                                    <ComboBoxItem Content="{DynamicResource TastyRig}" Tag="{x:Static local:ECharacterRig.Tasty}"/>
-                                </ComboBox>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource RigType}" Style="{StaticResource FieldLabel}" Margin="0 0 0 8"/>
+                                        <ComboBox Style="{StaticResource TacticalSettingsComboBox}" AutomationProperties.Name="Rig type" SelectedValue="{Binding Settings.CharacterRig}" SelectedValuePath="Tag">
+                                            <ComboBoxItem Content="{DynamicResource NormalRig}" Tag="{x:Static local:ECharacterRig.Normal}"/>
+                                            <ComboBoxItem Content="{DynamicResource TastyRig}" Tag="{x:Static local:ECharacterRig.Tasty}"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="{DynamicResource BoneSize}" Style="{StaticResource FieldLabel}" Margin="0 0 0 8"/>
+                                        <Grid>
+                                            <Grid.Style>
+                                                <Style TargetType="Grid">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Settings.CharacterRig}" Value="{x:Static local:ECharacterRig.Tasty}">
+                                                            <Setter Property="IsEnabled" Value="False"/>
+                                                            <Setter Property="Opacity" Value=".45"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Grid.Style>
+                                            <TextBox x:Name="BoneSizeInput" Text="{Binding Settings.BoneSize, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Style="{StaticResource FormInput}" MaxLength="3" InputScope="Number" AutomationProperties.Name="{DynamicResource BoneSize}"/>
+                                            <TextBlock Text="%" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0 0 16 0" FontSize="14" Foreground="{StaticResource MutedTextBrush}" IsHitTestVisible="False"/>
+                                        </Grid>
+                                        <TextBlock Text="{DynamicResource BoneSizeRange}" AutomationProperties.LiveSetting="Polite" Margin="0 10 0 0" FontSize="13" LineHeight="19" TextWrapping="Wrap" Foreground="{DynamicResource AccentRedBrush}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding (Validation.HasError), ElementName=BoneSizeInput}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Text="{DynamicResource BoneSizeTasty}" FontSize="13" LineHeight="19" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" Margin="0 10 0 0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Settings.CharacterRig}" Value="{x:Static local:ECharacterRig.Tasty}">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                             </StackPanel>
                         </controls:TacticalFrame>
 
@@ -952,7 +997,7 @@
             <TabItem Header="{DynamicResource TabHelp}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24 20">
                     <StackPanel MaxWidth="860" HorizontalAlignment="Stretch" Margin="0 0 0 20">
-                        <StackPanel Orientation="Horizontal"><TextBlock Tag="{DynamicResource TabHelp}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" Style="{StaticResource PageTitle}"/><controls:HeadingMark/></StackPanel>
+                        <Grid MinHeight="44"><StackPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Tag="{DynamicResource TabHelp}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" Style="{StaticResource PageTitle}"/><controls:HeadingMark/></StackPanel></Grid>
                         <controls:TacticalFrame Style="{StaticResource PanelCard}" Padding="28" Margin="0 24 0 0">
                             <StackPanel>
                                 <TextBlock Tag="{DynamicResource HelpConnectGame}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" FontFamily="{StaticResource DisplayFont}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource MainTextBrush}"/>
@@ -1030,12 +1075,12 @@
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                                 <StackPanel x:Name="QueueHeader" Margin="0 0 0 14">
                                     <DockPanel MinHeight="32">
-                                        <Button x:Name="QueueClear" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="{DynamicResource VPClear}" Command="{Binding ClearJobsCommand}" Visibility="Hidden" VerticalAlignment="Center"/>
+                                        <Button x:Name="QueueClear" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="{DynamicResource VPClear}" ToolTip="{DynamicResource QueueClearHelp}" ToolTipService.ShowOnDisabled="True" Command="{Binding ClearJobsCommand}" VerticalAlignment="Center"/>
                                         <TextBlock x:Name="QueueCountsText" VerticalAlignment="Center" Foreground="{StaticResource SubTextBrush}" FontSize="13" TextTrimming="CharacterEllipsis"/>
                                     </DockPanel>
                                     <ProgressBar x:Name="QueueTotal" Margin="0 10 0 0" Minimum="0" Maximum="1" Height="2" BorderThickness="0" Background="{StaticResource Surface3Brush}" Foreground="{DynamicResource AccentRedBrush}" Visibility="Collapsed"/>
                                 </StackPanel>
-                                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
                                     <ItemsControl x:Name="JobList" ItemsSource="{Binding Jobs}" Focusable="False">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
@@ -1164,7 +1209,11 @@
         <Button Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0 0 150 1" Tag="7" Click="OnNavigate" ToolTip="{DynamicResource VPQueue}" shell:WindowChrome.IsHitTestVisibleInChrome="True">
             <Button.Style><Style TargetType="Button" BasedOn="{StaticResource TitleQueuePill}">
                 <Setter Property="Visibility" Value="Collapsed"/>
-                <Style.Triggers><DataTrigger Binding="{Binding IsBusy}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsBusy}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                    <!-- A direct export has no row in the queue: the pill only reports it. -->
+                    <DataTrigger Binding="{Binding RunningDirect}" Value="True"><Setter Property="IsHitTestVisible" Value="False"/><Setter Property="Focusable" Value="False"/></DataTrigger>
+                </Style.Triggers>
             </Style></Button.Style>
             <TextBlock Text="{Binding QueueSummary}" MaxWidth="520" TextTrimming="CharacterEllipsis" FontSize="12"/>
         </Button>

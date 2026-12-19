@@ -1,5 +1,6 @@
-<?xml version="1.0" encoding="utf-8"?>
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="clr-namespace:ValorantPorting.Views.Controls" xmlns:motion="clr-namespace:ValorantPorting.Views.Extensions" xmlns:converters="clr-namespace:ValorantPorting.Views.Converters">
+﻿<?xml version="1.0" encoding="utf-8"?>
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                    xmlns:controls="clr-namespace:ValorantPorting.Views.Controls" xmlns:motion="clr-namespace:ValorantPorting.Views.Extensions" xmlns:converters="clr-namespace:ValorantPorting.Views.Converters">
     <!-- Matches Motion.Out for the few transitions that live in XAML. -->
     <QuarticEase x:Key="MotionOut" EasingMode="EaseOut"/>
     <converters:TabItemSizeConverter x:Key="TabItemSize"/>
@@ -549,7 +550,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBox">
-                    <Grid>
+                    <Grid x:Name="Root">
                         <controls:TacticalFrame x:Name="Frame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="0"/>
                         <ToggleButton x:Name="DropDownToggle" Grid.ColumnSpan="2"
                                       IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
@@ -604,7 +605,7 @@
                             <Setter TargetName="Frame" Property="Background" Value="{StaticResource Surface3Brush}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="Frame" Property="Opacity" Value=".45"/>
+                            <Setter TargetName="Root" Property="Opacity" Value=".45"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -643,16 +644,30 @@
         <Setter Property="MinHeight" Value="22"/>
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
             <Track x:Name="PART_Track">
-                <Track.DecreaseRepeatButton><RepeatButton Focusable="False" Command="Slider.DecreaseLarge" Background="{DynamicResource AccentRedBrush}" Template="{StaticResource TrackButton}"/></Track.DecreaseRepeatButton>
-                <Track.Thumb><Thumb Cursor="Hand" Width="12" Height="18"><Thumb.Template><ControlTemplate TargetType="Thumb">
+                <Track.DecreaseRepeatButton><RepeatButton x:Name="Played" Focusable="False" Command="Slider.DecreaseLarge" Background="{DynamicResource AccentRedBrush}" Template="{StaticResource TrackButton}"/></Track.DecreaseRepeatButton>
+                <Track.Thumb><Thumb x:Name="Knob" Cursor="Hand" Width="12" Height="18"><Thumb.Template><ControlTemplate TargetType="Thumb">
                     <controls:TacticalFrame Cut="4" Background="{StaticResource MainTextBrush}" BorderBrush="{DynamicResource AccentRedBrush}" BorderThickness="1"/>
                 </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
                 <Track.IncreaseRepeatButton><RepeatButton Focusable="False" Command="Slider.IncreaseLarge" Background="{StaticResource LineHoverBrush}" Template="{StaticResource TrackButton}"/></Track.IncreaseRepeatButton>
             </Track>
+            <ControlTemplate.Triggers>
+                <!-- With nothing loaded an empty range would otherwise read as a fully played clip. -->
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter TargetName="Played" Property="Background" Value="{StaticResource LineHoverBrush}"/>
+                    <Setter TargetName="Knob" Property="Visibility" Value="Hidden"/>
+                    <Setter TargetName="PART_Track" Property="Opacity" Value=".6"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>
     </Style>
     <ControlTemplate TargetType="RepeatButton" x:Key="ScrollPage"><Border Background="Transparent"/></ControlTemplate>
     <Style TargetType="ScrollBar">
+        <!-- Track sizes its smallest thumb from these keys, not from Thumb.MinHeight: half of 64 keeps
+             the thumb grabbable on long lists (props, sprays, clips) instead of shrinking to a dash. -->
+        <Style.Resources>
+            <sys:Double x:Key="{x:Static SystemParameters.VerticalScrollBarButtonHeightKey}">64</sys:Double>
+            <sys:Double x:Key="{x:Static SystemParameters.HorizontalScrollBarButtonWidthKey}">64</sys:Double>
+        </Style.Resources>
         <Setter Property="Width" Value="12"/>
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
             <Track x:Name="PART_Track" Orientation="{TemplateBinding Orientation}" IsDirectionReversed="True">

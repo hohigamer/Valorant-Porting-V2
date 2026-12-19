@@ -121,7 +121,7 @@ public partial class UpdatePanel : UserControl
         if (DataContext is not MainViewModel vm) return false;
         if (vm.Blender.IsInstallingAddon)
             Present("UpdateAddonBusy", "UpdateNow", true);
-        else if (vm.IsBusy || vm.Jobs.Any(job => !job.Finished))
+        else if (vm.IsBusy || vm.QueueRunning)
             Present("UpdateFinishExports", "UpdateNow", true);
         else if (vm.Settings.IsDirty || vm.Blender.IsDirty)
             Present("UpdateSaveFirst", "UpdateNow", true);

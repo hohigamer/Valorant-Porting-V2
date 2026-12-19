@@ -5,10 +5,10 @@ namespace ValorantPorting.Views.Controls;
 
 public interface IExportableAsset
 {
-    public UObject UIAsset { get; set; }
-    public UObject MainAsset { get; set; }
+    public UObject UIAsset { get; }
+    public UObject MainAsset { get; }
     public BitmapImage FullSource { get; set; }
-    public UObject Asset { get; set; }
+    public UObject Asset { get; }
 
     public bool IsRandom { get; set; }
     public string DisplayName { get; set; }

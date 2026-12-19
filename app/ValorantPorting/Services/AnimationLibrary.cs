@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -7,12 +7,14 @@ using System.Numerics;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using CUE4Parse.UE4.Assets.Exports.Animation;
 using CUE4Parse.UE4.Objects.UObject;
 using CUE4Parse_Conversion.Animations;
 using CUE4Parse_Conversion.Writers.ActorX.Structs.Animations;
 using ValorantPorting.Export;
 using ValorantPorting.ViewModels;
+using ValorantPorting.Views.Controls;
 
 namespace ValorantPorting.Services;
 
@@ -22,47 +24,94 @@ public record AnimationEntry(string Path, string Name, string Agent, string Cate
     public static string Label(int category) => ValorantPorting.AppUtils.LocalizationManager.Get("AnimCat" + category);
     public string CategoryLabel => Label(Math.Max(0, Array.IndexOf(Categories, Category)));
 
-    public static IEnumerable<AnimationEntry> Scan(CUE4ParseViewModel game, Dictionary<string,string> agents)
+    private const string IndexFile = "animations-v1.json.gz";
+    private static readonly object Gate = new();
+    private static (CUE4ParseViewModel Game, Task<AnimationEntry[]> Task)? _shared;
+
+    /// <summary>Display names of the loaded agents, by the folder code their animations live in.</summary>
+    public static Dictionary<string,string> AgentNames(IEnumerable<AssetSelectorItem> agents)
+    {
+        var names = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var agent in agents)
+        {
+            var match = Regex.Match(agent.MainAssetPath, @"/Characters/([^/]+)", RegexOptions.IgnoreCase);
+            if (match.Success && !string.IsNullOrWhiteSpace(agent.DisplayName)) names[match.Groups[1].Value] = agent.DisplayName;
+        }
+        return names;
+    }
+
+    /// <summary>The animation index of this game, built once and shared by the startup preload and
+    /// the animation browser. The cache stores folder codes; agent names are applied on read.</summary>
+    public static Task<AnimationEntry[]> LoadAsync(CUE4ParseViewModel game, Dictionary<string,string> agents, WorkCounter? counter = null)
+    {
+        lock (Gate)
+        {
+            if (_shared is { } shared && ReferenceEquals(shared.Game, game) && !shared.Task.IsFaulted) return shared.Task;
+            var task = Task.Run(() =>
+            {
+                var raw = IndexCache.Load<AnimationEntry>(IndexFile, game.ArchiveFingerprint);
+                if (raw != null) { if (counter != null) { counter.Total = 1; counter.Add(); } }
+                else
+                {
+                    raw = Index(game, counter).ToArray();
+                    IndexCache.Save(IndexFile, game.ArchiveFingerprint, raw);
+                }
+                return raw.Select(entry => entry with { Agent = AgentName(entry.Agent, agents) }).ToArray();
+            });
+            _shared = (game, task);
+            return task;
+        }
+    }
+
+    public static IEnumerable<AnimationEntry> Scan(CUE4ParseViewModel game, Dictionary<string,string> agents) =>
+        Index(game).Select(entry => entry with { Agent = AgentName(entry.Agent, agents) });
+
+    private static string AgentName(string code, Dictionary<string,string> agents) =>
+        agents.GetValueOrDefault(code) ?? (code.StartsWith('_') || code == "Global" ? "Shared" : code);
+
+    private static IEnumerable<AnimationEntry> Index(CUE4ParseViewModel game, WorkCounter? counter = null)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var files = game.Provider.Files.Keys.Where(f => f.EndsWith(".uasset",StringComparison.OrdinalIgnoreCase) &&
             (f.StartsWith("ShooterGame/Content/Characters/",StringComparison.OrdinalIgnoreCase) ||
              f.StartsWith("ShooterGame/Content/Animation",StringComparison.OrdinalIgnoreCase)))
             .Where(f=>!Regex.IsMatch(f,@"/(VFX|Textures|Materials|UI|Audio|Icons|Sounds)/|(_Camera_|_Montage\.|_Skelmesh|_Skeleton\.)",RegexOptions.IgnoreCase))
-            .OrderByDescending(f=>f.Contains("/CharSelect/Anims/",StringComparison.OrdinalIgnoreCase));
-        foreach (var file in files)
+            .OrderByDescending(f=>f.Contains("/CharSelect/Anims/",StringComparison.OrdinalIgnoreCase)).ToArray();
+        foreach (var entry in IndexCache.Ordered(files, file => ReadPackage(game, file), counter))
+            if (seen.Add(entry.Path)) yield return entry;
+    }
+
+    // Entries of one package, with the agent folder code in place of the agent name.
+    private static List<AnimationEntry> ReadPackage(CUE4ParseViewModel game, string file)
+    {
+        var batch = new List<AnimationEntry>();
+        try
         {
-            var batch = new List<AnimationEntry>();
-            try
+            if (!game.Provider.TryLoadPackage(file,out var pkg)) return batch;
+            for (int i=1;i<=pkg.ExportMapLength;i++)
             {
-                if (!game.Provider.TryLoadPackage(file,out var pkg)) continue;
-                for (int i=1;i<=pkg.ExportMapLength;i++)
-                {
-                    var item = pkg.ResolvePackageIndex(new FPackageIndex(pkg,i));
-                    if (item?.Class?.Name.Text != "AnimSequence") continue;
-                    var raw = item.Name.Text;
-                    if (Regex.IsMatch(raw,@"^(ABCS_|AB_|FX_|VFX_|GN_)|_AB$|Camera|_Prop_|_Weapon_|_LOD\d|BakePose",RegexOptions.IgnoreCase)) continue;
-                    var path = pkg.Name+"."+raw;
-                    if (!seen.Add(path)) continue;
-                    if (pkg.GetExport(i-1) is not UAnimSequence sequence || sequence.Skeleton == null || sequence.NumFrames < 1) continue;
-                    // The same folders also contain cameras, accessories, turrets and companion rigs.
-                    var skeleton=sequence.Skeleton.Name;
-                    if (!Regex.IsMatch(skeleton,@"^(TP_|FP_|Core_Skeleton)",RegexOptions.IgnoreCase)) continue;
-                    var code = file.Split('/')[3];
-                    var agent = agents.GetValueOrDefault(code) ?? (code.StartsWith('_') || code == "Global" ? "Shared" : code);
-                    var category = Regex.IsMatch(path,@"CharSelect|AgentSelect|/Menu|/Lobby|/LiveNarrative",RegexOptions.IgnoreCase) ? 1 :
-                        Regex.IsMatch(path,@"(?:^|[/_])(Emote|Inspect|Gesture)",RegexOptions.IgnoreCase) ? 4 :
-                        Regex.IsMatch(path,@"Ability|Passive|_Cast|/Abilities",RegexOptions.IgnoreCase) ? 2 :
-                        Regex.IsMatch(raw,@"_(Intro|Idle)(_|$)",RegexOptions.IgnoreCase) ? 1 : 3;
-                    var clean = Regex.Replace(raw,@"^(?:(?:AS|A|CS|TP|FP|Core|S\d+|"+Regex.Escape(code)+@")_)+","",RegexOptions.IgnoreCase);
-                    clean = Regex.Replace(clean,@"(?<=[a-z])(?=[A-Z])"," ").Replace('_',' ').Trim();
-                    var view = skeleton.StartsWith("FP_",StringComparison.OrdinalIgnoreCase) ? "1P" : "3P";
-                    batch.Add(new(path,clean.Length == 0 ? raw : clean,agent,Categories[category],view));
-                }
+                var item = pkg.ResolvePackageIndex(new FPackageIndex(pkg,i));
+                if (item?.Class?.Name.Text != "AnimSequence") continue;
+                var raw = item.Name.Text;
+                if (Regex.IsMatch(raw,@"^(ABCS_|AB_|FX_|VFX_|GN_)|_AB$|Camera|_Prop_|_Weapon_|_LOD\d|BakePose",RegexOptions.IgnoreCase)) continue;
+                var path = pkg.Name+"."+raw;
+                if (pkg.GetExport(i-1) is not UAnimSequence sequence || sequence.Skeleton == null || sequence.NumFrames < 1) continue;
+                // The same folders also contain cameras, accessories, turrets and companion rigs.
+                var skeleton=sequence.Skeleton.Name;
+                if (!Regex.IsMatch(skeleton,@"^(TP_|FP_|Core_Skeleton)",RegexOptions.IgnoreCase)) continue;
+                var code = file.Split('/')[3];
+                var category = Regex.IsMatch(path,@"CharSelect|AgentSelect|/Menu|/Lobby|/LiveNarrative",RegexOptions.IgnoreCase) ? 1 :
+                    Regex.IsMatch(path,@"(?:^|[/_])(Emote|Inspect|Gesture)",RegexOptions.IgnoreCase) ? 4 :
+                    Regex.IsMatch(path,@"Ability|Passive|_Cast|/Abilities",RegexOptions.IgnoreCase) ? 2 :
+                    Regex.IsMatch(raw,@"_(Intro|Idle)(_|$)",RegexOptions.IgnoreCase) ? 1 : 3;
+                var clean = Regex.Replace(raw,@"^(?:(?:AS|A|CS|TP|FP|Core|S\d+|"+Regex.Escape(code)+@")_)+","",RegexOptions.IgnoreCase);
+                clean = Regex.Replace(clean,@"(?<=[a-z])(?=[A-Z])"," ").Replace('_',' ').Trim();
+                var view = skeleton.StartsWith("FP_",StringComparison.OrdinalIgnoreCase) ? "1P" : "3P";
+                batch.Add(new(path,clean.Length == 0 ? raw : clean,code,Categories[category],view));
             }
-            catch(Exception ex) { Log.Debug(ex,"Skipping animation package {Path}",file); }
-            foreach(var entry in batch) yield return entry;
         }
+        catch(Exception ex) { Log.Debug(ex,"Skipping animation package {Path}",file); }
+        return batch;
     }
 
     public MotionClip Load(CUE4ParseViewModel game)

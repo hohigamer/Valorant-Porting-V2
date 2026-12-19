@@ -1,0 +1,124 @@
+﻿using System;
+using System.Diagnostics;
+using System.Linq;
+using System.Runtime;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using ValorantPorting.AppUtils;
+using ValorantPorting.ViewModels;
+using ValorantPorting.Views.Controls;
+
+namespace ValorantPorting.Services;
+
+/// <summary>
+/// Loads every category while the startup splash is shown, so the workspace opens complete.
+/// Only light data stays in memory: card metadata and the prop and animation indexes. Thumbnails
+/// go to the disk cache, and meshes, previews and clips are still read on demand.
+/// </summary>
+public static class AssetPreloader
+{
+    // The splash never waits longer than this. Whatever is left keeps loading behind the
+    // workspace, or is loaded when its tab is opened, exactly as without the preload.
+    public static readonly TimeSpan Budget = TimeSpan.FromSeconds(75);
+
+    // With plenty of free RAM the GC lets the scans' garbage pile up to several GB before it
+    // collects. Past this much growth, a background collection keeps the peak close to what is used.
+    private const long TrimStep = 512L << 20;
+    private static int _trimRequest = -1;
+
+    public static async Task Run(AssetHandlerViewModel handlers, CUE4ParseViewModel game, IProgress<StartupProgress>? progress)
+    {
+        var clock = Stopwatch.StartNew();
+        using var deadline = new CancellationTokenSource(Budget);
+        var token = deadline.Token;
+
+        var characters = handlers.Handlers[EAssetType.Character];
+        var complete = await Track(characters.Execute(), StartupStage.Agents, () => characters.Progress.Fraction, progress, token);
+
+        var others = handlers.Handlers.Values.Distinct().Where(handler => handler != characters).ToArray();
+        if (complete)
+            complete = await Track(Task.WhenAll(others.Select(handler => handler.Execute())), StartupStage.Collection, () =>
+            {
+                // Weighted by item count: weapon skins dominate the time, maps barely count.
+                var total = others.Sum(handler => handler.Progress.Total);
+                return total == 0 ? 0 : (double)others.Sum(handler => handler.Progress.Done) / total;
+            }, progress, token);
+
+        if (complete)
+        {
+            var props = new WorkCounter();
+            complete = await Track(PropCatalog.LoadAsync(game, props), StartupStage.Props, () => props.Fraction, progress, token);
+        }
+
+        if (complete)
+        {
+            var agents = Application.Current.Dispatcher.Invoke(() => AnimationEntry.AgentNames(AppVM.MainVM.Outfits));
+            var animations = new WorkCounter();
+            complete = await Track(AnimationEntry.LoadAsync(game, agents, animations), StartupStage.Animations,
+                () => animations.Fraction, progress, token);
+        }
+
+        var written = 0;
+        if (complete)
+        {
+            var cards = Application.Current.Dispatcher.Invoke(() => handlers.Handlers.Values.Distinct()
+                .SelectMany(handler => handler.TargetCollection).ToArray());
+            var thumbnails = new WorkCounter { Total = cards.Length };
+            var warm = Parallel.ForEachAsync(cards,
+                new ParallelOptions { MaxDegreeOfParallelism = IndexCache.Workers, CancellationToken = token },
+                async (card, cancel) =>
+                {
+                    try { if (await card.WarmThumbnail(cancel)) Interlocked.Increment(ref written); }
+                    catch (Exception ex) when (ex is not OperationCanceledException) { AppLog.Warning($"Thumbnail of {card.ID}: {ex.Message}"); }
+                    finally { thumbnails.Add(); }
+                });
+            complete = await Track(warm, StartupStage.Thumbnails, () => thumbnails.Fraction, progress, token);
+        }
+
+        // The scans above read thousands of packages once. Return that memory to the system now,
+        // while the splash is still up, instead of carrying it for the whole session.
+        GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);
+
+        var memory = $"{Process.GetCurrentProcess().WorkingSet64 >> 20} MB in use, {GC.GetGCMemoryInfo().HeapSizeBytes >> 20} MB managed";
+        AppLog.Information(complete
+            ? $"Preloaded every category in {clock.Elapsed.TotalSeconds:F1}s ({written} new thumbnails, {memory})."
+            : $"Preload reached its {Budget.TotalSeconds:F0}s budget after {clock.Elapsed.TotalSeconds:F1}s; the rest loads on demand ({memory}).");
+    }
+
+    private static void Trim()
+    {
+        var collections = GC.CollectionCount(GC.MaxGeneration);
+        if (collections == _trimRequest) return; // the last request has not run yet
+        var settled = Math.Max(GC.GetGCMemoryInfo(GCKind.Background).HeapSizeBytes,
+            GC.GetGCMemoryInfo(GCKind.FullBlocking).HeapSizeBytes);
+        if (GC.GetTotalMemory(false) - settled < TrimStep) return;
+        _trimRequest = collections;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: false);
+    }
+
+    // Reports the stage while its work runs. Returns false when the work failed or the budget ran out.
+    private static async Task<bool> Track(Task work, StartupStage stage, Func<double> fraction,
+        IProgress<StartupProgress>? progress, CancellationToken deadline)
+    {
+        try
+        {
+            while (!work.IsCompleted && !deadline.IsCancellationRequested)
+            {
+                progress?.Report(new StartupProgress(stage, fraction()));
+                Trim();
+                await Task.WhenAny(work, Task.Delay(120, deadline));
+            }
+            if (!work.IsCompleted) return false;
+            await work;
+            progress?.Report(new StartupProgress(stage, 1));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warning($"Preload stopped at {stage}: {ex.Message}");
+            return false;
+        }
+    }
+}

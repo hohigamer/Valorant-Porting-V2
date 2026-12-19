@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -79,23 +79,17 @@ public partial class AnimationBrowser : UserControl
             var characters=AppVM.AssetHandlerVM.Handlers[EAssetType.Character];
             characters.PauseState.Unpause();
             await characters.Execute();
-            var agents=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
-            foreach(var a in AppVM.MainVM.Outfits)
-            {
-                var match=Regex.Match(a.MainAsset.GetPathName(),@"/Characters/([^/]+)",RegexOptions.IgnoreCase);
-                if (match.Success && !string.IsNullOrWhiteSpace(a.DisplayName)) agents[match.Groups[1].Value]=a.DisplayName;
-            }
+            var agents=AnimationEntry.AgentNames(AppVM.MainVM.Outfits);
             AgentsReady?.Invoke(agents.Values.Distinct().OrderBy(n=>n).ToArray());
-            var game=AppVM.CUE4ParseVM;
-            await Task.Run(async () =>
+            // Usually already indexed by the startup preload; otherwise show the count while it runs.
+            var counter=new WorkCounter();
+            var index=AnimationEntry.LoadAsync(AppVM.CUE4ParseVM,agents,counter);
+            while (!index.IsCompleted)
             {
-                foreach(var batch in AnimationEntry.Scan(game,agents).Chunk(256))
-                    await Dispatcher.InvokeAsync(() =>
-                    {
-                        _all.AddRange(batch);
-                        if (_all.Count==batch.Length || _all.Count%1024==0) Refresh();
-                    },DispatcherPriority.Background);
-            });
+                if (counter.Total>1) Count.Text=$"{L("AnimIndexing")} {counter.Fraction:P0}";
+                await Task.WhenAny(index,Task.Delay(250));
+            }
+            _all.AddRange(await index);
             _done=true;
             AgentsReady?.Invoke(_all.Select(a=>a.Agent).Distinct().OrderBy(n=>n).ToArray());
             Refresh();

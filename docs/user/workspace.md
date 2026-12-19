@@ -4,7 +4,9 @@ This guide assumes the app and the Blender add-on are installed. See [Getting st
 
 ## Browsing
 
-**Assets** lists the agents, weapon skins, melee skins, gun buddies, sprays, ability props and maps read from your game files. The selected category loads first.
+**Assets** lists the agents, weapon skins, melee skins, gun buddies, sprays, ability props and maps read from your game files. They all load during the startup screen, together with the prop and animation indexes and the card thumbnails, so every tab is complete when the window opens.
+
+The first launch after a game update takes longest (under a minute on a recent PC) because the indexes and thumbnails are rebuilt; later launches read them from the data folder. The startup screen never waits more than 75 seconds: anything left keeps loading in the background. Once loaded, the app only keeps the lists in memory; models, textures and animations are read from the game files when you preview or export them.
 
 - Search with Ctrl+F and clear with Escape. Sort A–Z or Z–A, or pick a random asset.
 - Select a card to open its preview and choose a variant (style or chroma).
@@ -12,9 +14,9 @@ This guide assumes the app and the Blender add-on are installed. See [Getting st
 
 ## Sending to Blender
 
-Select an asset and a variant, then send it to Blender or press **Add** to queue it.
+Select an asset and a variant, then send it to Blender or press **Add** to queue it. **Send to Blender** exports right away and does not add anything to the queue.
 
-Open **Queue** to review waiting exports and press **Start export**. Exports are sent one at a time. **Stop** cancels the export in progress; waiting exports stay queued and can be started again.
+The queue is a list of exports to run one after another. Open **Queue** to review waiting exports and press **Start export**. Exports are sent one at a time. **Stop** cancels the export in progress; waiting exports stay queued and can be started again. Exporting does not empty the list: once everything has run, **Export all again** sends the whole list again. **Clear queue** removes every export from the list (stop the queue first).
 
 - Pick a preset before adding work. Settings and the active variant are captured when a job is added, so presets only affect the jobs you add next.
   - **Draft** applies a lighter viewport and 1024 px textures. Files written to disk keep full resolution.
@@ -31,7 +33,7 @@ Maps are exported as USD and imported with Blender's USD importer, which require
 
 ## Character rigs
 
-Choose the rig style in **Settings** (Normal or Tasty).
+Choose the rig style in **Settings** (Normal or Tasty). **Bone size** sets the length of imported bones in Blender, from 10% to 500% of the default (type any whole percentage); it only changes how bones are drawn, not the pose or the mesh. The Tasty rig keeps its own bone sizes.
 
 New agents have their parent armature at the world origin, with XYZ rotation (0°, 0°, −90°) and uniform scale 0.810. Both rigs keep these values on the object. Child meshes inherit the transform once. Importing a pose or refreshing linked textures leaves an existing rig's placement alone.
 
@@ -47,4 +49,4 @@ With Tasty enabled, the Face collection exposes the original facial joints. Togg
 
 ## Where data is stored
 
-Settings, exported files, logs, downloaded mappings, the Oodle cache and Blender session files are kept in `%APPDATA%\ValorantPorting`, regardless of where the executable is. Delete that folder to reset the app. Extracted game content stays on your machine; it is never uploaded.
+Settings, exported files, logs, downloaded mappings, the Oodle cache, the card thumbnails, the prop and animation indexes and Blender session files are kept in `%APPDATA%\ValorantPorting`, regardless of where the executable is. Delete that folder to reset the app. Extracted game content stays on your machine; it is never uploaded.

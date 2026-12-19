@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -421,7 +421,8 @@ public static class Motion
     }
 
     // One shared, animated brush draws every loading placeholder, so a screen of skeletons costs a
-    // single clock. It only runs while at least one placeholder is on screen.
+    // single clock. It only runs while at least one placeholder is loading; idle placeholders use
+    // the frozen SkeletonRest, which looks the same between sweeps.
     private static LinearGradientBrush? _skeleton;
     private static int _skeletonUsers;
     public static Brush Skeleton => _skeleton ??= new LinearGradientBrush
@@ -435,6 +436,7 @@ public static class Motion
             new GradientStop(Color.FromArgb(0x0E, 0xEC, 0xE8, 0xE1), .75)
         }
     };
+    public static Brush SkeletonRest { get; } = (Brush)new SolidColorBrush(Color.FromArgb(0x0E, 0xEC, 0xE8, 0xE1)).GetAsFrozen();
     public static void AcquireSkeleton()
     {
         if (_skeletonUsers++ > 0 || Reduced || Skeleton.IsFrozen) return;

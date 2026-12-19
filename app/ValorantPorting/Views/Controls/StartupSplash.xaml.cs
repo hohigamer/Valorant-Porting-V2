@@ -14,6 +14,7 @@ public partial class StartupSplash
     // The splash has its own motion, independent of Windows menu animations.
     private bool _animate = !SystemParameters.HighContrast && (RenderCapability.Tier >> 16) > 0;
     private int _percent;
+    private StartupStage _stage;
 
     public StartupSplash()
     {
@@ -78,11 +79,14 @@ public partial class StartupSplash
         scale.BeginAnimation(ScaleTransform.ScaleYProperty, Ease(from, to, ms));
     }
 
-    public void Report(StartupStage stage)
+    public void Report(StartupProgress progress)
     {
-        if ((int)stage < _percent) return;
-        _percent = (int)stage;
-        FrameTrace.Mark(stage.ToString());
+        var stage = progress.Stage;
+        var percent = progress.Percent;
+        if (percent < _percent || (percent == _percent && stage == _stage && _percent > 0)) return;
+        _percent = percent;
+        if (stage != _stage) FrameTrace.Mark(stage.ToString());
+        _stage = stage;
         var (english, french) = stage switch
         {
             StartupStage.Installation => ("CHECKING INSTALLATION", "VÉRIFICATION DE L’INSTALLATION"),
@@ -98,6 +102,10 @@ public partial class StartupSplash
             StartupStage.Registry => ("READING ASSET REGISTRY", "LECTURE DU REGISTRE DES RESSOURCES"),
             StartupStage.Cache => ("VERIFYING ASSET CACHE", "VÉRIFICATION DU CACHE"),
             StartupStage.Agents => ("LOADING AGENTS", "CHARGEMENT DES AGENTS"),
+            StartupStage.Collection => ("LOADING THE COLLECTION", "CHARGEMENT DE LA COLLECTION"),
+            StartupStage.Props => ("INDEXING PROPS", "INDEXATION DES PROPS"),
+            StartupStage.Animations => ("INDEXING ANIMATIONS", "INDEXATION DES ANIMATIONS"),
+            StartupStage.Thumbnails => ("PREPARING THUMBNAILS", "PRÉPARATION DES MINIATURES"),
             StartupStage.Ready => ("SYSTEM READY", "SYSTÈME PRÊT"),
             _ => throw new ArgumentOutOfRangeException(nameof(stage))
         };

@@ -167,3 +167,30 @@ if "--" not in sys.argv:
         else:
             assert root.matrix_basis.is_identity
         print("PASS parent transforms and preserved viewport", kind, mode)
+
+    # Bone size: the importer scales bone length, except for Tasty characters whose rig relies on it.
+    assert importer._bone_scale({}, "Weapon") == 1
+    assert importer._bone_scale({"BoneSize": 200}, "Weapon") == 2
+    assert importer._bone_scale({"BoneSize": 200, "RigType": 1}, "Prop") == 2
+    assert importer._bone_scale({"BoneSize": 200, "RigType": "Tasty"}, "Character") == 1
+    assert importer._bone_scale({"BoneSize": "big"}, "Weapon") == 1
+    assert importer._bone_scale({"BoneSize": 1e9}, "Weapon") == 5
+
+    import struct
+    import tempfile
+    from valorant_porting.io_import_scene_unreal_psa_psk_400 import pskimport
+
+    def chunk(name, size, items):
+        return struct.pack("20s3i", name, 0, size, len(items)) + b"".join(items)
+
+    bones = [struct.pack("64s3i7f16x", name.encode(), 0, 0, parent, 0, 0, 0, 1, *pos)
+             for name, parent, pos in (("root", 0, (0, 0, 0)), ("a", 0, (0, 0, 20)), ("b", 1, (0, 0, 20)))]
+    psk = Path(tempfile.mkdtemp()) / "Bones.psk"
+    psk.write_bytes(chunk(b"ACTRHEAD", 0, []) + chunk(b"REFSKELT", 120, bones))
+    lengths = []
+    for scale in (1.0, 2.0):
+        assert pskimport(str(psk), bImportmesh=False, fBoneScale=scale) is not False
+        armature = bpy.context.view_layer.objects.active
+        lengths.append([bone.length for bone in armature.data.bones])
+    assert all(abs(big - 2 * small) < 1e-5 for small, big in zip(*lengths)), lengths
+    print("PASS bone size", lengths[0][0], "->", lengths[1][0])

@@ -30,21 +30,24 @@ public partial class AssetSelectorItem : IExportableAsset
     {
         InitializeComponent();
         DataContext = this;
-        UIAsset = UIasset;
-        Asset = asset;
-        MainAsset = MainDataAsset;
-        DisplayName = UIAsset.GetOrDefault("DisplayName", new FText("")).Text;
-        Description = UIAsset.GetOrDefault("Description", new FText("")).Text;
-        ID = UIAsset.Name;
+        _ui = new(UIasset);
+        _asset = new(asset);
+        _main = new(MainDataAsset);
+        Description = UIasset.GetOrDefault("Description", new FText("")).Text;
+        ID = UIasset.Name;
+        // A few cosmetics ship without a localized name; show their asset name rather than a blank card.
+        DisplayName = UIasset.GetOrDefault("DisplayName", new FText("")).Text is { } name && !string.IsNullOrWhiteSpace(name)
+            ? name.Trim()
+            : Regex.Replace(ID, "_?(UIData|PrimaryAsset)$", "", RegexOptions.IgnoreCase).Replace('_', ' ').Trim();
 
         TooltipName = $"{DisplayName} ({ID})";
         IsRandom = isRandomSelector;
 
         aType = assetType;
-        Texture = texture;
+        _texture = new(texture);
         Loaded += (_, _) => (Window.GetWindow(this) as MainView)?.PrepareCard(this);
         Unloaded += (_, _) => { ReleaseIcon(); Shimmer(false); };
-        Placeholder.Background = Motion.Skeleton;
+        Placeholder.Background = Motion.SkeletonRest;
         Star.Click += (_, e) =>
         {
             var shelf = AppVM.MainVM.Library;
@@ -85,7 +88,8 @@ public partial class AssetSelectorItem : IExportableAsset
     /// Decodes an icon texture into a frozen image. Call it off the UI thread: decoding
     /// thousands of icons on the dispatcher made the lists stutter while they loaded.
     /// </summary>
-    internal UTexture2D Texture { get; }
+    internal UTexture2D Texture => _texture.Value;
+    private readonly GameObjectRef<UTexture2D> _texture;
     // Cached thumbnails are cheap to read, decoding textures is not: separate gates keep cached
     // icons flowing while new ones decode, and decoding scales with the machine.
     private static readonly SemaphoreSlim CacheGate = new(8);
@@ -150,21 +154,62 @@ public partial class AssetSelectorItem : IExportableAsset
     {
         if (on == _shimmering) return;
         _shimmering = on;
+        // Only loading cards use the animated brush: every element drawn with it is redrawn on each
+        // frame, and a list holds hundreds of cards, most of them off screen.
+        Placeholder.Background = on ? Motion.Skeleton : Motion.SkeletonRest;
         if (on) Motion.AcquireSkeleton(); else Motion.ReleaseSkeleton();
     }
-    public ExportHelpers.SprayTexture? SpraySource { get; init; }
+    private (GameObjectRef<UTexture2D> Color, GameObjectRef<UTexture2D>? Mask, GameObjectRef<UTexture2D>? Icon)? _spray;
+    public ExportHelpers.SprayTexture? SpraySource
+    {
+        get
+        {
+            if (_spray is not var (color, mask, icon)) return null;
+            var pixels = color.Value;
+            // The export compares the icon with the color texture by reference.
+            return new(pixels, mask?.Value, icon?.Path == color.Path ? pixels : icon?.Value);
+        }
+        init => _spray = value == null ? null
+            : (new(value.Color), GameObjectRef<UTexture2D>.From(value.Mask), GameObjectRef<UTexture2D>.From(value.Icon));
+    }
+    // The disk cache entry of this card's thumbnail, or null when the game build is unknown.
+    private string? ThumbnailPath()
+    {
+        var fingerprint = AppVM.CUE4ParseVM.ArchiveFingerprint;
+        var variant = IsSpray ? "spray-rgba-v1:" + _spray?.Mask?.Path : "False";
+        var key = _key ??= Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fingerprint + ":" + variant + ":" + _texture.Path)));
+        return fingerprint == null ? null : Path.Combine(App.DataFolder.FullName, "thumbnails", key + ".png");
+    }
+
+    /// <summary>Writes the thumbnail to the disk cache when it is missing, without keeping the
+    /// image in memory. Used by the startup preload so cards appear at once later.</summary>
+    internal async Task<bool> WarmThumbnail(CancellationToken token)
+    {
+        if (ThumbnailPath() is not { } path || File.Exists(path)) return false;
+        await DecodeGate.WaitAsync(token);
+        try
+        {
+            if (File.Exists(path)) return false;
+            var png = await Task.Run(() => CreateIconPng(Texture, IsSpray, SpraySource), CancellationToken.None);
+            if (png == null) return false;
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllBytesAsync(path + ".tmp", png, CancellationToken.None);
+            File.Move(path + ".tmp", path, true);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+        finally { DecodeGate.Release(); }
+    }
+
     private async Task<BitmapImage?> ReadIcon()
     {
         var spray = IsSpray;
-        var texture = Texture;
-        var fingerprint = AppVM.CUE4ParseVM.ArchiveFingerprint;
-        var source = SpraySource;
-        var variant = spray ? "spray-rgba-v1:" + source?.Mask?.GetPathName() : "False";
-        var key = _key ??= Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fingerprint + ":" + variant + ":" + texture.GetPathName())));
-        var path = Path.Combine(App.DataFolder.FullName, "thumbnails", key + ".png");
-        if (fingerprint != null)
+        var path = ThumbnailPath();
+        if (path != null)
         {
-            await CacheGate.WaitAsync();
+            // The gates are released from the worker: waiting for the UI thread while holding them
+            // made every card queue behind whatever the dispatcher was doing.
+            await CacheGate.WaitAsync().ConfigureAwait(false);
             try
             {
                 if (!_wanted) return null;
@@ -178,21 +223,21 @@ public partial class AssetSelectorItem : IExportableAsset
                         return image;
                     }
                     catch (Exception ex) { Log.Debug(ex, "Discarding unreadable thumbnail"); return null; }
-                });
+                }).ConfigureAwait(false);
                 if (cached != null) return cached;
             }
             finally { CacheGate.Release(); }
         }
-        await DecodeGate.WaitAsync();
+        await DecodeGate.WaitAsync().ConfigureAwait(false);
         try
         {
             // Cards scrolled away while waiting give their turn to the ones now on screen.
             if (!_wanted) return null;
             return await Task.Run(() =>
             {
-                var png = CreateIconPng(texture, spray, source);
+                var png = CreateIconPng(Texture, spray, SpraySource);
                 if (png == null) return null;
-                if (fingerprint != null)
+                if (path != null)
                 {
                     try
                     {
@@ -202,7 +247,7 @@ public partial class AssetSelectorItem : IExportableAsset
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
                 }
                 return Decode(png);
-            });
+            }).ConfigureAwait(false);
         }
         finally { DecodeGate.Release(); }
     }
@@ -245,7 +290,7 @@ public partial class AssetSelectorItem : IExportableAsset
 
     private static byte[]? CreateIconPng(UTexture2D texture, bool trimTransparent, ExportHelpers.SprayTexture? source)
     {
-        using var decoded = source?.Decode() ?? texture.Decode(new ExportOptions())?.ToSkBitmap();
+        using var decoded = source?.Decode(MaxIconSize) ?? ExportHelpers.DecodeTexture(texture, MaxIconSize)?.ToSkBitmap();
         if (decoded is null) return null;
         using var trimmed = trimTransparent ? CropTransparentBounds(decoded) : null;
         var bitmap = trimmed ?? decoded;
@@ -340,15 +385,19 @@ public partial class AssetSelectorItem : IExportableAsset
         var brush = new SolidColorBrush(chosen); brush.Freeze(); return brush;
     }
 
-    public UObject UIAsset { get; set; }
-    public UObject MainAsset { get; set; }
+    // Cards only keep the paths of their game objects; see GameObjectRef.
+    private readonly GameObjectRef<UObject> _ui, _main, _asset;
+    public UObject UIAsset => _ui.Value;
+    public UObject MainAsset => _main.Value;
+    public string MainAssetPath => _main.Path;
+    public string AssetPath => _asset.Path;
     public BitmapImage FullSource { get; set; }
     public BitmapImage? Minimap { get; set; }
     public bool IsMap => aType == EAssetType.Map;
     public bool IsSpray => aType == EAssetType.Spray;
     public bool IsAbilityProp => aType == EAssetType.AbilityProp;
     public bool HasMinimap => Minimap is not null;
-    public UObject Asset { get; set; }
+    public UObject Asset => _asset.Value;
     public bool IsRandom { get; set; }
     public static readonly DependencyProperty DisplayNameProperty = DependencyProperty.Register(nameof(DisplayName), typeof(string), typeof(AssetSelectorItem), new PropertyMetadata(string.Empty));
     public string DisplayName { get => (string)GetValue(DisplayNameProperty); set => SetValue(DisplayNameProperty, value); }

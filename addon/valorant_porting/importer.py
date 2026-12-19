@@ -10,7 +10,7 @@ import re
 import sys
 import time
 from array import array
-from math import radians
+from math import isfinite, radians
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -118,7 +118,8 @@ def import_mesh(ctx, path):
         # .pskx is also used for skeletal meshes with more than 65536 vertices
         for extension in (".psk", ".pskx"):
             if os.path.exists(mesh_path + extension):
-                pskimport(mesh_path + extension, bReorientBones=ctx.reorient, bScaleDown=True, bToSRGB=False)
+                pskimport(mesh_path + extension, bReorientBones=ctx.reorient, fBoneScale=ctx.bone_scale,
+                          bScaleDown=True, bToSRGB=False)
                 return bpy.context.active_object
 
     ctx.result.warnings.append(f"Mesh not found: {path}")
@@ -379,6 +380,17 @@ def _import_part(ctx, part, mat_type):
 
 def _is_tasty_rig(value):
     return value == 1 or (isinstance(value, str) and value.casefold() == "tasty")
+
+
+def _bone_scale(settings, asset_type):
+    # The Tasty rig derives its controls from the original bone tails, so it keeps them.
+    if asset_type == "Character" and _is_tasty_rig(settings.get("RigType", 0)):
+        return 1.0
+    try:
+        percent = float(settings.get("BoneSize", 100))
+    except (TypeError, ValueError):
+        return 1.0
+    return min(max(percent, 10.0), 500.0) / 100.0 if isfinite(percent) else 1.0
 
 
 def _apply_tasty_rig(armature):
@@ -972,6 +984,7 @@ class _Context:
         mode = opts.reorient_mode
         self.reorient = bool(settings.get("ReorientBones")) if mode == "AUTO" else mode == "ON"
         self.payload_settings = settings
+        self.bone_scale = _bone_scale(settings, (payload.get("Data") or {}).get("Type"))
         self.opts = opts
         self.result = result
         self.total = 1

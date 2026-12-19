@@ -269,7 +269,7 @@ public partial class MainViewModel : ObservableObject
 
     public Visibility LoadingVisibility => IsReady ? Visibility.Collapsed : Visibility.Visible;
 
-    public async Task Initialize(IProgress<StartupStage>? progress = null)
+    public async Task Initialize(IProgress<StartupProgress>? progress = null)
     {
         await Task.Run(async () =>
         {
@@ -289,7 +289,8 @@ public partial class MainViewModel : ObservableObject
             progress?.Report(StartupStage.Agents);
             AppVM.AssetHandlerVM = new AssetHandlerViewModel();
             IsReady = true;
-            await AppVM.AssetHandlerVM.Initialize();
+            // Load every category behind the splash; it keeps the default tab first.
+            await AssetPreloader.Run(AppVM.AssetHandlerVM, AppVM.CUE4ParseVM, progress);
         });
     }
 

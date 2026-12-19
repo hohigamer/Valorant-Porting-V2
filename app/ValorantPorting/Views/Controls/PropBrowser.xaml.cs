@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -46,6 +46,7 @@ public partial class PropBrowser : UserControl
     private PropCard? _selected;
     private int _columns;
     private bool _started, _complete, _descending;
+    private double _indexed;
     private string _query = "", _map = "";
     private Point _start;
     private double _yaw, _pitch;
@@ -63,19 +64,16 @@ public partial class PropBrowser : UserControl
         Refresh(false);
         try
         {
-            var game = AppVM.CUE4ParseVM;
-            await Task.Run(async () =>
+            // Usually already indexed by the startup preload; otherwise keep the count moving.
+            var counter = new WorkCounter();
+            var index = PropCatalog.LoadAsync(AppVM.CUE4ParseVM, counter);
+            while (!index.IsCompleted)
             {
-                foreach (var batch in PropCatalog.Read(game).Chunk(256))
-                    await Dispatcher.InvokeAsync(() =>
-                    {
-                        _all.AddRange(batch);
-                        // Fill the first screens early, then only count: rebuilding the grid while the
-                        // user browses would restart every visible thumbnail.
-                        if (_matches.Length < 48 && IsLoaded) Refresh(true);
-                        else UpdateCount();
-                    }, DispatcherPriority.Background);
-            });
+                _indexed = counter.Fraction;
+                UpdateCount();
+                await Task.WhenAny(index, Task.Delay(250));
+            }
+            _all.AddRange(await index);
             _complete = true;
             if (IsLoaded) Refresh(true);
         }
@@ -134,7 +132,7 @@ public partial class PropBrowser : UserControl
     {
         Motion.SwapText(Count, _complete
             ? string.Format(LocalizationManager.Get("PropsCount"), _matches.Length)
-            : string.Format(LocalizationManager.Get("PropsIndexing"), _all.Count));
+            : string.Format(LocalizationManager.Get("PropsIndexing"), _indexed));
         var empty = _matches.Length > 0 ? "" : LocalizationManager.Get(_complete ? "PropsNone" : "PropsFinding");
         if (empty.Length > 0 && Empty.Text != empty) Motion.Show(Empty, MotionVariant.Rise);
         Empty.Text = empty;

@@ -1,3 +1,4 @@
+using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CUE4Parse.UE4.Versions;
 using ValorantPorting.AppUtils;
@@ -16,6 +17,7 @@ public class SettingsViewModel : ObservableObject
     private string _accentColor = AppSettings.Current.AccentColor;
     private bool _autoCheckUpdates = AppSettings.Current.AutoCheckUpdates;
     private ECharacterRig _characterRig = AppSettings.Current.CharacterRig;
+    private int _boneSize = Math.Clamp(AppSettings.Current.BoneSize, MinBoneSize, MaxBoneSize);
     private bool _importAgentTools = AppSettings.Current.ImportAgentTools;
     private bool _importAnimations = AppSettings.Current.ImportAnimations;
     private string _animationFolder = AppSettings.Current.AnimationFolder ?? string.Empty;
@@ -27,6 +29,7 @@ public class SettingsViewModel : ObservableObject
         || AccentColor != AppSettings.Current.AccentColor
         || AutoCheckUpdates != AppSettings.Current.AutoCheckUpdates
         || CharacterRig != AppSettings.Current.CharacterRig
+        || BoneSize != AppSettings.Current.BoneSize
         || ImportAgentTools != AppSettings.Current.ImportAgentTools
         || ImportAnimations != AppSettings.Current.ImportAnimations
         || AnimationFolder != (AppSettings.Current.AnimationFolder ?? string.Empty);
@@ -76,6 +79,18 @@ public class SettingsViewModel : ObservableObject
         }
     }
     public ECharacterRig CharacterRig { get => _characterRig; set { if (SetProperty(ref _characterRig, value)) NotifyState(); } }
+    // The add-on accepts 10% to 500%; outside that range bones are either invisible or swallow the mesh.
+    public const int MinBoneSize = 10, MaxBoneSize = 500;
+    public int BoneSize
+    {
+        get => _boneSize;
+        set
+        {
+            if (value is < MinBoneSize or > MaxBoneSize)
+                throw new ArgumentOutOfRangeException(nameof(value), $"Use a size between {MinBoneSize}% and {MaxBoneSize}%.");
+            if (SetProperty(ref _boneSize, value)) NotifyState();
+        }
+    }
     public bool ImportAgentTools { get => _importAgentTools; set { if (SetProperty(ref _importAgentTools, value)) NotifyState(); } }
     public bool ImportAnimations { get => _importAnimations; set { if (SetProperty(ref _importAnimations, value)) NotifyState(); } }
     public string AnimationFolder { get => _animationFolder; set { if (SetProperty(ref _animationFolder, value)) NotifyState(); } }
@@ -97,6 +112,7 @@ public class SettingsViewModel : ObservableObject
         AccentColor = AppSettings.Current.AccentColor;
         AutoCheckUpdates = AppSettings.Current.AutoCheckUpdates;
         CharacterRig = AppSettings.Current.CharacterRig;
+        BoneSize = AppSettings.Current.BoneSize;
         ImportAgentTools = AppSettings.Current.ImportAgentTools;
         ImportAnimations = AppSettings.Current.ImportAnimations;
         AnimationFolder = AppSettings.Current.AnimationFolder ?? string.Empty;
@@ -127,6 +143,7 @@ public class SettingsViewModel : ObservableObject
         AppSettings.Current.AccentColor = AccentColor;
         AppSettings.Current.AutoCheckUpdates = AutoCheckUpdates;
         AppSettings.Current.CharacterRig = CharacterRig;
+        AppSettings.Current.BoneSize = BoneSize;
         AppSettings.Current.ImportAgentTools = ImportAgentTools;
         AppSettings.Current.ImportAnimations = ImportAnimations;
         AppSettings.Current.AnimationFolder = AnimationFolder;
