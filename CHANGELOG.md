@@ -3,6 +3,8 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). One version covers the app and the add-on (see `VERSION`).
 
 ## [Unreleased]
+
+## [1.0.5] - 2026-12-19
 - New Discord invite link, and the Website link on Home now opens valorantporting.hohigamer.fr.
 - Startup preload: every asset category, the prop and animation indexes and the card thumbnails load while the logo is shown, so all tabs open complete. The bar now moves within each step. The first launch after a game update takes under a minute; the indexes and thumbnails are then reused from the data folder. The startup screen never waits more than 75 seconds.
 - Lower memory use: with every category loaded, the app uses about 600 MB instead of 1.2 to 2.3 GB, because cards no longer keep their game packages loaded. Prop indexing no longer loads every mesh, and thumbnails decode a smaller mip of the texture.
