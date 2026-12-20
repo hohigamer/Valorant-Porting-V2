@@ -49,10 +49,10 @@ public partial class MainView
             var usage = await Task.Run(Storage.Measure);
             var machine = await Task.Run(MachineInfo);
 
+            var gameKnown = AppSettings.Current.HasGame && !string.IsNullOrWhiteSpace(MappingsService.GameVersion);
             _status =
             [
-                (LocalizationManager.Get("DiagGame"), AppSettings.Current.HasGame && !string.IsNullOrWhiteSpace(MappingsService.GameVersion)
-                    ? MappingsService.GameVersion! : LocalizationManager.Get("DiagUnknown"), AppSettings.Current.HasGame),
+                (LocalizationManager.Get("DiagGame"), gameKnown ? MappingsService.GameVersion! : LocalizationManager.Get("DiagUnknown"), gameKnown),
                 (LocalizationManager.Get("DiagMappings"), LocalizationManager.Get(AppVM.CUE4ParseVM?.Provider?.MappingsContainer != null ? "DiagLoaded" : "DiagMissing"),
                     AppVM.CUE4ParseVM?.Provider?.MappingsContainer != null),
                 (LocalizationManager.Get("DiagBlender"), blender, online),

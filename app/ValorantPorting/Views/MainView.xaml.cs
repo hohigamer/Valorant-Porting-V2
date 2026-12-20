@@ -104,7 +104,8 @@ public partial class MainView
     private void OnCloseWindowClick(object sender, RoutedEventArgs e) => Close();
 
     private void Navigate(int page) => AppVM.MainVM.ActivePage = page;
-    private void ShowActivityError() { if (!VM.IsReady) Navigate(2); }
+    // A startup error that Settings can fix leaves a notice there, and Settings stays shown instead of the log.
+    private void ShowActivityError() { if (!VM.IsReady && string.IsNullOrEmpty(VM.GameFilesProblem)) Navigate(2); }
 
     private void OnNavigate(object sender, RoutedEventArgs e)
     {
@@ -194,10 +195,10 @@ public partial class MainView
             await AppVM.MainVM.Initialize(progress);
             return true;
         }
-        catch (GameKeyException ex)
+        catch (Exception ex) when (ex is GameKeyException or GameSourceException)
         {
             AppLog.Error(ex.Message);
-            AppVM.MainVM.SettingsNotice = ex.Message;
+            AppVM.MainVM.GameFilesProblem = ex.Message;
             Navigate(4);
             return false;
         }

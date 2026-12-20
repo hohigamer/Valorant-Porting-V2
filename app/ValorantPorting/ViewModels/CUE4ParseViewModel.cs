@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -70,8 +71,23 @@ public class CUE4ParseViewModel : ObservableObject
 
         progress?.Report(StartupStage.GameVersion);
         if (Source == EGameSource.Online)
-            StreamedGame = await StreamedGame.OpenAsync(StreamedGame.LocaleOf(AppSettings.Current.Language));
+        {
+            try
+            {
+                StreamedGame = await StreamedGame.OpenAsync(StreamedGame.LocaleOf(AppSettings.Current.Language));
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException)
+            {
+                AppLog.Error($"Could not open the release streamed from Riot: {e.Message}");
+                throw new GameSourceException(LocalizationManager.Get("StreamingUnavailable"), e);
+            }
+        }
         var mappingsPath = MappingsService.Resolve(_paksDirectory, progress);
+        // Right after a patch, valorant-api.com can still describe the previous release, and its mappings misread
+        // the new one.
+        if (StreamedGame is not null && MappingsService.LiveManifestId is { } described && described != StreamedGame.Release.ManifestId)
+            AppLog.Warning($"Riot serves release {StreamedGame.Release.ManifestId:X16} but valorant-api.com still describes " +
+                $"{described:X16}: mappings may not match until it updates. If assets are missing, restart the app later.");
         progress?.Report(StartupStage.Mappings);
         if (mappingsPath is null)
             AppLog.Warning("No mappings file available. Agents and skins will fail to load; check your internet connection and restart.");

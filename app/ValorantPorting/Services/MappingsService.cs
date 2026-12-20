@@ -18,6 +18,8 @@ namespace ValorantPorting.Services;
 public static class MappingsService
 {
     public static string? GameVersion { get; private set; }
+    /// <summary>Riot manifest of the live release described by valorant-api.com, when it was queried.</summary>
+    public static ulong? LiveManifestId { get; private set; }
     private const string VersionApiUrl = "https://valorant-api.com/v1/version";
     private const string MappingsUrlFormat = "https://media.valorant-api.com/mappings/{0}_br.usmap";
     private static readonly Regex BranchRegex = new(@"^release-\d{2}\.\d{2}$");
@@ -102,6 +104,9 @@ public static class MappingsService
         {
             var data = JObject.Parse(http.GetStringAsync(VersionApiUrl).GetAwaiter().GetResult())["data"];
             var branch = data?["branch"]?.ToString();
+            if (ulong.TryParse(data?["manifestId"]?.ToString(), System.Globalization.NumberStyles.HexNumber,
+                    System.Globalization.CultureInfo.InvariantCulture, out var manifestId))
+                LiveManifestId = manifestId;
             return (branch is not null && BranchRegex.IsMatch(branch) ? branch : null, data?["mappingsUrl"]?.ToString());
         }
         catch (Exception e)

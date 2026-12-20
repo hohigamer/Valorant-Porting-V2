@@ -53,3 +53,6 @@ public static class GameKey
 
 /// <summary>The key does not decrypt the installed game archives.</summary>
 public sealed class GameKeyException(string message) : Exception(message);
+
+/// <summary>The game source chosen in Settings cannot be used; the message says what to change there.</summary>
+public sealed class GameSourceException(string message, Exception? inner = null) : Exception(message, inner);

@@ -42,6 +42,8 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool restartRequired;
     [ObservableProperty] private string emptyCollectionText = LocalizationManager.Get("EmptyCollection");
     [ObservableProperty] private string settingsNotice = "";
+    // Why the game files could not be loaded at startup, shown at the top of Game files where it is fixed.
+    [ObservableProperty] private string gameFilesProblem = "";
     [ObservableProperty] private string connectionStatus = "";
     private ECharacterPerspective _characterPerspective =
         AppSettings.Current.CharacterPerspective is ECharacterPerspective.FirstPerson or ECharacterPerspective.ThirdPerson
@@ -86,6 +88,8 @@ public partial class MainViewModel : ObservableObject
         {
             if (args.PropertyName is nameof(Settings.GameSource) or nameof(Settings.ArchivePath) or nameof(Settings.Language) or nameof(Settings.AppLanguage))
                 SettingsNotice = string.Empty;
+            if (args.PropertyName is nameof(Settings.GameSource) or nameof(Settings.ArchivePath) or nameof(Settings.GameKey))
+                GameFilesProblem = string.Empty;
             if (args.PropertyName == nameof(Settings.AppLanguage))
             {
                 ConnectionStatus = string.Empty;

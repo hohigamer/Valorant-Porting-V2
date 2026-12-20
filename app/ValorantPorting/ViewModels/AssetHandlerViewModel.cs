@@ -174,6 +174,7 @@ public class AssetHandlerData
             // the scan below walks the whole asset registry: keep it off the UI thread
             _executionTask = Task.Run(() => LoadAll(cue4ParseVm));
             await _executionTask;
+            AssetPreloader.SettleAfterScan();
         }
         finally
         {

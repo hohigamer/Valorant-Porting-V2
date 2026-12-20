@@ -30,8 +30,18 @@ public static class AssetPreloader
     // collects. Past this much growth, a background collection keeps the peak close to what is used.
     private const long TrimStep = 512L << 20;
     private static int _trimRequest = -1;
+    private static int _settling;
+    private static bool _preloading;
 
     public static async Task Run(AssetHandlerViewModel handlers, CUE4ParseViewModel game, IProgress<StartupProgress>? progress)
+    {
+        // The preload releases its memory once at the end, not after every category.
+        _preloading = true;
+        try { await Preload(handlers, game, progress); }
+        finally { _preloading = false; }
+    }
+
+    private static async Task Preload(AssetHandlerViewModel handlers, CUE4ParseViewModel game, IProgress<StartupProgress>? progress)
     {
         var clock = Stopwatch.StartNew();
         using var deadline = new CancellationTokenSource(Budget);
@@ -42,8 +52,9 @@ public static class AssetPreloader
 
         if (game.Source == EGameSource.Online)
         {
+            if (complete) ReleaseScanMemory();
             AppLog.Information(complete
-                ? $"Loaded the agents in {clock.Elapsed.TotalSeconds:F1}s; other tabs stream when opened."
+                ? $"Loaded the agents in {clock.Elapsed.TotalSeconds:F1}s; other tabs stream when opened ({MemoryInUse()})."
                 : $"Agents still loading after {Budget.TotalSeconds:F0}s; they keep streaming behind the workspace.");
             return;
         }
@@ -88,16 +99,43 @@ public static class AssetPreloader
             complete = await Track(warm, StartupStage.Thumbnails, () => thumbnails.Fraction, progress, token);
         }
 
-        // The scans above read thousands of packages once. Return that memory to the system now,
-        // while the splash is still up, instead of carrying it for the whole session.
-        GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
-        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);
+        ReleaseScanMemory();
 
-        var memory = $"{Process.GetCurrentProcess().WorkingSet64 >> 20} MB in use, {GC.GetGCMemoryInfo().HeapSizeBytes >> 20} MB managed";
+        var memory = MemoryInUse();
         AppLog.Information(complete
             ? $"Preloaded every category in {clock.Elapsed.TotalSeconds:F1}s ({written} new thumbnails, {memory})."
             : $"Preload reached its {Budget.TotalSeconds:F0}s budget after {clock.Elapsed.TotalSeconds:F1}s; the rest loads on demand ({memory}).");
     }
+
+    // The scans read thousands of packages once. Return that memory to the system now,
+    // while the splash is still up, instead of carrying it for the whole session.
+    private static void ReleaseScanMemory()
+    {
+        GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);
+    }
+
+    /// <summary>
+    /// Returns the garbage of a scan run after startup, such as a tab opened for the first time
+    /// on a streamed game, so each category browsed does not add hundreds of MB that stay reserved.
+    /// </summary>
+    public static void SettleAfterScan()
+    {
+        if (_preloading || Interlocked.Exchange(ref _settling, 1) == 1) return; // a pending collection covers this scan too
+        Task.Run(() =>
+        {
+            try
+            {
+                ReleaseScanMemory();
+                var info = GC.GetGCMemoryInfo(GCKind.FullBlocking);
+                AppLog.Information($"Released scan memory in {info.PauseDurations[0].TotalMilliseconds:F0} ms ({MemoryInUse()}).");
+            }
+            finally { Volatile.Write(ref _settling, 0); }
+        });
+    }
+
+    private static string MemoryInUse() =>
+        $"{Process.GetCurrentProcess().WorkingSet64 >> 20} MB in use, {GC.GetGCMemoryInfo().HeapSizeBytes >> 20} MB managed";
 
     private static void Trim()
     {

@@ -84,6 +84,7 @@ public partial class AnimationBrowser : UserControl
             // Usually already indexed by the startup preload; otherwise show the count while it runs.
             var counter=new WorkCounter();
             var index=AnimationEntry.LoadAsync(AppVM.CUE4ParseVM,agents,counter);
+            var scanned=!index.IsCompleted;
             while (!index.IsCompleted)
             {
                 if (counter.Total>1) Count.Text=$"{L("AnimIndexing")} {counter.Fraction:P0}";
@@ -91,6 +92,7 @@ public partial class AnimationBrowser : UserControl
             }
             _all.AddRange(await index);
             _done=true;
+            if (scanned) AssetPreloader.SettleAfterScan();
             AgentsReady?.Invoke(_all.Select(a=>a.Agent).Distinct().OrderBy(n=>n).ToArray());
             Refresh();
         }

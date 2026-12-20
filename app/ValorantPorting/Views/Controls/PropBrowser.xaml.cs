@@ -67,6 +67,7 @@ public partial class PropBrowser : UserControl
             // Usually already indexed by the startup preload; otherwise keep the count moving.
             var counter = new WorkCounter();
             var index = PropCatalog.LoadAsync(AppVM.CUE4ParseVM, counter);
+            var scanned = !index.IsCompleted;
             while (!index.IsCompleted)
             {
                 _indexed = counter.Fraction;
@@ -75,6 +76,7 @@ public partial class PropBrowser : UserControl
             }
             _all.AddRange(await index);
             _complete = true;
+            if (scanned) AssetPreloader.SettleAfterScan();
             if (IsLoaded) Refresh(true);
         }
         catch (Exception ex)

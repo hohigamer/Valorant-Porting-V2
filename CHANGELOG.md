@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). One version co
 - **Online game source**: use Valorant without installing it. The app reads the live release from Riot's servers and downloads only what you open. Downloaded data stays on this PC for 7 days after its last use, never as a full copy of the game. Choose it in the setup or in Settings › Game files; setup offers it when no installation is found.
 - Settings › Game files shows the size of the downloaded game data, with **Clear** to delete it.
 - Diagnostics reports the game source, and in Online mode the streamed release and download statistics.
+- When Riot's servers cannot be reached in Online mode, the app opens Settings › Game files with the reason at the top, instead of the Diagnostics log.
+- In Online mode the app uses about 550 MB once the agents are loaded and under 900 MB with every tab opened, instead of 1.3 to 1.9 GB: the memory used to read a category is returned once it is loaded.
+- The log warns when Riot serves a newer release than the one the mappings describe, which can make some assets fail to load until the mappings update.
+- Diagnostics no longer shows the game version as OK while it is unknown.
 
 ## [1.0.5] - 2026-12-19
 - New Discord invite link, and the Website link on Home now opens valorantporting.hohigamer.fr.
