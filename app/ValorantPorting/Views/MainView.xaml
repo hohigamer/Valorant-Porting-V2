@@ -835,12 +835,49 @@
                                 <StackPanel Margin="0 0 0 16">
                                         <TextBlock Tag="{DynamicResource GameFiles}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" FontFamily="{StaticResource DisplayFont}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource MainTextBrush}"/>
                                     </StackPanel>
-                                <TextBlock Text="{DynamicResource PaksFolder}" Style="{StaticResource FieldLabel}" Margin="0 0 0 8"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBox x:Name="ArchivePathInput" Text="{Binding Settings.ArchivePath, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormInput}" MinWidth="260" AutomationProperties.Name="Valorant Paks folder"/>
-                                    <Button Grid.Column="1" Content="{DynamicResource Browse}" Click="OnBrowseInstallationClick" Style="{StaticResource SecondaryButton}" Margin="12 0 0 0"/>
-                                </Grid>
+                                <TextBlock Text="{DynamicResource GameSource}" Style="{StaticResource FieldLabel}" Margin="0 0 0 8"/>
+                                <ComboBox Style="{StaticResource TacticalSettingsComboBox}" AutomationProperties.Name="{DynamicResource GameSource}" SelectedValue="{Binding Settings.GameSource}" SelectedValuePath="Tag">
+                                    <ComboBoxItem Content="{DynamicResource GameSourceInstalled}" Tag="{x:Static local:EGameSource.Installed}"/>
+                                    <ComboBoxItem Content="{DynamicResource GameSourceOnline}" Tag="{x:Static local:EGameSource.Online}"/>
+                                </ComboBox>
+                                <TextBlock Margin="0 8 0 0" FontSize="12" LineHeight="18" TextWrapping="Wrap" Foreground="{StaticResource SubTextBrush}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="{DynamicResource GameSourceInstalledHint}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Settings.GameSource}" Value="{x:Static local:EGameSource.Online}">
+                                                    <Setter Property="Text" Value="{DynamicResource GameSourceOnlineHint}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <!-- Streaming needs no installation, so the folder only matters for an installed game. -->
+                                <StackPanel>
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Settings.GameSource}" Value="{x:Static local:EGameSource.Online}">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <TextBlock Text="{DynamicResource PaksFolder}" Style="{StaticResource FieldLabel}" Margin="0 18 0 8"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <TextBox x:Name="ArchivePathInput" Text="{Binding Settings.ArchivePath, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormInput}" MinWidth="260" AutomationProperties.Name="Valorant Paks folder"/>
+                                        <Button Grid.Column="1" Content="{DynamicResource Browse}" Click="OnBrowseInstallationClick" Style="{StaticResource SecondaryButton}" Margin="12 0 0 0"/>
+                                    </Grid>
+                                </StackPanel>
+                                <StackPanel Visibility="{Binding Settings.ShowStreamingCache, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Text="{DynamicResource StreamingCache}" Style="{StaticResource FieldLabel}" Margin="0 18 0 8"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Settings.StreamingCacheText}" VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource MainTextBrush}" Typography.NumeralAlignment="Tabular" AutomationProperties.LiveSetting="Polite"/>
+                                        <Button Grid.Column="1" Content="{DynamicResource ClearStreamingCache}" Click="OnClearStreamingCacheClick" IsEnabled="{Binding Settings.CanClearStreamingCache}" Style="{StaticResource SecondaryButton}" Margin="12 0 0 0"/>
+                                    </Grid>
+                                </StackPanel>
                                 <TextBlock Text="{DynamicResource GameLanguage}" Style="{StaticResource FieldLabel}" Margin="0 18 0 8"/>
                                 <ComboBox Style="{StaticResource TacticalSettingsComboBox}" AutomationProperties.Name="Game language" ItemsSource="{extensions:EnumToItemsSource {x:Type cue4Parse:UE4.Versions.ELanguage}}" SelectedItem="{Binding Settings.Language, Converter={StaticResource EnumToString}}"/>
                                 <!-- With a built-in key this field is an optional override, for when a game update changes the key. -->

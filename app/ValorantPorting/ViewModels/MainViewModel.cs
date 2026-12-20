@@ -33,6 +33,12 @@ public partial class MainViewModel : ObservableObject
     private IExportableAsset? currentAsset;
 
     [ObservableProperty] private int activePage = 6;
+
+    // Settings shows how much game data streaming left on disk; it changes while assets are browsed.
+    partial void OnActivePageChanged(int value)
+    {
+        if (value == 4) _ = Settings.RefreshStreamingCacheAsync();
+    }
     [ObservableProperty] private bool restartRequired;
     [ObservableProperty] private string emptyCollectionText = LocalizationManager.Get("EmptyCollection");
     [ObservableProperty] private string settingsNotice = "";
@@ -78,7 +84,7 @@ public partial class MainViewModel : ObservableObject
         };
         Settings.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName is nameof(Settings.ArchivePath) or nameof(Settings.Language) or nameof(Settings.AppLanguage))
+            if (args.PropertyName is nameof(Settings.GameSource) or nameof(Settings.ArchivePath) or nameof(Settings.Language) or nameof(Settings.AppLanguage))
                 SettingsNotice = string.Empty;
             if (args.PropertyName == nameof(Settings.AppLanguage))
             {
@@ -278,7 +284,7 @@ public partial class MainViewModel : ObservableObject
 
             progress?.Report(StartupStage.Engine);
             AppVM.CUE4ParseVM =
-                new CUE4ParseViewModel(AppSettings.Current.ArchivePath);
+                new CUE4ParseViewModel(AppSettings.Current.GameSource, AppSettings.Current.ArchivePath);
             await AppVM.CUE4ParseVM.Initialize(progress);
             loadTime.Stop();
 

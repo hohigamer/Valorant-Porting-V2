@@ -22,7 +22,13 @@ public partial class AppSettings : ObservableObject
 
     [ObservableProperty] private AesResponse aesResponse;
 
+    [ObservableProperty] private EGameSource gameSource = EGameSource.Installed;
+
     [ObservableProperty] private string archivePath;
+
+    /// <summary>Whether the chosen game source can be loaded: streamed from Riot, or an existing installation.</summary>
+    [JsonIgnore]
+    public bool HasGame => GameSource == EGameSource.Online || Directory.Exists(ArchivePath);
 
     [ObservableProperty] private ELanguage language;
 

@@ -51,8 +51,8 @@ public partial class MainView
 
             _status =
             [
-                (LocalizationManager.Get("DiagGame"), Directory.Exists(AppSettings.Current.ArchivePath) && !string.IsNullOrWhiteSpace(MappingsService.GameVersion)
-                    ? MappingsService.GameVersion! : LocalizationManager.Get("DiagUnknown"), Directory.Exists(AppSettings.Current.ArchivePath)),
+                (LocalizationManager.Get("DiagGame"), AppSettings.Current.HasGame && !string.IsNullOrWhiteSpace(MappingsService.GameVersion)
+                    ? MappingsService.GameVersion! : LocalizationManager.Get("DiagUnknown"), AppSettings.Current.HasGame),
                 (LocalizationManager.Get("DiagMappings"), LocalizationManager.Get(AppVM.CUE4ParseVM?.Provider?.MappingsContainer != null ? "DiagLoaded" : "DiagMissing"),
                     AppVM.CUE4ParseVM?.Provider?.MappingsContainer != null),
                 (LocalizationManager.Get("DiagBlender"), blender, online),
@@ -187,7 +187,9 @@ public partial class MainView
         text.AppendLine();
         text.AppendLine("[Settings]");
         text.AppendLine($"Language: {AppSettings.Current.AppLanguage}  ·  game {AppSettings.Current.Language}");
-        text.AppendLine($"Archive path exists: {Directory.Exists(AppSettings.Current.ArchivePath)}");
+        text.AppendLine($"Game source: {AppSettings.Current.GameSource}  ·  archive path exists {Directory.Exists(AppSettings.Current.ArchivePath)}");
+        if (AppVM.CUE4ParseVM?.StreamedGame is { } streamed)
+            text.AppendLine($"Streamed release: {streamed.Release.ManifestId:X16}  ·  {streamed.Statistics}");
         text.AppendLine($"Blender installations: {VM.Blender.Installations.Count}");
         text.AppendLine();
         text.AppendLine($"[Queue] running={VM.QueueRunning} busy={VM.IsBusy}");

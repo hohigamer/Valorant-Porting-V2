@@ -11,10 +11,17 @@ namespace ValorantPorting.ViewModels;
 
 public class StartupViewModel : ObservableObject
 {
+    private EGameSource _gameSource = AppSettings.Current.GameSource;
     private string _archivePath = AppSettings.Current.ArchivePath ?? string.Empty;
     private ELanguage _language = AppSettings.Current.Language;
     private string _gameKey = AppSettings.Current.AesResponse?.MainKey ?? string.Empty;
     private string _errorMessage = string.Empty;
+
+    public EGameSource GameSource
+    {
+        get => _gameSource;
+        set => SetProperty(ref _gameSource, value);
+    }
 
     public string ArchivePath
     {
@@ -43,9 +50,10 @@ public class StartupViewModel : ObservableObject
     public void Save()
     {
         var settings = AppSettings.Current;
-        var previous = (settings.ArchivePath, settings.Language, settings.AesResponse?.MainKey);
+        var previous = (settings.GameSource, settings.ArchivePath, settings.Language, settings.AesResponse?.MainKey);
         try
         {
+            settings.GameSource = GameSource;
             settings.ArchivePath = ArchivePath;
             settings.Language = Language;
             Services.GameKey.Store(GameKey);
@@ -53,7 +61,7 @@ public class StartupViewModel : ObservableObject
         }
         catch
         {
-            (settings.ArchivePath, settings.Language) = (previous.ArchivePath, previous.Language);
+            (settings.GameSource, settings.ArchivePath, settings.Language) = (previous.GameSource, previous.ArchivePath, previous.Language);
             if (settings.AesResponse is not null) settings.AesResponse.MainKey = previous.MainKey;
             throw;
         }
@@ -74,7 +82,12 @@ public class StartupViewModel : ObservableObject
     public async Task CheckForInstallationAsync()
     {
         var detected = await Task.Run(FindInstallation);
-        if (detected == null) return;
+        if (detected == null)
+        {
+            // Nothing to point at: streaming is the choice that works as is, unless a folder was already set.
+            if (!HasArchives(ArchivePath)) GameSource = EGameSource.Online;
+            return;
+        }
         ArchivePath = detected;
         Log.Information("Detected VALORANT installation at {0}", detected);
     }

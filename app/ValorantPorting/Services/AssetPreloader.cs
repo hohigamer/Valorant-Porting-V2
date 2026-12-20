@@ -15,6 +15,10 @@ namespace ValorantPorting.Services;
 /// Loads every category while the startup splash is shown, so the workspace opens complete.
 /// Only light data stays in memory: card metadata and the prop and animation indexes. Thumbnails
 /// go to the disk cache, and meshes, previews and clips are still read on demand.
+/// <para>
+/// A game streamed from Riot is different: everything read is downloaded, so only the default tab is
+/// loaded. The other tabs load when they are opened and thumbnails when their cards are shown.
+/// </para>
 /// </summary>
 public static class AssetPreloader
 {
@@ -35,6 +39,14 @@ public static class AssetPreloader
 
         var characters = handlers.Handlers[EAssetType.Character];
         var complete = await Track(characters.Execute(), StartupStage.Agents, () => characters.Progress.Fraction, progress, token);
+
+        if (game.Source == EGameSource.Online)
+        {
+            AppLog.Information(complete
+                ? $"Loaded the agents in {clock.Elapsed.TotalSeconds:F1}s; other tabs stream when opened."
+                : $"Agents still loading after {Budget.TotalSeconds:F0}s; they keep streaming behind the workspace.");
+            return;
+        }
 
         var others = handlers.Handlers.Values.Distinct().Where(handler => handler != characters).ToArray();
         if (complete)

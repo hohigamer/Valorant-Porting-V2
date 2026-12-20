@@ -5,6 +5,7 @@
                           xmlns:extensions="clr-namespace:ValorantPorting.Views.Extensions"
                           xmlns:cue4Parse="clr-namespace:CUE4Parse;assembly=CUE4Parse"
                           xmlns:controls="clr-namespace:ValorantPorting.Views.Controls"
+                          xmlns:local="clr-namespace:ValorantPorting"
                           Width="570" Height="640">
     <controls:TacticalFrame Cut="14" Background="{StaticResource SurfaceBrush}" BorderThickness="1"
                             BorderBrush="{DynamicResource AccentRedBrush}" motion:Motion.Entrance="True">
@@ -49,23 +50,55 @@
                                Foreground="{StaticResource MainTextBrush}" />
                     <TextBlock x:Name="SetupGameDescription" Text="{DynamicResource SetupGameDescription}" Margin="0 6 0 18"
                                FontSize="12.5" TextWrapping="Wrap" Foreground="{StaticResource SubTextBrush}" />
-                    <TextBlock Text="{DynamicResource GameLanguage}" Style="{StaticResource SectionLabel}" Margin="0 0 0 6" />
+                    <TextBlock Text="{DynamicResource GameSource}" Style="{StaticResource SectionLabel}" Margin="0 0 0 6" />
+                    <ComboBox Style="{StaticResource TacticalSettingsComboBox}" AutomationProperties.Name="{DynamicResource GameSource}"
+                              SelectedValue="{Binding GameSource}" SelectedValuePath="Tag">
+                        <ComboBoxItem Content="{DynamicResource GameSourceInstalled}" Tag="{x:Static local:EGameSource.Installed}" />
+                        <ComboBoxItem Content="{DynamicResource GameSourceOnline}" Tag="{x:Static local:EGameSource.Online}" />
+                    </ComboBox>
+
+                    <!-- Streaming needs no installation: the folder gives way to what streaming means. -->
+                    <StackPanel>
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding GameSource}" Value="{x:Static local:EGameSource.Online}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Text="{DynamicResource PaksFolder}" Style="{StaticResource SectionLabel}" Margin="0 16 0 6" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="SetupPath" Style="{StaticResource FormInput}" Text="{Binding ArchivePath, UpdateSourceTrigger=PropertyChanged}"
+                                     TextWrapping="Wrap" MaxLines="2" ToolTip="{Binding ArchivePath}" FontSize="13"
+                                     Tag="Valorant\ShooterGame\Content\Paks" />
+                            <Button Grid.Column="2" Content="{DynamicResource Browse}" Padding="14 0"
+                                    Style="{StaticResource SecondaryButton}" Click="OnClickInstallation" />
+                        </Grid>
+                    </StackPanel>
+                    <TextBlock Text="{DynamicResource GameSourceOnlineHint}" Margin="0 8 0 0" FontSize="12" LineHeight="18"
+                               TextWrapping="Wrap" Foreground="{StaticResource SubTextBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding GameSource}" Value="{x:Static local:EGameSource.Online}">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <TextBlock Text="{DynamicResource GameLanguage}" Style="{StaticResource SectionLabel}" Margin="0 16 0 6" />
                     <ComboBox Style="{StaticResource TacticalSettingsComboBox}" ItemsSource="{extensions:EnumToItemsSource {x:Type cue4Parse:UE4.Versions.ELanguage}}"
                               SelectedItem="{Binding Language, Converter={StaticResource EnumToString}}" />
-
-                    <TextBlock Text="{DynamicResource PaksFolder}" Style="{StaticResource SectionLabel}" Margin="0 16 0 6" />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="8" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox x:Name="SetupPath" Style="{StaticResource FormInput}" Text="{Binding ArchivePath, UpdateSourceTrigger=PropertyChanged}"
-                                 TextWrapping="Wrap" MaxLines="2" ToolTip="{Binding ArchivePath}" FontSize="13"
-                                 Tag="Valorant\ShooterGame\Content\Paks" />
-                        <Button Grid.Column="2" Content="{DynamicResource Browse}" Padding="14 0"
-                                Style="{StaticResource SecondaryButton}" Click="OnClickInstallation" />
-                    </Grid>
 
                     <!-- Hidden when the build includes the game key: setup then only asks for the folder and language. -->
                     <StackPanel x:Name="SetupKeyPanel">
@@ -77,7 +110,17 @@
                                    TextWrapping="Wrap" Foreground="{StaticResource SubTextBrush}" />
                     </StackPanel>
                     <TextBlock Text="{Binding ErrorMessage}" Margin="0 10 0 0" FontSize="12"
-                               TextWrapping="Wrap" Foreground="{DynamicResource AccentRedBrush}" />
+                               TextWrapping="Wrap" Foreground="{DynamicResource AccentRedBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <Trigger Property="Text" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </StackPanel>
             </Border>
 

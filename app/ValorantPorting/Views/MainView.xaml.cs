@@ -144,12 +144,12 @@ public partial class MainView
         try
         {
             await Dispatcher.Yield(DispatcherPriority.Background);
-            if (!Directory.Exists(AppSettings.Current.ArchivePath) || GameKey.Effective is null)
+            if (!AppSettings.Current.HasGame || GameKey.Effective is null)
             {
                 await splash.SetupAsync();
                 AppVM.MainVM.Settings.RefreshInstallation();
             }
-            if (!Directory.Exists(AppSettings.Current.ArchivePath))
+            if (!AppSettings.Current.HasGame)
             {
                 AppVM.MainVM.SettingsNotice = LocalizationManager.Get("MissingPaks");
                 Navigate(4);
@@ -215,6 +215,21 @@ public partial class MainView
         if (AppHelper.TrySelectFolder(out var path)) AppVM.MainVM.Settings.ArchivePath = path;
     }
 
+    private async void OnClearStreamingCacheClick(object sender, RoutedEventArgs e)
+    {
+        var vm = AppVM.MainVM;
+        try
+        {
+            await vm.Settings.ClearStreamingCacheAsync(AppVM.CUE4ParseVM?.StreamedGame);
+            vm.SettingsNotice = LocalizationManager.Get("StreamingCacheCleared");
+        }
+        catch (Exception ex)
+        {
+            vm.SettingsNotice = LocalizationManager.Get("StreamingCacheClearError") + ex.Message;
+            AppLog.Warning($"Could not clear the streamed game data: {ex.Message}");
+        }
+    }
+
     private void OnBrowseAnimationsClick(object sender, RoutedEventArgs e)
     {
         if (AppHelper.TrySelectFolder(out var path)) AppVM.MainVM.Settings.AnimationFolder = path;
@@ -224,7 +239,7 @@ public partial class MainView
     {
         var vm = AppVM.MainVM;
         ArchivePathInput.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
-        if (!Directory.Exists(vm.Settings.ArchivePath))
+        if (vm.Settings.GameSource == EGameSource.Installed && !Directory.Exists(vm.Settings.ArchivePath))
         {
             vm.SettingsNotice = LocalizationManager.Get("InvalidPaks");
             ArchivePathInput.Focus();

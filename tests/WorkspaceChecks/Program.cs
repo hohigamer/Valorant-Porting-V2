@@ -47,12 +47,20 @@ internal static class Program
             new[] { "Diffuse", "Base Color", "Albedo" }.All(name => ExportHelpers.IsPrimaryDiffuse(name, "T_Item")) &&
             new[] { "D", "DF", "BC" }.All(role => ExportHelpers.IsPrimaryDiffuse("TextureA", $"T_Item_{role}.png")),
             "Exclude overlays and recognize primary material textures");
-        if (args.FirstOrDefault() is "--skeletons" or "--sprays" or "--props" or "--animations")
+        if (args.FirstOrDefault() is "--skeletons" or "--sprays" or "--props" or "--animations" or "--streamed")
         {
             AppSettings.Load();
             AppLog.Logger = new RichTextBox();
-            var game = new CUE4ParseViewModel(AppSettings.Current.ArchivePath);
+            // --streamed reads the live release from Riot's CDN instead of the installed game; it combines with the others.
+            var streamed = args.Contains("--streamed");
+            var startup = System.Diagnostics.Stopwatch.StartNew();
+            var game = new CUE4ParseViewModel(streamed ? EGameSource.Online : EGameSource.Installed, AppSettings.Current.ArchivePath);
             game.Initialize().GetAwaiter().GetResult();
+            if (streamed)
+            {
+                Console.WriteLine($"Streamed startup {startup.Elapsed.TotalSeconds:F1} s: {game.StreamedGame!.Statistics}");
+                Check(game.Provider.Files.Count > 100_000 && game.AssetDataBuffers.Count > 0, "Mount the release streamed from Riot");
+            }
             if (args.Contains("--animations"))
             {
                 ApplicationService.AppVM.CUE4ParseVM = game;
@@ -177,6 +185,7 @@ internal static class Program
                 return;
             }
             var examined = new HashSet<string>();
+            var agentTime = System.Diagnostics.Stopwatch.StartNew();
             foreach (var data in game.AssetDataBuffers.Where(d => d.TagsAndValues?.Values.Contains("CharacterDataAsset") == true))
             {
                 if (data.ObjectPath.Contains("NPE") || data.ObjectPath.Contains("Random")) continue;
@@ -195,6 +204,11 @@ internal static class Program
                     $"{CharacterMeshes.FaceCount(selected)} facial vs {(gameplay == null ? -1 : CharacterMeshes.FaceCount(gameplay))} gameplay");
                 if (!selected.TryConvert(out var converted, EMeshQuality.Highest) || converted.LODs.Count == 0)
                     throw new InvalidDataException(selected.Name);
+                if (!streamed) continue;
+                Console.WriteLine($"  {agentTime.Elapsed.TotalSeconds:F1} s, {game.StreamedGame!.Statistics}");
+                // A few agents are enough to measure; all of them would download most character data.
+                if (examined.Count == 3) break;
+                agentTime.Restart();
             }
             if (examined.Count == 0) throw new InvalidDataException("No agent data assets found");
             return;

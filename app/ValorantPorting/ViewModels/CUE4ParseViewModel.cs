@@ -17,6 +17,7 @@ using CUE4Parse.UE4.Versions;
 using ValorantPorting.AppUtils;
 using ValorantPorting.Services;
 using ValorantPorting.Services.Endpoints;
+using ValorantPorting.Services.Streaming;
 
 namespace ValorantPorting.ViewModels;
 
@@ -33,10 +34,25 @@ public class CUE4ParseViewModel : ObservableObject
     public string? ArchiveFingerprint { get; private set; }
     public DateTime? LatestArchiveWriteTimeUtc { get; private set; }
 
+    public EGameSource Source { get; }
+    /// <summary>The release streamed from Riot, when <see cref="Source" /> is online.</summary>
+    public StreamedGame? StreamedGame { get; private set; }
+
     private readonly string? _paksDirectory;
 
-    public CUE4ParseViewModel(string directory)
+    public CUE4ParseViewModel(string directory) : this(EGameSource.Installed, directory)
     {
+    }
+
+    public CUE4ParseViewModel(EGameSource source, string? directory)
+    {
+        Source = source;
+        if (source == EGameSource.Online)
+        {
+            Provider = new ValorantPortingFileProvider(true, Version);
+            return;
+        }
+
         if (!Directory.Exists(directory))
         {
             AppLog.Warning(
@@ -53,6 +69,8 @@ public class CUE4ParseViewModel : ObservableObject
         if (Provider is null) return;
 
         progress?.Report(StartupStage.GameVersion);
+        if (Source == EGameSource.Online)
+            StreamedGame = await StreamedGame.OpenAsync(StreamedGame.LocaleOf(AppSettings.Current.Language));
         var mappingsPath = MappingsService.Resolve(_paksDirectory, progress);
         progress?.Report(StartupStage.Mappings);
         if (mappingsPath is null)
@@ -99,7 +117,8 @@ public class CUE4ParseViewModel : ObservableObject
             AppLog.Warning($"Oodle DLL could not be found or downloaded to \"{oodlePath}\". Compressed assets will fail to load.");
         }
         progress?.Report(StartupStage.Archives);
-        Provider.InitializeLocal();
+        if (StreamedGame is not null) StreamedGame.Mount(Provider);
+        else Provider.InitializeLocal();
         progress?.Report(StartupStage.Keys);
         await InitializeKeys();
 
@@ -119,6 +138,13 @@ public class CUE4ParseViewModel : ObservableObject
         }
 
         progress?.Report(StartupStage.Cache);
+        if (StreamedGame is not null)
+        {
+            // A streamed release never changes under its manifest id.
+            ArchiveFingerprint = StreamedGame.Fingerprint;
+            LatestArchiveWriteTimeUtc = DateTime.UtcNow;
+            return;
+        }
         try
         {
             (ArchiveFingerprint, LatestArchiveWriteTimeUtc) = GetArchiveFingerprint(_paksDirectory);

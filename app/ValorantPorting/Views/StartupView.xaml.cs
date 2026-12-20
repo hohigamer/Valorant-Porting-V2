@@ -40,7 +40,7 @@ public partial class StartupView
 
         if (_step == 1)
         {
-            if (!StartupViewModel.HasArchives(AppVM.StartupVM.ArchivePath))
+            if (AppVM.StartupVM.GameSource == EGameSource.Installed && !StartupViewModel.HasArchives(AppVM.StartupVM.ArchivePath))
             {
                 AppVM.StartupVM.ErrorMessage = LocalizationManager.Get("SetupChoosePaksError");
                 SetupPath.Focus();

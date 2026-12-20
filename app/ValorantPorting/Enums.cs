@@ -36,6 +36,17 @@ public enum ECharacterRig
     Tasty
 }
 
+/// <summary>Where the game files are read from.</summary>
+public enum EGameSource
+{
+    // An installed game, read from its Paks folder.
+    [Description("Installed game")]
+    Installed,
+    // The live release streamed from Riot's CDN; only what is opened is downloaded, and cached for a week.
+    [Description("Online")]
+    Online
+}
+
 public enum EAppLanguage
 {
     [Description("English")]
