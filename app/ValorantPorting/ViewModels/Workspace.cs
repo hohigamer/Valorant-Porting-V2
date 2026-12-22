@@ -20,7 +20,7 @@ using ValorantPorting.Views.Controls;
 namespace ValorantPorting.ViewModels;
 
 public record RenderOptions(EMapParts Parts = 0, bool Draft = false, int Texture = 0,
-    bool GeometryOnly = false, bool Linked = false, ECharacterRig? Rig = null, bool? Animations = null);
+    bool GeometryOnly = false, bool Linked = false, ECharacterRig? Rig = null, bool? Animations = null, int Level = 0);
 public record SceneItem(string Key, string? Style, ECharacterPerspective Perspective, RenderOptions Options);
 public record Bookmark(string Key, string Name)
 {
@@ -66,7 +66,8 @@ public sealed partial class WorkItem : ObservableObject
     public required int Port { get; init; }
     public string[]? TargetPaths { get; init; }
     public UObject? Style { get; init; }
-    public string Name => Animation is {} clip ? clip.Agent+" · "+clip.Name+(PoseFrame.HasValue ? $" · Frame {PoseFrame}" : "") : Prop?.Name ?? Asset!.DisplayName;
+    public string Name => Animation is {} clip ? clip.Agent+" · "+clip.Name+(PoseFrame.HasValue ? $" · Frame {PoseFrame}" : "") : Prop?.Name
+        ?? Asset!.DisplayName + (Recipe.Options.Level > 0 ? " · " + string.Format(LocalizationManager.Get("SkinLevelName"), Recipe.Options.Level) : "");
     public string Job { get; } = Guid.NewGuid().ToString("N");
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Detail))] private string status = LocalizationManager.Get("WaitingJob");
     [ObservableProperty] private double progress;
@@ -84,6 +85,8 @@ public sealed partial class WorkItem : ObservableObject
         EAssetType.Map => IconKind.Map,
         EAssetType.Spray => IconKind.Spray,
         EAssetType.AbilityProp => IconKind.Ability,
+        EAssetType.Flex => IconKind.Flex,
+        EAssetType.Card => IconKind.Card,
         _ => IconKind.Export
     };
 }
@@ -114,7 +117,7 @@ public partial class MainViewModel
     public static string Key(AssetSelectorItem a) => $"{a.aType}:{a.AssetPath}";
     public static Bookmark Mark(AssetSelectorItem a) => new(Key(a), a.DisplayName);
     public IEnumerable<AssetSelectorItem> AllAssets => Outfits.Concat(Weapons).Concat(Melees)
-        .Concat(Gunbuddies).Concat(Maps).Concat(Sprays).Concat(AbilityProps);
+        .Concat(Gunbuddies).Concat(Maps).Concat(Sprays).Concat(AbilityProps).Concat(Flexes);
     public IEnumerable<AssetSelectorItem> Selection { get; set; } = Array.Empty<AssetSelectorItem>();
 
     public WorkItem Snapshot(AssetSelectorItem a, SceneItem? recipe = null)
@@ -122,13 +125,14 @@ public partial class MainViewModel
         var style = recipe == null && CurrentAsset == a ? GetSelectedStyles() : null;
         if (recipe?.Style != null)
             style = a.MainAsset.GetOrDefault("Chromas", Array.Empty<UObject>()).FirstOrDefault(c => c?.GetPathName() == recipe.Style)
-                ?? throw new InvalidDataException($"Variant unavailable · {a.DisplayName}");
+                ?? throw new InvalidDataException(AppUtils.LocalizationManager.Format("ErrVariantUnavailable", a.DisplayName));
         var opt = recipe?.Options ?? Options;
         var perspective = recipe?.Perspective ?? CharacterPerspective;
+        var level = recipe?.Options.Level ?? (CurrentAsset == a ? SelectedLevel : 0);
         return new WorkItem
         {
             Recipe = recipe ?? new SceneItem(Key(a), style?.GetPathName(), perspective,
-                opt with { Rig = opt.Rig ?? Settings.CharacterRig, Animations = opt.Animations ?? Settings.ImportAnimations }),
+                opt with { Rig = opt.Rig ?? Settings.CharacterRig, Animations = opt.Animations ?? Settings.ImportAnimations, Level = level }),
             Asset = a,
             Style = style,
             Port = BlenderService.Port, TargetPaths = Blender.SelectedPaths,
@@ -144,7 +148,7 @@ public partial class MainViewModel
                 GeometryOnly = opt.GeometryOnly,
                 DraftGeometry = opt.Draft,
                 RefreshLinked = opt.Linked,
-                LinkKey = (a.aType == EAssetType.Character ? "detail:" : "") + Key(a) + ":" + (style?.GetPathName() ?? "") + ":" + perspective
+                LinkKey = (a.aType == EAssetType.Character ? "detail:" : "") + Key(a) + ":" + (style?.GetPathName() ?? "") + ":" + perspective + (level > 0 ? ":" + level : "")
             }
         };
     }
@@ -183,17 +187,17 @@ public partial class MainViewModel
         {
             var mesh = await Task.Run(() => prop.Load(AppVM.CUE4ParseVM), token);
             var payload = await ExportData.Create(mesh, mesh, EAssetType.Prop, null!, job.Settings.CharacterPerspective, token);
-            if (payload.Parts.Count == 0) throw new InvalidDataException("No prop mesh found");
+            if (payload.Parts.Count == 0) throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrNoPropMesh"));
             payload.Name = prop.Name;
             return payload;
         }
-        var a = job.Asset ?? throw new InvalidDataException("Missing asset");
+        var a = job.Asset ?? throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrMissingAsset"));
         if (a.IsMap)
             return await ExportData.CreateMap(a.MainAsset, a.DisplayName, job.Recipe.Options.Parts |
                 (job.Settings.GeometryOnly ? EMapParts.NoMaterials : 0), progress, token);
         if (a.IsSpray) return await ExportData.CreateSpray(a.MainAsset, a.DisplayName, token);
-        var data = await ExportData.Create(a.Asset, a.MainAsset, a.aType, job.Style!, job.Settings.CharacterPerspective, token);
-        if (data.Parts.Count == 0) throw new InvalidDataException("No mesh found");
+        var data = await ExportData.Create(a.Asset, a.MainAsset, a.aType, job.Style!, job.Settings.CharacterPerspective, token, job.Recipe.Options.Level);
+        if (data.Parts.Count == 0) throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrNoMesh"));
         data.Name = job.Name;
         return data;
     }
@@ -203,7 +207,8 @@ public partial class MainViewModel
     public void ExportBlender()
     {
         if (CurrentAsset is not AssetSelectorItem a) return;
-        Send(Selection.DefaultIfEmpty(a).Select(item => Snapshot(item)).ToArray());
+        // player cards are images: they are exported as PNG, never sent to Blender
+        Send(Selection.DefaultIfEmpty(a).Where(item => !item.IsCard).Select(item => Snapshot(item)).ToArray());
     }
 
     public void Send(params WorkItem[] jobs)
@@ -216,7 +221,7 @@ public partial class MainViewModel
     public int QueueSelection()
     {
         if (CurrentAsset is not AssetSelectorItem a) return 0;
-        var jobs = Selection.DefaultIfEmpty(a).Select(item => Snapshot(item)).ToArray();
+        var jobs = Selection.DefaultIfEmpty(a).Where(item => !item.IsCard).Select(item => Snapshot(item)).ToArray();
         Enqueue(jobs);
         return jobs.Length;
     }
@@ -330,11 +335,11 @@ public partial class MainViewModel
     private static string? Incompatible(WorkItem job, JObject? info)
     {
         if (job.Animation != null && (int?)info?["animation_revision"] != 1)
-            return "Animations require the updated Blender add-on. Close Blender and sync the add-on.";
+            return AppUtils.LocalizationManager.Get("ErrAddonAnimations");
         // Add-ons report prop support with prop_revision since 1.0.0; the legacy 2.2+ numbering already had it.
         if (job.Prop != null && ((int?)info?["prop_revision"] ?? 0) < 1
             && (!Version.TryParse((string?)info?["version"], out var version) || version < new Version(2,2,0)))
-            return "Props require the updated Blender add-on. Close Blender and sync the add-on.";
+            return AppUtils.LocalizationManager.Get("ErrAddonProps");
         if (job.Asset?.aType == EAssetType.Character && job.Settings.RigType == ECharacterRig.Tasty
             && info != null && ((int?)info["tasty_revision"] ?? 0) < 2)
             return LocalizationManager.Get("BlenderRigOutdated");
@@ -344,7 +349,7 @@ public partial class MainViewModel
     private async Task Run(WorkItem job, CancellationToken token)
     {
         Report(job, LocalizationManager.Get("BlenderConnecting"));
-        if (job.TargetPaths is { Length: 0 }) throw new IOException("Select an export target on the Blender tab.");
+        if (job.TargetPaths is { Length: 0 }) throw new IOException(AppUtils.LocalizationManager.Get("ErrNoTarget"));
         // A Blender busy with a long operator misses single pings: retry before giving up.
         var live = Array.Empty<BlenderTarget>();
         for (var attempt = 0; attempt < 3 && live.Length == 0; attempt++)
@@ -356,7 +361,7 @@ public partial class MainViewModel
         var skipped = new List<string>();
         if (job.TargetPaths != null)
             foreach (var path in job.TargetPaths.Except(live.Select(t => t.Path), StringComparer.OrdinalIgnoreCase))
-                skipped.Add($"{Path.GetFileName(Path.GetDirectoryName(path))} offline");
+                skipped.Add(AppUtils.LocalizationManager.Format("BlenderTargetOffline", Path.GetFileName(Path.GetDirectoryName(path))));
         var targets = new List<BlenderTarget>();
         foreach (var target in live)
         {
@@ -365,7 +370,7 @@ public partial class MainViewModel
         }
         if (targets.Count == 0)
             throw new IOException(skipped.Count == 0 ? LocalizationManager.Get("BlenderUnavailable") :
-                string.Join(" / ", skipped) + ". Check the Blender tab.");
+                AppUtils.LocalizationManager.Format("ErrCheckBlenderTab", string.Join(" / ", skipped)));
 
         Report(job, LocalizationManager.Get("PreparingAsset"), 0.05);
         var data = await Prepare(job, new Progress<ExportProgress>(p =>
@@ -442,7 +447,7 @@ public partial class MainViewModel
                 if (stage is null or "Unknown") { misses++; continue; }
                 misses = 0;
                 var detail = (string?)response?["detail"];
-                if (stage == "Failed") return new(detail ?? "Import failed", true, true, false);
+                if (stage == "Failed") return new(detail ?? AppUtils.LocalizationManager.Get("ErrImportFailed"), true, true, false);
                 var message = LocalizationManager.Get("Job" + stage) + "  " + detail;
                 update(message, (double?)response?["progress"] ?? 0);
                 if (stage == "Completed") return new(message, true, true, true);

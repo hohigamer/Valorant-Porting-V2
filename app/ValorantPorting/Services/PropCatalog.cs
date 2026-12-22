@@ -36,6 +36,9 @@ public static class PropCatalog
     private static readonly Regex Scope = new(@"/(Environment|Maps|Props|Foliage|Architecture|Shared|World|Vehicles|Vegetation)/", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex NonMesh = new(@"(?:^|/)(T_|M_|MI_|MF_|SFX_|NS_|VFX_|Textures/|WorldMaterials/|Materials/|Particles/|Decals/)|_(DF|N|NM|MRA|MRAE|AEM|ORM|MI|MAT|Tex|Diffuse|Normal|Mask|VFX|SFX)\.uasset$",RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    /// <summary>Map names by the code name their folders use.</summary>
+    public static IReadOnlyDictionary<string,string> MapNames => Maps;
+
     public static string Category(string path)
     {
         foreach (var part in path.Split('/').SkipLast(1))

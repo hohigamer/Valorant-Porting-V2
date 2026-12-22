@@ -198,7 +198,7 @@ public sealed partial class BlenderViewModel : ObservableObject
         {
             await Inspect(item);
             item.Message = ex.Message;
-            if (item.Status == "SYNCED" && !ex.Message.StartsWith("Close ")) item.Status = "CHECK ENABLEMENT";
+            if (item.Status == "SYNCED" && ex is not BlenderRunningException) item.Status = "CHECK ENABLEMENT";
         }
     }
 
@@ -209,7 +209,7 @@ public sealed partial class BlenderViewModel : ObservableObject
             var version = await BlenderAddonInstaller.DetectVersionAsync(item.Path);
             if (Installations.Any(i => i != item && Version.TryParse(i.Version, out var v)
                 && v.ToString(2) == version.ToString(2)))
-                throw new InvalidOperationException("Another installation shares this profile. Remove the registration only.");
+                throw new InvalidOperationException(AppUtils.LocalizationManager.Get("ErrBlenderSharedProfile"));
             await Task.Run(() => BlenderAddonInstaller.UninstallAsync(item.Path));
         }
         Installations.Remove(item);
@@ -222,7 +222,7 @@ public sealed partial class BlenderViewModel : ObservableObject
         try
         {
             if (!File.Exists(item.Path) || !System.IO.Path.GetFileName(item.Path).Equals("blender.exe", StringComparison.OrdinalIgnoreCase))
-                throw new FileNotFoundException("Blender executable not found.");
+                throw new FileNotFoundException(AppUtils.LocalizationManager.Get("ErrBlenderExeMissing"));
             Process.Start(new ProcessStartInfo(item.Path) { UseShellExecute = false, WorkingDirectory = System.IO.Path.GetDirectoryName(item.Path)! })?.Dispose();
             item.Message = "";
         }

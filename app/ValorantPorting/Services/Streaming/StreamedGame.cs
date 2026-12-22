@@ -89,7 +89,7 @@ public sealed class StreamedGame : IDisposable
                 .ConfigureAwait(false);
             var manifest = RiotManifest.Parse(data, entry => IsMounted(entry, locale));
             if (manifest.Id != release.ManifestId)
-                throw new InvalidDataException("Riot returned the manifest of another release.");
+                throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrRiotOtherRelease"));
 
             var cache = new ChunkCache(Path.Combine(cacheFolder, "Chunks"), CacheLifetime);
             _ = Task.Run(() =>
@@ -125,7 +125,7 @@ public sealed class StreamedGame : IDisposable
             provider.RegisterRandomAccessVfs(new StreamedArchive(file, provider.Versions), null,
                 container => byPath.TryGetValue(container, out var partition)
                     ? new StreamedArchive(partition, provider.Versions)
-                    : throw new FileNotFoundException($"{container} is not part of the release.")));
+                    : throw new FileNotFoundException(AppUtils.LocalizationManager.Format("ErrNotInRelease", container))));
 
         AppLog.Information($"Mounted {archives.Length} streamed archives in {watch.Elapsed.TotalSeconds:F1} s ({Statistics})");
     }
@@ -181,7 +181,7 @@ public sealed class StreamedGame : IDisposable
         AppLog.Information($"Downloading the manifest of VALORANT release {release.ManifestId:X16}...");
         var data = await http.GetByteArrayAsync(release.ManifestUrl, cancellationToken).ConfigureAwait(false);
         if (RiotManifest.ReadId(data) != release.ManifestId)
-            throw new InvalidDataException("Riot returned the manifest of another release.");
+            throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrRiotOtherRelease"));
         var temp = path + ".tmp";
         await File.WriteAllBytesAsync(temp, data, cancellationToken).ConfigureAwait(false);
         File.Move(temp, path, overwrite: true);

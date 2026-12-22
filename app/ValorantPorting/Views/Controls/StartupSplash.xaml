@@ -52,7 +52,7 @@
             <Path Style="{StaticResource Tick}" HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
             <Path Style="{StaticResource Tick}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
             <TextBlock Margin="24 22" Style="{StaticResource Telemetry}" HorizontalAlignment="Left" VerticalAlignment="Top"
-                       Text="// INITIALIZING_PROTOCOL"/>
+                       Text="{DynamicResource SplashProtocol}"/>
             <TextBlock Margin="24 22" Style="{StaticResource Telemetry}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                        Text="{Binding Source={x:Static local:Globals.APP_VERSION}, StringFormat=VP   /   v{0}}"/>
         </Grid>

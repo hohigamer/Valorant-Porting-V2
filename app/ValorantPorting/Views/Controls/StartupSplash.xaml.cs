@@ -87,29 +87,7 @@ public partial class StartupSplash
         _percent = percent;
         if (stage != _stage) FrameTrace.Mark(stage.ToString());
         _stage = stage;
-        var (english, french) = stage switch
-        {
-            StartupStage.Installation => ("CHECKING INSTALLATION", "VÉRIFICATION DE L’INSTALLATION"),
-            StartupStage.Engine => ("INITIALIZING CUE4PARSE", "INITIALISATION DE CUE4PARSE"),
-            StartupStage.GameVersion => ("CHECKING GAME VERSION", "VÉRIFICATION DE LA VERSION DU JEU"),
-            StartupStage.LiveVersion => ("SYNCING VALORANT-API METADATA", "SYNCHRONISATION AVEC VALORANT-API"),
-            StartupStage.DownloadMappings => ("DOWNLOADING MAPPINGS", "TÉLÉCHARGEMENT DES MAPPINGS"),
-            StartupStage.Mappings => ("LOADING MAPPINGS", "CHARGEMENT DES MAPPINGS"),
-            StartupStage.Compression => ("PREPARING DECOMPRESSION", "PRÉPARATION DE LA DÉCOMPRESSION"),
-            StartupStage.Archives => ("SCANNING VALORANT ARCHIVES", "ANALYSE DES ARCHIVES VALORANT"),
-            StartupStage.Keys => ("MOUNTING ARCHIVES WITH AES KEYS", "MONTAGE DES ARCHIVES AVEC LES CLÉS AES"),
-            StartupStage.VirtualPaths => ("RESOLVING VIRTUAL PATHS", "RÉSOLUTION DES CHEMINS VIRTUELS"),
-            StartupStage.Registry => ("READING ASSET REGISTRY", "LECTURE DU REGISTRE DES RESSOURCES"),
-            StartupStage.Cache => ("VERIFYING ASSET CACHE", "VÉRIFICATION DU CACHE"),
-            StartupStage.Agents => ("LOADING AGENTS", "CHARGEMENT DES AGENTS"),
-            StartupStage.Collection => ("LOADING THE COLLECTION", "CHARGEMENT DE LA COLLECTION"),
-            StartupStage.Props => ("INDEXING PROPS", "INDEXATION DES PROPS"),
-            StartupStage.Animations => ("INDEXING ANIMATIONS", "INDEXATION DES ANIMATIONS"),
-            StartupStage.Thumbnails => ("PREPARING THUMBNAILS", "PRÉPARATION DES MINIATURES"),
-            StartupStage.Ready => ("SYSTEM READY", "SYSTÈME PRÊT"),
-            _ => throw new ArgumentOutOfRangeException(nameof(stage))
-        };
-        Phase.Text = AppSettings.Current.AppLanguage == EAppLanguage.French ? french : english;
+        Phase.Text = LocalizationManager.Get("Stage" + stage);
         Percent.Text = $"{_percent}%";
         var next = new Rect(0, 0, Hud.Width * _percent / 100d, 10);
         if (_animate)

@@ -28,7 +28,7 @@ public sealed record RiotRelease(ulong ManifestId, Uri ManifestUrl, Uri BundlesU
                         CultureInfo.InvariantCulture, out var id))
                     return new RiotRelease(id, manifestUrl, bundlesUrl);
 
-        throw new InvalidDataException("Riot does not currently publish a VALORANT release for Windows.");
+        throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrRiotNoRelease"));
     }
 
     public Uri BundleUrl(ulong bundleId) => new($"{BundlesUrl.AbsoluteUri.TrimEnd('/')}/{bundleId:X16}.bundle");

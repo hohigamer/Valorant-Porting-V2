@@ -23,7 +23,7 @@ Valorant Porting is an independent community tool. It is not made, endorsed or s
 
 ## Features
 
-- Browse agents, weapon skins, melee skins, gun buddies, sprays, ability props and maps from your installed game
+- Browse agents, weapon skins, melee skins, gun buddies, flexes, sprays, ability props and maps from your installed game
 - Pick a variant and send it to Blender with its materials, or queue several exports
 - Import full maps through USD (Blender 4.1 or newer)
 - Rig characters with a Normal (FK) or Tasty (IK/FK) rig

@@ -14,7 +14,10 @@ public enum EAssetType
     [Description("Abilities Props")] AbilityProp,
     [Description("Mesh")] Mesh,
     [Description("Props")] Prop,
-    [Description("Animations")] Animation
+    [Description("Animations")] Animation,
+    [Description("Flex")] Flex,
+    [Description("Audio")] Audio,
+    [Description("Player cards")] Card
 }
 
 public enum ECharacterPerspective
@@ -52,7 +55,15 @@ public enum EAppLanguage
     [Description("English")]
     English,
     [Description("Français")]
-    French
+    French,
+    [Description("Deutsch")]
+    German,
+    [Description("Español")]
+    Spanish,
+    [Description("Italiano")]
+    Italian,
+    [Description("Português (Brasil)")]
+    PortugueseBrazil
 }
 
 /// <summary>Optional parts of a map export. The playable map itself is always included.</summary>

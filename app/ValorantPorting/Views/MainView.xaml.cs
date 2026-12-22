@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -34,6 +34,8 @@ public partial class MainView
     public MainView()
     {
         InitializeComponent();
+        FillShortcuts(HelpKeys, false);
+        FillShortcuts(SheetKeys, true);
         SourceInitialized += (_, _) => WindowFrame.Apply(this);
         Width = Math.Min(1672, Math.Max(MinWidth, SystemParameters.WorkArea.Width - 40));
         Height = Math.Min(941, Math.Max(MinHeight, SystemParameters.WorkArea.Height - 40));
@@ -56,6 +58,15 @@ public partial class MainView
             AnimationAgent.ItemsSource = new[] { LocalizationManager.Get("AllAgents") }.Concat(agents).ToArray();
             AnimationAgent.SelectedIndex = Math.Max(0, AnimationAgent.Items.IndexOf(selected));
         };
+        AudioPanel.GroupsReady += groups =>
+        {
+            var selected = AudioGroup.SelectedIndex > 0 ? AudioGroup.SelectedItem as string : null;
+            _audioGroups = groups;
+            _fillingFilters = true;
+            AudioGroup.ItemsSource = new[] { LocalizationManager.Get("AudioAllGroups") }.Concat(groups).ToArray();
+            AudioGroup.SelectedIndex = Math.Max(0, AudioGroup.Items.IndexOf(selected));
+            _fillingFilters = false;
+        };
         LocalizeFilters();
         LocalizationManager.LanguageChanged += LocalizeFilters;
 
@@ -75,6 +86,8 @@ public partial class MainView
     }
 
     private string[] _agents = Array.Empty<string>();
+    private string[] _audioGroups = Array.Empty<string>();
+    private bool _fillingFilters;
 
     private void LocalizeFilters()
     {
@@ -84,6 +97,14 @@ public partial class MainView
         AnimationType.SelectedIndex = type;
         AnimationAgent.ItemsSource = new[] { LocalizationManager.Get("AllAgents") }.Concat(_agents).ToArray();
         AnimationAgent.SelectedIndex = Math.Min(agent, AnimationAgent.Items.Count - 1);
+        _fillingFilters = true;
+        var sound = Math.Max(0, AudioType.SelectedIndex);
+        var group = Math.Max(0, AudioGroup.SelectedIndex);
+        AudioType.ItemsSource = Enumerable.Range(0, AudioEntry.CategoryCount).Select(AudioEntry.Label).ToArray();
+        AudioType.SelectedIndex = sound;
+        AudioGroup.ItemsSource = new[] { LocalizationManager.Get("AudioAllGroups") }.Concat(_audioGroups).ToArray();
+        AudioGroup.SelectedIndex = Math.Min(group, AudioGroup.Items.Count - 1);
+        _fillingFilters = false;
     }
 
     private void OnMinimizeClick(object sender, RoutedEventArgs e) => SystemCommands.MinimizeWindow(this);
@@ -313,8 +334,8 @@ public partial class MainView
     {
         var item = Installation(sender);
         var answer = MessageBox.Show(this,
-            $"Remove Blender {item.Version} from the list?\n\nYes — also disable and back up the add-on for this profile.\nNo — only remove this registration.",
-            "Remove Blender", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Cancel);
+            LocalizationManager.Format("RemoveBlenderBody", item.Version),
+            LocalizationManager.Get("RemoveBlenderTitle"), MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Cancel);
         if (answer != MessageBoxResult.Cancel) await VM.Blender.RemoveAsync(item, answer == MessageBoxResult.Yes);
     }
 
@@ -336,7 +357,7 @@ public partial class MainView
             if (VM.Blender.Installations.Count > 0)
             {
                 var live = await VM.Blender.RefreshConnections();
-                VM.ConnectionStatus = $"{live.Length} connected Blender session(s).";
+                VM.ConnectionStatus = LocalizationManager.Format("BlenderSessions", live.Length);
                 return;
             }
             var listening = await Task.Run(() => BlenderService.IsListening(port));
@@ -376,7 +397,7 @@ public partial class MainView
             foreach (var card in other.Items.OfType<AssetSelectorItem>()) card.ReleaseIcon();
         var handlers = AppVM.AssetHandlerVM.Handlers;
         handlers.TryGetValue(assetType, out var activeHandler);
-        if (assetType == EAssetType.Animation) activeHandler = handlers[EAssetType.Character];
+        if (assetType is EAssetType.Animation or EAssetType.Audio) activeHandler = handlers[EAssetType.Character];
         foreach (var handlerData in handlers.Values.Distinct())
             if (_loadingIndex || ReferenceEquals(handlerData, activeHandler) || ReferenceEquals(handlerData, activeHandler?.PrerequisiteHandler))
                 handlerData.PauseState.Unpause();
@@ -389,7 +410,8 @@ public partial class MainView
             : Visibility.Collapsed;
         MapFilterFrame.Visibility = assetType == EAssetType.Prop ? Visibility.Visible : Visibility.Collapsed;
         AnimationFilters.Visibility = assetType == EAssetType.Animation ? Visibility.Visible : Visibility.Collapsed;
-        AssetActions.Visibility = assetType is EAssetType.Prop or EAssetType.Animation ? Visibility.Collapsed : Visibility.Visible;
+        AudioFilters.Visibility = assetType == EAssetType.Audio ? Visibility.Visible : Visibility.Collapsed;
+        AssetActions.Visibility = assetType is EAssetType.Prop or EAssetType.Animation or EAssetType.Audio ? Visibility.Collapsed : Visibility.Visible;
         UpdateBrowsers();
         AppVM.MainVM.IsCategoryLoading = activeHandler is { IsLoaded: false };
         if (activeHandler is { IsLoaded: false })
@@ -402,11 +424,20 @@ public partial class MainView
 
     private void FilterProps(object sender, SelectionChangedEventArgs e) => UpdateBrowsers();
     private void FilterAnimations(object sender, SelectionChangedEventArgs e) => UpdateBrowsers();
+    private void FilterAudio(object sender, SelectionChangedEventArgs e)
+    {
+        if (_fillingFilters) return;
+        // A new type lists other sources; the source filter starts over.
+        if (sender == AudioType && AudioGroup.SelectedIndex > 0) { _fillingFilters = true; AudioGroup.SelectedIndex = 0; _fillingFilters = false; }
+        UpdateBrowsers();
+    }
     private void UpdateBrowsers()
     {
         if (Animations != null && AssetControls.SelectedContent == Animations)
             Animations.Filter(SearchBox.Text, AnimationAgent.SelectedIndex > 0 ? AnimationAgent.SelectedItem as string : null,
                 AnimationType.SelectedIndex > 0 ? AnimationEntry.Categories[AnimationType.SelectedIndex] : null, _sortDescending);
+        if (AudioPanel != null && AssetControls.SelectedContent == AudioPanel)
+            AudioPanel.Filter(SearchBox.Text, Math.Max(0, AudioType.SelectedIndex), AudioGroup.SelectedIndex > 0 ? AudioGroup.SelectedItem as string : null, _sortDescending);
         if (Props == null || AssetControls.SelectedContent != Props) return;
         Props.Filter(SearchBox.Text, MapFilter.SelectedIndex > 0 && MapFilter.SelectedItem is ComboBoxItem map ? (map.Tag ?? map.Content)?.ToString() : null, _sortDescending);
     }
@@ -488,6 +519,8 @@ public partial class MainView
         if (token.IsCancellationRequested) return;
         AppVM.MainVM.CurrentAsset = null;
         AppVM.MainVM.Styles.Clear();
+        AppVM.MainVM.Levels.Clear();
+        AppVM.MainVM.CardArts.Clear();
         foreach (var list in Browsers)
             list.UnselectAll();
         Motion.Reset(PreviewPanel);
@@ -529,6 +562,8 @@ public partial class MainView
         AppVM.MainVM.CurrentAsset = selected;
         selected.ShowIcon();
         AppVM.MainVM.Styles.Clear();
+        AppVM.MainVM.Levels.Clear();
+        AppVM.MainVM.CardArts.Clear();
         if (firstOpen)
         {
             Motion.Reset(PreviewContent);
@@ -540,15 +575,27 @@ public partial class MainView
                 ? MotionVariant.SwapForward : MotionVariant.SwapBackward);
         }
 
+        if (selected.IsCard)
+        {
+            await ShowCardArts(selected);
+            return;
+        }
+
         try
         {
             var chromas = selected.MainAsset.GetOrDefault("Chromas", Array.Empty<UObject>());
             var styles = new List<UObject>();
             var styleChromas = new List<UObject>();
+            var levels = Array.Empty<int>();
             // loading the packages off the UI thread keeps the drawer animation smooth;
             // one broken chroma must not hide the others
             await Task.Run(() =>
             {
+                if (selected.aType is EAssetType.Weapon or EAssetType.Melee)
+                {
+                    try { levels = ExportHelpers.VisualLevels(selected.MainAsset); }
+                    catch (Exception ex) { Serilog.Log.Debug(ex, "Could not read the levels of {Name}", selected.DisplayName); }
+                }
                 foreach (var chroma in chromas)
                 {
                     try
@@ -565,6 +612,7 @@ public partial class MainView
 
             // the user may have clicked another item while the styles were loading
             if (!ReferenceEquals(AppVM.MainVM.CurrentAsset, selected)) return;
+            foreach (var level in levels) AppVM.MainVM.Levels.Add(new LevelOption(level, level == levels[^1]));
 
             var styleSelector = new StyleSelector(styles.ToArray(), styleChromas.ToArray());
             if (styleSelector.Options.Items.Count == 0) return;
@@ -573,6 +621,45 @@ public partial class MainView
         catch (Exception ex)
         {
             AppLog.Warning($"Could not load the styles of {selected.DisplayName}: {ex.Message}");
+        }
+    }
+
+    /// <summary>Lists the artworks of a player card and previews the tall one.</summary>
+    private async Task ShowCardArts(AssetSelectorItem card)
+    {
+        try
+        {
+            var arts = await Task.Run(() => ExportHelpers.CardArtProperties
+                .Where(property => ExportHelpers.CardArt(card.MainAsset, property) != null).ToArray());
+            if (!ReferenceEquals(AppVM.MainVM.CurrentAsset, card) || arts.Length == 0) return;
+            foreach (var art in arts)
+            {
+                var option = new CardArtOption(art, art == arts[0]);
+                option.PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName == nameof(CardArtOption.IsSelected) && option.IsSelected) _ = PreviewCardArt(card, option);
+                };
+                AppVM.MainVM.CardArts.Add(option);
+            }
+            await PreviewCardArt(card, AppVM.MainVM.CardArts[0]);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warning($"Could not load the artworks of {card.DisplayName}: {ex.Message}");
+        }
+    }
+
+    private static async Task PreviewCardArt(AssetSelectorItem card, CardArtOption option)
+    {
+        try
+        {
+            var image = await Task.Run(() => ExportHelpers.CardArt(card.MainAsset, option.Property) is { } texture
+                ? AssetSelectorItem.CreateIcon(texture) : null);
+            if (ReferenceEquals(AppVM.MainVM.CurrentAsset, card) && option.IsSelected) AppVM.MainVM.CardPreview = image;
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Debug(ex, "Could not preview the {Art} of {Name}", option.Property, card.DisplayName);
         }
     }
 
@@ -589,6 +676,7 @@ public partial class MainView
                 e.Handled = true;
             return;
         }
+        if (HandleShortcut(e)) { e.Handled = true; return; }
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Q) { Navigate(7); e.Handled = true; }
         else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.D && VM.ActivePage == 0)
         { ToggleStars(this, e); e.Handled = true; }

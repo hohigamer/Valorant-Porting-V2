@@ -63,7 +63,7 @@ public static class MappingsService
                 // Anything else (an HTML error page, a truncated body) would otherwise be cached
                 // and reused on every start.
                 if (!IsUsmap(data))
-                    throw new InvalidDataException("the server did not return a .usmap file");
+                    throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrMappingsFile"));
                 var temp = cachedPath + ".tmp";
                 File.WriteAllBytes(temp, data);
                 File.Move(temp, cachedPath, overwrite: true);

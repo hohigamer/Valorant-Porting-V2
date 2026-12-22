@@ -150,7 +150,7 @@ public sealed class MotionClip
         Names=rig.FinalRefBoneInfo.Select(b=>b.Name.Text).ToArray();
         Parents=rig.FinalRefBoneInfo.Select(b=>b.ParentIndex).ToArray();
         Tracked=Enumerable.Range(0,Names.Length).Select(i=>i<sequence.Tracks.Count && sequence.Tracks[i].HasKeys()).ToArray();
-        if (Count<1 || !Tracked.Any(t=>t)) throw new InvalidDataException("No animation tracks.");
+        if (Count<1 || !Tracked.Any(t=>t)) throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrNoAnimationTracks"));
         Fps=Count>1 && sequence.OriginalSequence.SequenceLength>0 ?
             (Count-1)/sequence.OriginalSequence.SequenceLength * Math.Max(.001f,Math.Abs(sequence.OriginalSequence.RateScale)) : 30;
     }

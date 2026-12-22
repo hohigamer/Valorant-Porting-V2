@@ -1,6 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
 using System.Windows;
 
 namespace ValorantPorting.AppUtils;
@@ -148,27 +151,36 @@ public static class LocalizationManager
             ["VPOffline"] = ("offline", "hors ligne"),
             ["VPMore"] = ("More", "Plus"),
             ["VPPreview"] = ("3D preview", "Aperçu 3D"),
-            ["VPCompare"] = ("Pin to compare", "Comparer"),
-            ["VPCapture"] = ("Transparent PNG", "PNG transparent"),
+            ["VPCompare"] = ("Pin this view to compare", "Épingler cette vue pour comparer"),
+            ["VPCapture"] = ("Save as transparent PNG", "Enregistrer en PNG transparent"),
             ["VPWire"] = ("Wireframe", "Fil de fer"),
             ["VPSolid"] = ("Solid", "Solide"),
             ["VPTexture"] = ("Textured", "Texturé"),
             ["VPStudio"] = ("Studio light", "Éclairage studio"),
-            ["VPReset"] = ("Reset view", "Réinitialiser"),
-            ["VPHelp"] = ("Drag to rotate · Right drag to pan · Scroll to zoom", "Glisser pour tourner · Clic droit pour déplacer · Molette pour zoomer"),
+            ["VPReset"] = ("Recenter view", "Recentrer la vue"),
             ["VPSelected"] = ("Selected", "Sélection"),
             ["VPRun"] = ("Send queue", "Envoyer la file"),
             ["VPOptions"] = ("Options", "Options"),
             ["VPChoose"] = ("Choose an asset", "Sélectionnez une ressource"),
             ["VPDrag"] = ("Drop assets here", "Déposez les ressources ici"),
             ["VPMenu"] = ("Actions", "Actions"),
-            ["VPStatus"] = ("Checking…", "Vérification…"),
             ["KeysTitle"] = ("Keyboard shortcuts", "Raccourcis clavier"),
             ["KeySearch"] = ("Search", "Recherche"),
             ["KeyFavorite"] = ("Favorite", "Favori"),
             ["KeyQueue"] = ("Queue", "File"),
             ["KeyEsc"] = ("Esc", "Échap"),
             ["KeyClosePreview"] = ("Close preview", "Fermer l’aperçu"),
+            ["KeyCategory"] = ("Switch category", "Changer de catégorie"),
+            ["KeyBrowse"] = ("Browse", "Parcourir"),
+            ["KeyQuickLook"] = ("Quick preview", "Aperçu rapide"),
+            ["KeyInspect"] = ("Inspect", "Inspecter"),
+            ["KeySend"] = ("Send to Blender, or export a card", "Envoyer vers Blender, ou exporter une carte"),
+            ["KeyAddQueue"] = ("Add to queue", "Ajouter à la file"),
+            ["KeyHelp"] = ("Show the shortcuts", "Afficher les raccourcis"),
+            ["KeyCtrl"] = ("Ctrl", "Ctrl"),
+            ["KeyShift"] = ("Shift", "Maj"),
+            ["KeySpace"] = ("Space", "Espace"),
+            ["KeyEnter"] = ("Enter", "Entrée"),
             ["VPDetails"] = ("Show detailed log", "Afficher le journal détaillé"),
             ["NavHome"] = ("Home", "Accueil"),
             ["NavActivity"] = ("Activity", "Activité"),
@@ -188,8 +200,19 @@ public static class LocalizationManager
             ["Weapons"] = ("Weapons", "Armes"),
             ["Melee"] = ("Melee", "Armes de mêlée"),
             ["Buddies"] = ("Buddies", "Porte-bonheurs"),
+            ["Flex"] = ("Flex", "Flex"),
             ["Maps"] = ("Maps", "Cartes"),
             ["Sprays"] = ("Sprays", "Graffitis"),
+            ["Cards"] = ("Player cards", "Cartes de joueur"),
+            ["CardArt"] = ("Artwork", "Illustration"),
+            ["CardTall"] = ("Tall", "Haute"),
+            ["CardWide"] = ("Wide", "Large"),
+            ["CardSmall"] = ("Small", "Petite"),
+            ["CardTallHelp"] = ("Tall artwork, shown in the lobby", "Illustration haute, affichée dans le salon"),
+            ["CardWideHelp"] = ("Wide banner, shown on the scoreboard", "Bannière large, affichée dans le tableau des scores"),
+            ["CardSmallHelp"] = ("Small icon, shown in the kill feed and friend list", "Petite icône, affichée dans le fil des éliminations et la liste d’amis"),
+            ["CardExported"] = ("Card PNG exported.", "PNG de la carte exporté."),
+            ["CardExportFailed"] = ("Card PNG export failed. See Diagnostics.", "Échec de l’export PNG de la carte. Consultez Diagnostic."),
             ["AbilityProps"] = ("Ability props", "Compétences"),
             ["AllAgents"] = ("All agents", "Tous les agents"),
             ["FilterByAgent"] = ("Filter by agent", "Filtrer par agent"),
@@ -351,6 +374,8 @@ public static class LocalizationManager
             ["FirstPerson"] = ("First person", "Première personne"),
             ["ThirdPerson"] = ("Full body", "Corps entier"),
             ["Variants"] = ("Variants", "Variantes"),
+            ["SkinLevel"] = ("Skin level", "Niveau du skin"),
+            ["SkinLevelName"] = ("Level {0}", "Niveau {0}"),
             ["SendToBlender"] = ("Send to Blender", "Envoyer vers Blender"),
             ["ImportToBlender"] = ("Import to Blender", "Importer dans Blender"),
             ["ExportPng"] = ("Export PNG", "Exporter en PNG"),
@@ -468,6 +493,45 @@ public static class LocalizationManager
             ["AnimImportFull"] = ("Import full animation", "Importer l’animation"),
             ["AnimImportPose"] = ("Import current pose", "Importer la pose"),
             ["OrbitHint"] = ("Drag to orbit  ·  Scroll to zoom", "Glisser pour pivoter  ·  Molette pour zoomer"),
+            ["AudioTab"] = ("Audio", "Audio"),
+            ["AudioCat0"] = ("All types", "Tous les types"),
+            ["AudioCat1"] = ("Agent voices", "Voix des agents"),
+            ["AudioCat2"] = ("Agent abilities", "Capacités des agents"),
+            ["AudioCat3"] = ("Game modes", "Modes de jeu"),
+            ["AudioCat4"] = ("Weapon skins", "Skins d’armes"),
+            ["AudioCat5"] = ("Kill banners", "Bannières d’élimination"),
+            ["AudioCat6"] = ("Maps", "Cartes"),
+            ["AudioCat7"] = ("Music", "Musique"),
+            ["AudioCat8"] = ("Interface", "Interface"),
+            ["AudioCat9"] = ("Other", "Autres"),
+            ["AudioAllGroups"] = ("All sources", "Toutes les sources"),
+            ["AudioType"] = ("Sound type", "Type de son"),
+            ["AudioGroup"] = ("Filter by source", "Filtrer par source"),
+            ["AudioIndexing"] = ("Indexing sounds…", "Indexation des sons…"),
+            ["AudioIndexFailed"] = ("Index unavailable", "Index indisponible"),
+            ["AudioCount"] = ("{0:N0} sounds", "{0:N0} sons"),
+            ["AudioSingle"] = ("1 sound", "1 son"),
+            ["AudioSelect"] = ("Select a sound to listen to it", "Sélectionnez un son pour l’écouter"),
+            ["AudioPreview"] = ("Sound preview", "Aperçu du son"),
+            ["AudioDecoding"] = ("Decoding…", "Décodage…"),
+            ["AudioDownloading"] = ("Downloading the audio decoder (first use)…", "Téléchargement du décodeur audio (première utilisation)…"),
+            ["AudioPlay"] = ("Play (Space)", "Lire (Espace)"),
+            ["AudioPause"] = ("Pause (Space)", "Pause (Espace)"),
+            ["AudioVolume"] = ("Volume", "Volume"),
+            ["AudioSounds"] = ("Recordings", "Enregistrements"),
+            ["AudioExport"] = ("Export WAV", "Exporter en WAV"),
+            ["AudioExportHelp"] = ("Save the selected recording as a WAV file", "Enregistrer l’enregistrement sélectionné en fichier WAV"),
+            ["AudioExportAll"] = ("Export all ({0})", "Tout exporter ({0})"),
+            ["AudioExportAllHelp"] = ("Save every recording of this sound to a folder", "Enregistrer tous les enregistrements de ce son dans un dossier"),
+            ["AudioExporting"] = ("Exporting {0} of {1}…", "Export {0} sur {1}…"),
+            ["AudioExported"] = ("Saved {0}", "{0} enregistré"),
+            ["AudioExportedAll"] = ("Saved {0} files to {1}", "{0} fichiers enregistrés dans {1}"),
+            ["AudioFailed"] = ("Unable to play this sound. ", "Impossible de lire ce son. "),
+            ["AudioUnavailable"] = ("This sound has no recording in the installed game files.", "Ce son n’a aucun enregistrement dans les fichiers du jeu installés."),
+            ["AudioWaveform"] = ("Waveform: click or drag to seek", "Forme d’onde : cliquer ou glisser pour se déplacer"),
+            ["AudioList"] = ("Sounds", "Sons"),
+            ["AudioWavFilter"] = ("WAV audio", "Audio WAV"),
+            ["AudioHint"] = ("Space plays or pauses. Files are saved as 16-bit WAV.", "Espace lance ou met en pause. Les fichiers sont enregistrés en WAV 16 bits."),
             ["PropsNone"] = ("No matching props", "Aucun décor correspondant"),
             ["PropsFinding"] = ("Finding environment meshes…", "Recherche des meshes d’environnement…"),
             ["PropsCount"] = ("{0:N0} props", "{0:N0} décors"),
@@ -475,42 +539,190 @@ public static class LocalizationManager
             ["PreviewLoading"] = ("Loading…", "Chargement…"),
             ["PreviewUnavailable"] = ("No preview", "Pas d’aperçu"),
             ["StudioBackdrop"] = ("Change background", "Changer le fond"),
-            ["StudioPart"] = ("Mesh part", "Partie du mesh"),
-            ["StudioTexture"] = ("Texture", "Texture"),
             ["StudioChannel"] = ("Channel", "Canal"),
+            ["StudioDisplay"] = ("Display mode", "Mode d’affichage"),
+            ["StudioMesh"] = ("Mesh", "Maillage"),
+            ["StudioTextures"] = ("Textures", "Textures"),
+            ["StudioNoTextures"] = ("This mesh has no textures.", "Ce maillage n’a pas de texture."),
+            ["StudioMaterial"] = ("Material settings", "Paramètres du matériau"),
+            ["StudioParent"] = ("Parent material", "Matériau parent"),
+            ["StudioPinned"] = ("Pinned", "Épinglé"),
+            ["StudioLoading"] = ("Loading model…", "Chargement du modèle…"),
+            ["StudioDrag"] = ("Drag", "Glisser"),
+            ["StudioRotate"] = ("rotate", "tourner"),
+            ["StudioRightDrag"] = ("Right drag", "Clic droit"),
+            ["StudioPan"] = ("pan", "déplacer"),
+            ["StudioScroll"] = ("Scroll", "Molette"),
+            ["StudioZoom"] = ("zoom", "zoom"),
+            ["StudioVertices"] = ("vertices", "sommets"),
+            ["StudioTriangles"] = ("triangles", "triangles"),
+            ["StudioEmpty"] = ("Nothing to preview for this item.", "Rien à prévisualiser pour cet élément."),
+            ["StudioWhole"] = ("Whole model", "Modèle complet"),
             ["QueueEmpty"] = ("No jobs yet. Exports you start appear here.", "Aucune tâche. Les exports lancés apparaissent ici."),
             ["PresetNameLabel"] = ("Preset name", "Nom du préréglage"),
             ["FileSearch"] = ("Filter files", "Filtrer les fichiers"),
-            ["ClosePreview"] = ("Close (Escape)", "Fermer (Échap)")
+            ["ErrVariantUnavailable"] = ("Variant unavailable · {0}", "Variante indisponible · {0}"),
+            ["ErrNoPropMesh"] = ("No prop mesh found", "Aucun maillage trouvé pour ce décor"),
+            ["ErrMissingAsset"] = ("Missing asset", "Ressource introuvable"),
+            ["ErrNoMesh"] = ("No mesh found", "Aucun maillage trouvé"),
+            ["ErrAddonAnimations"] = ("Animations require the updated Blender add-on. Close Blender and sync the add-on.", "Les animations nécessitent l’add-on Blender à jour. Fermez Blender et synchronisez l’add-on."),
+            ["ErrAddonProps"] = ("Props require the updated Blender add-on. Close Blender and sync the add-on.", "Les décors nécessitent l’add-on Blender à jour. Fermez Blender et synchronisez l’add-on."),
+            ["ErrNoTarget"] = ("Select an export target on the Blender tab.", "Choisissez une cible d’export dans l’onglet Blender."),
+            ["BlenderTargetOffline"] = ("{0} offline", "{0} hors ligne"),
+            ["ErrCheckBlenderTab"] = ("{0}. Check the Blender tab.", "{0}. Vérifiez l’onglet Blender."),
+            ["ErrImportFailed"] = ("Import failed", "Échec de l’import"),
+            ["AboutTitle"] = ("About Valorant Porting", "À propos de Valorant Porting"),
+            ["AboutBody"] = ("Exports Valorant agents, weapon skins, melee skins, gun buddies and maps to Blender.", "Exporte vers Blender les agents, skins d’armes, skins de mêlée, charmes et cartes de Valorant."),
+            ["RemoveBlenderTitle"] = ("Remove Blender", "Retirer Blender"),
+            ["RemoveBlenderBody"] = ("Remove Blender {0} from the list?\n\nYes — also disable and back up the add-on for this profile.\nNo — only remove this registration.", "Retirer Blender {0} de la liste ?\n\nOui — désactive aussi l’add-on de ce profil et en garde une sauvegarde.\nNon — retire seulement cet enregistrement."),
+            ["BlenderSessions"] = ("{0} connected Blender session(s).", "{0} session(s) Blender connectée(s)."),
+            ["ErrBlenderSharedProfile"] = ("Another installation shares this profile. Remove the registration only.", "Une autre installation partage ce profil. Retirez seulement l’enregistrement."),
+            ["ErrBlenderExeMissing"] = ("Blender executable not found.", "Exécutable de Blender introuvable."),
+            ["ErrBlenderExeNotFound"] = ("The selected Blender executable does not exist.", "L’exécutable de Blender choisi n’existe pas."),
+            ["ErrBlenderTooOld"] = ("Blender {0} or newer is required.", "Blender {0} ou plus récent est requis."),
+            ["ErrCloseBlenderInstall"] = ("Close this Blender version before installing the add-on.", "Fermez cette version de Blender avant d’installer l’add-on."),
+            ["ErrCloseBlenderSync"] = ("Close this Blender profile before syncing.", "Fermez ce profil Blender avant de synchroniser."),
+            ["ErrCloseBlenderUninstall"] = ("Close this Blender profile before uninstalling.", "Fermez ce profil Blender avant de désinstaller."),
+            ["ErrCloseBlender"] = ("Close Blender before uninstalling.", "Fermez Blender avant de désinstaller."),
+            ["ErrAddonPackageMissing"] = ("The Valorant Blender add-on package is missing next to the app.", "Le paquet de l’add-on Blender est introuvable à côté de l’application."),
+            ["ErrBlenderExeInvalid"] = ("Select a valid blender.exe.", "Choisissez un blender.exe valide."),
+            ["ErrBlenderNoVersion"] = ("Blender did not report its version.", "Blender n’a pas indiqué sa version."),
+            ["ErrBlenderVersionUnknown"] = ("Could not determine the Blender version from the selected executable.", "Impossible de déterminer la version de Blender à partir de l’exécutable choisi."),
+            ["ErrBlenderRunningUnknown"] = ("Could not verify whether Blender is running. Close Blender and retry.", "Impossible de vérifier si Blender est ouvert. Fermez Blender et réessayez."),
+            ["ErrBlenderStart"] = ("Blender could not be started to enable the add-on.", "Blender n’a pas pu être lancé pour activer l’add-on."),
+            ["ErrBlenderTimeout"] = ("Blender did not finish the operation in time.", "Blender n’a pas terminé l’opération à temps."),
+            ["ErrBlenderExit"] = ("Blender operation failed (exit code {0}). See the log.", "L’opération Blender a échoué (code de sortie {0}). Consultez le journal."),
+            ["ErrBlenderRejected"] = ("Blender rejected the export message. Try exporting again.", "Blender a refusé le message d’export. Réessayez l’export."),
+            ["ErrBlenderNoReceipt"] = ("Blender did not confirm receipt. Check the addon version and server, then try again.", "Blender n’a pas confirmé la réception. Vérifiez la version de l’add-on et le serveur, puis réessayez."),
+            ["ErrAudioDecoderHash"] = ("The audio decoder download does not match the expected file.", "Le décodeur audio téléchargé ne correspond pas au fichier attendu."),
+            ["ErrAudioMissing"] = ("This sound is not in the game files.", "Ce son n’est pas dans les fichiers du jeu."),
+            ["ErrAudioDecoderStart"] = ("The audio decoder did not start.", "Le décodeur audio n’a pas démarré."),
+            ["ErrAudioDecode"] = ("The audio decoder could not read this sound. {0}", "Le décodeur audio n’a pas pu lire ce son. {0}"),
+            ["ErrArchiveFolder"] = ("The Valorant archive directory is not available.", "Le dossier des archives de Valorant est indisponible."),
+            ["ErrNoArchives"] = ("No Valorant .pak, .utoc, or .ucas archives were found.", "Aucune archive .pak, .utoc ou .ucas de Valorant n’a été trouvée."),
+            ["ErrChunkCorrupted"] = ("Chunk {0:X16} downloaded from Riot is corrupted.", "Le bloc {0:X16} téléchargé depuis Riot est corrompu."),
+            ["ErrRiotDownload"] = ("Could not download VALORANT data from Riot: {0}", "Impossible de télécharger les données de VALORANT depuis Riot : {0}"),
+            ["ErrRiotWrongRange"] = ("Riot's CDN returned another part of the bundle than requested.", "Le CDN de Riot a renvoyé une autre partie du paquet que celle demandée."),
+            ["ErrRiotReleaseChanged"] = ("Riot's CDN answered {0} {1}; the release may have just changed, restart the app.", "Le CDN de Riot a répondu {0} {1} ; la version vient peut-être de changer, redémarrez l’application."),
+            ["ErrRiotStatus"] = ("Riot's CDN answered {0} {1}.", "Le CDN de Riot a répondu {0} {1}."),
+            ["ErrManifestCorrupted"] = ("The release manifest is corrupted.", "Le manifeste de la version est corrompu."),
+            ["ErrManifestNotRiot"] = ("This is not a Riot release manifest.", "Ce n’est pas un manifeste de version de Riot."),
+            ["ErrManifestVersion"] = ("Unsupported release manifest version {0}.{1}.", "Version de manifeste non prise en charge : {0}.{1}."),
+            ["ErrManifestPart"] = ("The release manifest does not say where to find part of {0}.", "Le manifeste n’indique pas où trouver une partie de {0}."),
+            ["ErrManifestInconsistent"] = ("The release manifest describes {0} inconsistently.", "Le manifeste décrit {0} de façon incohérente."),
+            ["ErrRiotNoRelease"] = ("Riot does not currently publish a VALORANT release for Windows.", "Riot ne publie actuellement aucune version de VALORANT pour Windows."),
+            ["ErrRiotOtherRelease"] = ("Riot returned the manifest of another release.", "Riot a renvoyé le manifeste d’une autre version."),
+            ["ErrNotInRelease"] = ("{0} is not part of the release.", "{0} ne fait pas partie de la version."),
+            ["ErrUpdateVersion"] = ("Invalid release version", "Version de mise à jour invalide"),
+            ["ErrUpdateLocation"] = ("Unexpected asset location", "Emplacement du fichier de mise à jour inattendu"),
+            ["ErrUpdateRedirect"] = ("Unexpected asset redirect", "Redirection de la mise à jour inattendue"),
+            ["ErrUpdateSize"] = ("Invalid download size", "Taille de téléchargement invalide"),
+            ["ErrUpdateCorrupted"] = ("Incomplete or corrupted installer", "Installeur incomplet ou corrompu"),
+            ["ErrUpdateExecutable"] = ("Invalid executable", "Exécutable invalide"),
+            ["ErrMappingsFile"] = ("the server did not return a .usmap file", "le serveur n’a pas renvoyé de fichier .usmap"),
+            ["ErrCardArt"] = ("This card has no {0}.", "Cette carte n’a pas de {0}."),
+            ["ErrDecodeTexture"] = ("Could not decode {0}.", "Impossible de décoder {0}."),
+            ["ErrNoBodyMesh"] = ("No usable full-body character mesh was found.", "Aucun maillage complet utilisable n’a été trouvé pour ce personnage."),
+            ["ErrMapNoWorld"] = ("The map has no world (MapURL is empty).", "Cette carte n’a pas de monde (MapURL est vide)."),
+            ["ErrNoAnimationTracks"] = ("No animation tracks.", "Aucune piste d’animation."),
+            ["ErrNoJoints"] = ("No character joints found.", "Aucune articulation de personnage trouvée."),
+            ["ErrEmptyMesh"] = ("Empty mesh", "Maillage vide"),
+            ["ErrWireframeLimit"] = ("Wireframe limited to 400,000 triangles", "Fil de fer limité à 400 000 triangles"),
+            ["ErrNoLod"] = ("No renderable LOD", "Aucun LOD affichable"),
+            ["ErrEmptyGeometry"] = ("Empty geometry", "Géométrie vide"),
+            ["AlreadyOpen"] = ("Valorant Porting is already open.", "Valorant Porting est déjà ouvert."),
+            ["UnhandledError"] = ("An unhandled exception has occurred", "Une erreur inattendue s’est produite"),
+            ["Minimap"] = ("Minimap", "Minimap"),
+            ["StageInstallation"] = ("CHECKING INSTALLATION", "VÉRIFICATION DE L’INSTALLATION"),
+            ["StageEngine"] = ("INITIALIZING CUE4PARSE", "INITIALISATION DE CUE4PARSE"),
+            ["StageGameVersion"] = ("CHECKING GAME VERSION", "VÉRIFICATION DE LA VERSION DU JEU"),
+            ["StageLiveVersion"] = ("SYNCING VALORANT-API METADATA", "SYNCHRONISATION AVEC VALORANT-API"),
+            ["StageDownloadMappings"] = ("DOWNLOADING MAPPINGS", "TÉLÉCHARGEMENT DES MAPPINGS"),
+            ["StageMappings"] = ("LOADING MAPPINGS", "CHARGEMENT DES MAPPINGS"),
+            ["StageCompression"] = ("PREPARING DECOMPRESSION", "PRÉPARATION DE LA DÉCOMPRESSION"),
+            ["StageArchives"] = ("SCANNING VALORANT ARCHIVES", "ANALYSE DES ARCHIVES VALORANT"),
+            ["StageKeys"] = ("MOUNTING ARCHIVES WITH AES KEYS", "MONTAGE DES ARCHIVES AVEC LES CLÉS AES"),
+            ["StageVirtualPaths"] = ("RESOLVING VIRTUAL PATHS", "RÉSOLUTION DES CHEMINS VIRTUELS"),
+            ["StageRegistry"] = ("READING ASSET REGISTRY", "LECTURE DU REGISTRE DES RESSOURCES"),
+            ["StageCache"] = ("VERIFYING ASSET CACHE", "VÉRIFICATION DU CACHE"),
+            ["StageAgents"] = ("LOADING AGENTS", "CHARGEMENT DES AGENTS"),
+            ["StageCollection"] = ("LOADING THE COLLECTION", "CHARGEMENT DE LA COLLECTION"),
+            ["StageProps"] = ("INDEXING PROPS", "INDEXATION DES PROPS"),
+            ["StageAnimations"] = ("INDEXING ANIMATIONS", "INDEXATION DES ANIMATIONS"),
+            ["StageThumbnails"] = ("PREPARING THUMBNAILS", "PRÉPARATION DES MINIATURES"),
+            ["StageReady"] = ("SYSTEM READY", "SYSTÈME PRÊT"),
+            ["ClosePreview"] = ("Close (Escape)", "Fermer (Échap)"),
+            ["SearchShortcutHint"] = ("CTRL + F", "CTRL + F"),
+            ["SplashProtocol"] = ("// INITIALIZING_PROTOCOL", "// PROTOCOLE_D_INITIALISATION")
         };
+
+    // English and French live above; the other languages are Resources/Languages/<code>.json, one text per key.
+    private static readonly Dictionary<EAppLanguage, IReadOnlyDictionary<string, string>> Loaded = new();
+
+    public static string Code(EAppLanguage language) => language switch
+    {
+        EAppLanguage.French => "fr-FR",
+        EAppLanguage.German => "de-DE",
+        EAppLanguage.Spanish => "es-ES",
+        EAppLanguage.Italian => "it-IT",
+        EAppLanguage.PortugueseBrazil => "pt-BR",
+        _ => "en-US"
+    };
+
+    /// <summary>The Windows display language when the app has it, else English.</summary>
+    public static EAppLanguage SystemLanguage =>
+        Enum.GetValues<EAppLanguage>().FirstOrDefault(l => Code(l)[..2] == CultureInfo.InstalledUICulture.TwoLetterISOLanguageName, EAppLanguage.English);
+
+    /// <summary>Every key, for the completeness check.</summary>
+    public static IEnumerable<string> Keys => Strings.Keys;
+
+    /// <summary>The text of a key in a language, or null when that language does not have it.</summary>
+    public static string? Translation(string key, EAppLanguage language)
+    {
+        if (!Strings.TryGetValue(key, out var value)) return null;
+        return language switch
+        {
+            EAppLanguage.English => value.English,
+            EAppLanguage.French => value.French,
+            _ => Table(language).GetValueOrDefault(key)
+        };
+    }
+
+    private static IReadOnlyDictionary<string, string> Table(EAppLanguage language)
+    {
+        lock (Loaded)
+        {
+            if (Loaded.TryGetValue(language, out var table)) return table;
+            var name = $"ValorantPorting.Languages.{Code(language)}.json";
+            using var stream = typeof(LocalizationManager).Assembly.GetManifestResourceStream(name);
+            table = stream == null ? new Dictionary<string, string>()
+                : JsonSerializer.Deserialize<Dictionary<string, string>>(stream) ?? new Dictionary<string, string>();
+            return Loaded[language] = table;
+        }
+    }
 
     public static void Apply(EAppLanguage language)
     {
         ActiveLanguage = language;
-        var culture = language == EAppLanguage.French
-            ? new CultureInfo("fr-FR")
-            : new CultureInfo("en-US");
+        var culture = new CultureInfo(Code(language));
         CultureInfo.CurrentCulture = culture;
         CultureInfo.CurrentUICulture = culture;
 
         var application = Application.Current;
         if (application is null) return;
 
-        foreach (var pair in Strings)
-            application.Resources[pair.Key] = language == EAppLanguage.French
-                ? pair.Value.French
-                : pair.Value.English;
+        foreach (var key in Strings.Keys)
+            application.Resources[key] = Get(key, language);
         LanguageChanged?.Invoke();
     }
 
     /// <summary>Raised after <see cref="Apply"/> so text set from code can be refreshed.</summary>
     public static event Action? LanguageChanged;
 
-    public static string Get(string key, EAppLanguage? language = null)
-    {
-        if (!Strings.TryGetValue(key, out var value)) return key;
-        return (language ?? ActiveLanguage) == EAppLanguage.French
-            ? value.French
-            : value.English;
-    }
+    // A text missing from a translation falls back to English rather than showing its key.
+    public static string Get(string key, EAppLanguage? language = null) =>
+        Translation(key, language ?? ActiveLanguage) ?? Translation(key, EAppLanguage.English) ?? key;
+
+    public static string Format(string key, params object?[] args) =>
+        string.Format(CultureInfo.CurrentCulture, Get(key), args);
 }

@@ -10,6 +10,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). One version co
 - In Online mode the app uses about 550 MB once the agents are loaded and under 900 MB with every tab opened, instead of 1.3 to 1.9 GB: the memory used to read a category is returned once it is loaded.
 - The log warns when Riot serves a newer release than the one the mappings describe, which can make some assets fail to load until the mappings update.
 - Diagnostics no longer shows the game version as OK while it is unknown.
+- **Flex** tab: browse the flex items and import them into Blender, including the newer ones whose mesh is set on their cosmetic component and two-handed ones such as Skymage.
+- The 3D preview opens on the diffuse texture of materials that name it Albedo, instead of a mask texture that tinted the model.
+- **Audio** tab: browse more than 20,000 game sounds by type (agent voices and abilities, weapon skins, kill banners, maps, music, game modes, interface) and by agent, map or skin line. Listen with a seekable waveform, switch between the recordings of a sound, and export one or all of them as WAV files. The decoder (vgmstream) downloads on first use.
+- **Redesigned 3D preview**: the model gets the whole stage, with the display modes and view tools in a toolbar above it and the mouse controls and vertex and triangle counts in a status bar below. The side panel shows the mesh, the selected texture with its channels, and every texture as a thumbnail grouped by material; material settings fold away. Agents open facing the camera, a pinned view stays next to the next item you open to compare them, and maps use the full width.
+- The 3D preview shows the model as it will be exported: the assembled weapon or agent with the chosen variant and level, without extra loading time.
+- **Skin levels**: weapon skins with upgrades let you choose the level to export.
+- **Player cards** tab: export the tall, wide or small art of any player card as a PNG.
+- **Keyboard shortcuts** for search, categories, browsing, quick preview (Space), inspecting, sending, queueing and favorites. Press F1 to list them; they are also on the Help page.
+- **New interface languages**: German, Spanish, Italian and Brazilian Portuguese. Every text in the app is translated, including error messages and the startup screen.
 
 ## [1.0.5] - 2026-12-19
 - New Discord invite link, and the Website link on Home now opens valorantporting.hohigamer.fr.

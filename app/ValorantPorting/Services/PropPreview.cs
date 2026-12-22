@@ -116,7 +116,7 @@ public static class PropPreview
     public static Model3DGroup Build(UStaticMesh mesh, Detail detail, CancellationToken token)
     {
         if (!mesh.TryConvert(out var model, EMeshQuality.Highest) || model.LODs.Count == 0)
-            throw new InvalidDataException("No renderable LOD");
+            throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrNoLod"));
         var lod = model.LODs[0];
         var result = new Model3DGroup();
         var positions = new Point3DCollection(lod.Vertices.Length);
@@ -155,7 +155,7 @@ public static class PropPreview
             result.Children.Add(new GeometryModel3D(geo,surface) { BackMaterial = surface });
         }
         var b = result.Bounds;
-        if (b.IsEmpty) throw new InvalidDataException("Empty geometry");
+        if (b.IsEmpty) throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrEmptyGeometry"));
         double scale = 1.55 / Math.Max(.001, Math.Max(b.SizeX, Math.Max(b.SizeY, b.SizeZ)));
         var transform = new Transform3DGroup();
         transform.Children.Add(new TranslateTransform3D(-b.X-b.SizeX/2, -b.Y-b.SizeY/2, -b.Z-b.SizeZ/2));

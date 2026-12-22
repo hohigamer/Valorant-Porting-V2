@@ -224,7 +224,7 @@ internal sealed class ChunkStore : IDisposable
                 var data = GC.AllocateUninitializedArray<byte>(chunk.UncompressedSize);
                 if (!zstd.TryUnwrap(bytes.AsSpan((int) (chunk.BundleOffset - start), chunk.CompressedSize), data,
                         out var written) || written != data.Length)
-                    throw new InvalidDataException($"Chunk {chunk.Id:X16} downloaded from Riot is corrupted.");
+                    throw new InvalidDataException(AppUtils.LocalizationManager.Format("ErrChunkCorrupted", chunk.Id));
                 _disk.Write(chunk.Id, data);
                 _memory.Add(chunk.Id, data);
                 results[i] = data;
@@ -234,7 +234,7 @@ internal sealed class ChunkStore : IDisposable
         }
         catch (Exception e)
         {
-            download.Fail(e as IOException ?? new IOException($"Could not download VALORANT data from Riot: {e.Message}", e));
+            download.Fail(e as IOException ?? new IOException(AppUtils.LocalizationManager.Format("ErrRiotDownload", e.Message), e));
         }
         finally
         {
@@ -261,7 +261,7 @@ internal sealed class ChunkStore : IDisposable
                     if (response.StatusCode == HttpStatusCode.PartialContent)
                     {
                         if (response.Content.Headers.ContentRange?.From != start)
-                            throw new IOException("Riot's CDN returned another part of the bundle than requested.");
+                            throw new IOException(AppUtils.LocalizationManager.Get("ErrRiotWrongRange"));
                         body.ReadExactly(data);
                     }
                     else
@@ -278,10 +278,10 @@ internal sealed class ChunkStore : IDisposable
 
                 var status = (int) response.StatusCode;
                 if (status is not (408 or 429) && status < 500)
-                    throw new IOException($"Riot's CDN answered {status} {response.ReasonPhrase}; the release may have just changed, restart the app.");
+                    throw new IOException(AppUtils.LocalizationManager.Format("ErrRiotReleaseChanged", status, response.ReasonPhrase));
                 retryAfter = response.Headers.RetryAfter?.Delta;
                 if (attempt >= MaxAttempts)
-                    throw new IOException($"Riot's CDN answered {status} {response.ReasonPhrase}.");
+                    throw new IOException(AppUtils.LocalizationManager.Format("ErrRiotStatus", status, response.ReasonPhrase));
             }
             catch (Exception e) when (attempt < MaxAttempts && !_disposed.IsCancellationRequested
                                       && e is HttpRequestException or TaskCanceledException or EndOfStreamException)

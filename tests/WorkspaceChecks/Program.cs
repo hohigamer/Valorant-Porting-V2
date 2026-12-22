@@ -47,7 +47,15 @@ internal static class Program
             new[] { "Diffuse", "Base Color", "Albedo" }.All(name => ExportHelpers.IsPrimaryDiffuse(name, "T_Item")) &&
             new[] { "D", "DF", "BC" }.All(role => ExportHelpers.IsPrimaryDiffuse("TextureA", $"T_Item_{role}.png")),
             "Exclude overlays and recognize primary material textures");
-        if (args.FirstOrDefault() is "--skeletons" or "--sprays" or "--props" or "--animations" or "--streamed")
+        static string Placeholders(string text) =>
+            string.Join(",", System.Text.RegularExpressions.Regex.Matches(text, @"\{[^}]*\}").Select(m => m.Value).Order());
+        foreach (var language in Enum.GetValues<EAppLanguage>())
+        {
+            var gaps = LocalizationManager.Keys.Where(key => LocalizationManager.Translation(key, language) is not { Length: > 0 } text ||
+                Placeholders(text) != Placeholders(LocalizationManager.Translation(key, EAppLanguage.English)!)).ToList();
+            Check(gaps.Count == 0, $"{language} translates every text · {string.Join(", ", gaps)}");
+        }
+        if (args.FirstOrDefault() is "--skeletons" or "--sprays" or "--props" or "--animations" or "--streamed" or "--flex")
         {
             AppSettings.Load();
             AppLog.Logger = new RichTextBox();
@@ -143,6 +151,35 @@ internal static class Program
                     File.WriteAllText(Path.Combine(Path.GetTempPath(),"vp-test-"+term+".json"),
                         JsonConvert.SerializeObject(new { AssetsRoot = App.AssetsFolder.FullName, Data = payload, Settings = new {} }));
                 }
+                return;
+            }
+            if (args.Contains("--flex"))
+            {
+                // the same path as the Flex tab: primary asset > Totem equippable > held mesh
+                ValorantPorting.Services.ApplicationService.AppVM.CUE4ParseVM = game;
+                var flexes = new HashSet<string>();
+                foreach (var item in game.AssetDataBuffers.Where(d => d.TagsAndValues?.Values.Contains("TotemDataAsset") == true))
+                {
+                    if (!game.Provider.TryLoadPackageObject<UBlueprintGeneratedClass>(item.ObjectPath, out var bp) &&
+                        !game.Provider.TryLoadPackageObject(item.ObjectPath + "_C", out bp!))
+                        continue;
+                    var primary = bp.ClassDefaultObject.Load()!;
+                    if (!primary.TryGetValue(out UBlueprintGeneratedClass? totemClass, "Totem") ||
+                        totemClass?.ClassDefaultObject?.Load() is not { } totem || !flexes.Add(totem.Name))
+                        continue;
+                    var meshes = ExportHelpers.FlexMeshes(totem);
+                    // the Unequip entry is the empty slot of the flex wheel
+                    if (totem.Name.Contains("UnequipTotem")) { Check(meshes.Count == 0, "No mesh for the empty slot"); continue; }
+                    Check(meshes.Count > 0, $"Held mesh for {totem.Name} · {meshes.Count}");
+                    if (meshes.Count < 2 && flexes.Count > 4) continue;
+                    var payload = ExportData.Create(totem, primary, EAssetType.Flex, null!).GetAwaiter().GetResult();
+                    payload.Name = totem.Name.Replace("Default__Equippable_", "").Replace("_C", "");
+                    Check(payload.Type == nameof(EAssetType.Weapon) && payload.Parts.Count > 0 &&
+                          payload.Parts.All(part => part.Materials.Count > 0), $"Export {totem.Name} · {payload.Parts.Count} parts");
+                    File.WriteAllText(Path.Combine(Path.GetTempPath(), "vp-test-flex-" + flexes.Count + ".json"),
+                        JsonConvert.SerializeObject(new { AssetsRoot = App.AssetsFolder.FullName, Data = payload, Settings = new { } }));
+                }
+                Check(flexes.Count >= 20, $"{flexes.Count} flex items");
                 return;
             }
             if (args.Contains("--sprays"))

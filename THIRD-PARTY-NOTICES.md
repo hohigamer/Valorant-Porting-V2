@@ -15,9 +15,10 @@ Valorant Porting is based on [ValorantPorting](https://github.com/Ka1serM/Valora
 
 Valorant and all of its content are the property of Riot Games, Inc. This project does not include or distribute any of it. The app reads the user's own local installation.
 
-Two components are downloaded at runtime and are not part of this repository or its releases:
+Three components are downloaded at runtime and are not part of this repository or its releases:
 
 - **Oodle** decompression library (Epic Games Tools), needed to read the game archives.
+- **[vgmstream](https://github.com/vgmstream/vgmstream)** command-line decoder (ISC), release r2168, downloaded the first time a sound is played in the Audio tab and checked against a pinned SHA-256. Its Windows build ships with FFmpeg (LGPL-2.1), libvorbis and libogg (BSD-3-Clause), mpg123 (LGPL-2.1), libcelt, libspeex (BSD-3-Clause), libatrac9 (MIT) and libg719_decode libraries, under their own licenses.
 - **Mappings** (`.usmap`) for the installed game version, from [valorant-api.com](https://valorant-api.com).
 
 ## App (`app/`)

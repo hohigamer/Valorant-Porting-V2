@@ -104,7 +104,7 @@
                     <StackPanel x:Name="SetupKeyPanel">
                         <TextBlock Text="{DynamicResource GameKey}" Style="{StaticResource SectionLabel}" Margin="0 16 0 6" />
                         <TextBox x:Name="SetupKey" Style="{StaticResource FormInput}" Text="{Binding GameKey, UpdateSourceTrigger=PropertyChanged}"
-                                 FontFamily="Consolas" FontSize="13" MaxLength="80" AutomationProperties.Name="AES key"
+                                 FontFamily="Consolas" FontSize="13" MaxLength="80" AutomationProperties.Name="{DynamicResource GameKey}"
                                  Tag="0x0000…0000" />
                         <TextBlock Text="{DynamicResource GameKeyHint}" Margin="0 6 0 0" FontSize="12"
                                    TextWrapping="Wrap" Foreground="{StaticResource SubTextBrush}" />

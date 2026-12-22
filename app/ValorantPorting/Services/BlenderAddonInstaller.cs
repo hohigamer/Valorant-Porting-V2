@@ -12,6 +12,9 @@ using System.Threading.Tasks;
 
 namespace ValorantPorting.Services;
 
+/// <summary>The Blender version or profile has to be closed first.</summary>
+public sealed class BlenderRunningException(string message) : InvalidOperationException(message);
+
 public static class BlenderAddonInstaller
 {
     private const string AddonId = "valorant_porting";
@@ -27,13 +30,13 @@ public static class BlenderAddonInstaller
 
         var executablePath = Path.GetFullPath(blenderExecutablePath);
         if (!File.Exists(executablePath))
-            throw new FileNotFoundException("The selected Blender executable does not exist.", executablePath);
+            throw new FileNotFoundException(AppUtils.LocalizationManager.Get("ErrBlenderExeNotFound"), executablePath);
 
         var version = detected ?? await DetectVersionAsync(executablePath).ConfigureAwait(false);
         if (version < MinimumBlenderVersion)
-            throw new NotSupportedException($"Blender {MinimumBlenderVersion} or newer is required.");
+            throw new NotSupportedException(AppUtils.LocalizationManager.Format("ErrBlenderTooOld", MinimumBlenderVersion));
         if (IsRunning(executablePath, version))
-            throw new InvalidOperationException("Close this Blender version before installing the add-on.");
+            throw new BlenderRunningException(AppUtils.LocalizationManager.Get("ErrCloseBlenderInstall"));
 
         var addonPackage = FindAddonPackage();
         string? extractionPath = null;
@@ -75,7 +78,7 @@ public static class BlenderAddonInstaller
             if (Directory.Exists(destination)) CopyAddon(destination, staged);
             CopyAddon(source, staged);
             if (IsRunning(executable, version))
-                throw new InvalidOperationException("Close this Blender profile before syncing.");
+                throw new BlenderRunningException(AppUtils.LocalizationManager.Get("ErrCloseBlenderSync"));
             if (Directory.Exists(destination)) Directory.Move(destination, previous);
             try
             {
@@ -142,7 +145,7 @@ public static class BlenderAddonInstaller
                 return sourcePath;
         }
 
-        throw new FileNotFoundException("The Valorant Blender add-on package is missing next to the app.");
+        throw new FileNotFoundException(AppUtils.LocalizationManager.Get("ErrAddonPackageMissing"));
     }
 
     public static string AddonDirectory(Version version)
@@ -194,12 +197,12 @@ public static class BlenderAddonInstaller
     public static async Task<Version> DetectVersionAsync(string path)
     {
         if (!File.Exists(path) || !Path.GetFileName(path).Equals("blender.exe", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Select a valid blender.exe.");
+            throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrBlenderExeInvalid"));
         var output = await RunBlender(path, "--version").ConfigureAwait(false);
         var match = Regex.Match(output, @"(?im)^\s*Blender\s+(\d+\.\d+(?:\.\d+)?)");
         if (!Version.TryParse(match.Groups[1].Value, out var version))
-            throw new InvalidDataException("Blender did not report its version.");
-        if (version < MinimumBlenderVersion) throw new NotSupportedException("Blender 4.0 or newer is required.");
+            throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrBlenderNoVersion"));
+        if (version < MinimumBlenderVersion) throw new NotSupportedException(AppUtils.LocalizationManager.Format("ErrBlenderTooOld", MinimumBlenderVersion));
         return version;
     }
 
@@ -209,7 +212,7 @@ public static class BlenderAddonInstaller
         var versionText = info.ProductVersion ?? info.FileVersion ?? string.Empty;
         var match = Regex.Match(versionText, @"\d+\.\d+(?:\.\d+)?");
         if (!match.Success || !Version.TryParse(match.Value, out var version))
-            throw new InvalidDataException("Could not determine the Blender version from the selected executable.");
+            throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrBlenderVersionUnknown"));
 
         return new Version(version.Major, version.Minor);
     }
@@ -234,7 +237,7 @@ public static class BlenderAddonInstaller
                 }
                 catch (Win32Exception ex)
                 {
-                    throw new IOException("Could not verify whether Blender is running. Close Blender and retry.", ex);
+                    throw new IOException(AppUtils.LocalizationManager.Get("ErrBlenderRunningUnknown"), ex);
                 }
             }
         }
@@ -287,14 +290,14 @@ public static class BlenderAddonInstaller
         var version = await DetectVersionAsync(path).ConfigureAwait(false);
         var folder = AddonDirectory(version);
         if (!Directory.Exists(folder)) return;
-        if (IsRunning(path, version)) throw new InvalidOperationException("Close this Blender profile before uninstalling.");
+        if (IsRunning(path, version)) throw new BlenderRunningException(AppUtils.LocalizationManager.Get("ErrCloseBlenderUninstall"));
         var module = version >= ExtensionApiVersion ? $"bl_ext.user_default.{AddonId}" : AddonId;
         var script = $"import bpy\nmodule = '{module}'\n" +
             "if bpy.context.preferences.addons.get(module) is not None:\n" +
             "    if 'FINISHED' not in bpy.ops.preferences.addon_disable(module=module): raise RuntimeError('Disable failed')\n" +
             "    if 'FINISHED' not in bpy.ops.wm.save_userpref(): raise RuntimeError('Saving preferences failed')\n";
         await RunBlender(path, "--background", "--python-exit-code", "1", "--python-expr", script);
-        if (IsRunning(path, version)) throw new InvalidOperationException("Close Blender before uninstalling.");
+        if (IsRunning(path, version)) throw new BlenderRunningException(AppUtils.LocalizationManager.Get("ErrCloseBlender"));
         // Preserve local edits outside the Blender add-on search path.
         var backup = Path.Combine(AppUtils.AppSettings.DirectoryPath.FullName, "AddonBackups");
         Directory.CreateDirectory(backup);
@@ -318,7 +321,7 @@ public static class BlenderAddonInstaller
         foreach (var argument in arguments) process.StartInfo.ArgumentList.Add(argument);
 
         if (!process.Start())
-            throw new InvalidOperationException("Blender could not be started to enable the add-on.");
+            throw new InvalidOperationException(AppUtils.LocalizationManager.Get("ErrBlenderStart"));
 
         var outputTask = process.StandardOutput.ReadToEndAsync();
         var errorTask = process.StandardError.ReadToEndAsync();
@@ -332,7 +335,7 @@ public static class BlenderAddonInstaller
             if (!process.HasExited)
                 process.Kill(entireProcessTree: true);
             await process.WaitForExitAsync().ConfigureAwait(false);
-            throw new TimeoutException("Blender did not finish the operation in time.");
+            throw new TimeoutException(AppUtils.LocalizationManager.Get("ErrBlenderTimeout"));
         }
 
         var output = await outputTask.ConfigureAwait(false);
@@ -342,7 +345,7 @@ public static class BlenderAddonInstaller
             var details = string.Join(Environment.NewLine,
                 new[] { error.Trim(), output.Trim() }.Where(line => line.Length > 0));
             Serilog.Log.Warning("Blender operation failed: {Details}", details);
-            throw new InvalidOperationException($"Blender operation failed (exit code {process.ExitCode}). See the log.");
+            throw new InvalidOperationException(AppUtils.LocalizationManager.Format("ErrBlenderExit", process.ExitCode));
         }
         return output;
     }

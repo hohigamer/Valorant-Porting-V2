@@ -62,11 +62,37 @@ public static partial class ExportHelpers
     // another item in the UI meanwhile cannot mix two assets. Exports never run concurrently.
     private static UObject MainAsset = null!;
     private static EAssetType CurrentAssetType;
+    // Skin level to export, from 1; 0 exports the highest level.
+    private static int MaxLevel;
 
-    public static void BeginExport(UObject mainAsset, EAssetType assetType)
+    public static void BeginExport(UObject mainAsset, EAssetType assetType, int level = 0)
     {
         MainAsset = mainAsset;
         CurrentAssetType = assetType;
+        MaxLevel = level;
+    }
+
+    /// <summary>Levels of a weapon skin that change its model or materials, numbered from 1.
+    /// The others only add effects, animations or sounds, which are not exported.</summary>
+    public static int[] VisualLevels(UObject mainAsset)
+    {
+        if (!mainAsset.TryGetValue(out UBlueprintGeneratedClass[] levels, "Levels") || levels.Length < 2) return [];
+        var visual = new List<int> { 1 };
+        for (var i = 1; i < levels.Length; i++)
+        {
+            try
+            {
+                if (levels[i]?.ClassDefaultObject?.Load() is not { } level ||
+                    !level.TryGetValue(out UBlueprintGeneratedClass attachment, "SkinAttachment") ||
+                    attachment?.ClassDefaultObject?.Load() is not { } ready) continue;
+                if (ready.TryGetValue(out USkeletalMesh _, "Weapon 1P Cosmetic", "Weapon 1P", "NewMesh") ||
+                    ready.TryGetValue(out UMaterialInstanceConstant[] _, "1p MaterialOverrides", "1pMagazine MaterialOverrides") ||
+                    ready.TryGetValue(out UStaticMesh _, "Magazine 1P", "SpeedLoader"))
+                    visual.Add(i + 1);
+            }
+            catch (Exception ex) { Serilog.Log.Debug(ex, "Skipped a skin level"); }
+        }
+        return visual.Count > 1 ? visual.ToArray() : [];
     }
 
     public static void GunBuddy(List<ExportPart> exportParts, UObject asset)
@@ -103,9 +129,50 @@ public static partial class ExportHelpers
         component.TryGetValue(out USkeletalMesh? _, "SkeletalMesh") ||
         component.TryGetValue(out UStaticMesh? _, "StaticMesh");
 
-    public static void AbilityProp(List<ExportPart> exportParts, UObject equippable)
+    /// <summary>
+    /// The meshes a flex holds. Older flexes set them on the equippable's mesh components like an
+    /// ability; newer ones leave those empty and name them on a Totem_CosmeticComponent, or attach
+    /// one mesh per hand.
+    /// </summary>
+    public static List<UObject> FlexMeshes(UObject totem)
     {
-        foreach (var component in AbilityMeshComponents(equippable))
+        foreach (var propertyName in new[] { "Mesh1P", "Mesh3P" })
+            if (totem.TryGetValue(out UObject component, propertyName) && HasAbilityMesh(component))
+                return new List<UObject> { component };
+
+        var meshes = new List<UObject>();
+        foreach (var export in totem.Owner?.GetExports() ?? Enumerable.Empty<UObject>())
+        {
+            if (export.Class?.Name.Text.StartsWith("Totem_CosmeticComponent_", StringComparison.Ordinal) != true ||
+                export.Class.Load() is not UBlueprintGeneratedClass cosmeticClass ||
+                cosmeticClass.ClassDefaultObject.Load() is not { } cosmetic)
+                continue;
+
+            if (CosmeticMesh(cosmetic) is { } mesh) return new List<UObject> { mesh };
+            if (cosmetic.TryGetValue(out UScriptMap hands, "Ares Totem Mesh Attachment Component Map"))
+                foreach (var hand in hands.Properties.Values)
+                    if (hand?.GetValue<UBlueprintGeneratedClass>()?.ClassDefaultObject.Load() is { } attachment &&
+                        CosmeticMesh(attachment) is { } handMesh)
+                        meshes.Add(handMesh);
+            if (meshes.Count > 0) break;
+        }
+        return meshes;
+    }
+
+    // the first-person mesh carries the full materials; some flexes only have a third-person one
+    private static USkeletalMesh? CosmeticMesh(UObject cosmetic) =>
+        new[] { "1P Mesh", "3p Mesh" }.Select(name => cosmetic.TryGetValue(out USkeletalMesh? mesh, name) ? mesh : null)
+            .FirstOrDefault(mesh => mesh is not null);
+
+    public static void AbilityProp(List<ExportPart> exportParts, UObject equippable) =>
+        MeshComponents(exportParts, AbilityMeshComponents(equippable));
+
+    public static void Flex(List<ExportPart> exportParts, UObject totem) =>
+        MeshComponents(exportParts, FlexMeshes(totem));
+
+    private static void MeshComponents(List<ExportPart> exportParts, List<UObject> components)
+    {
+        foreach (var component in components)
         {
             if (component is USkeletalMesh skeletalMesh)
             {
@@ -158,7 +225,7 @@ public static partial class ExportHelpers
                 AppLog.Warning($"{mesh.Name} has a limited facial hierarchy. Keeping all available bones.");
             return;
         }
-        throw new InvalidDataException("No usable full-body character mesh was found.");
+        throw new InvalidDataException(LocalizationManager.Get("ErrNoBodyMesh"));
     }
 
     public static void Character(List<ExportPart> exportParts, UObject asset,
@@ -321,7 +388,9 @@ public static partial class ExportHelpers
         //
         if (!mainAsset.TryGetValue(out UBlueprintGeneratedClass[] levels, "Levels"))
             levels = Array.Empty<UBlueprintGeneratedClass>();
-        for (var i = 0; i < levels.Length; i++)
+        // Each level only lists what it changes, so a level is the sum of it and the ones before.
+        var count = MaxLevel > 0 ? Math.Min(MaxLevel, levels.Length) : levels.Length;
+        for (var i = 0; i < count; i++)
         {
             var activeO = levels[i];
             var cdoLo = activeO?.ClassDefaultObject?.Load();
@@ -768,6 +837,31 @@ public static partial class ExportHelpers
         return path;
     }, JobToken.Value);
 
+    /// <summary>The artworks of a player card: tall, wide and small.</summary>
+    public static readonly string[] CardArtProperties = { "LargeArt", "WideArt", "SmallArt" };
+
+    public static UTexture2D? CardArt(UObject card, string property) =>
+        card.TryGetValue(out UTexture2D? texture, property) ? texture : null;
+
+    /// <summary>Writes a player card artwork as a PNG file, once, and returns its path.</summary>
+    public static Task<string> ExportCardArt(UObject card, string property) => Task.Run(() =>
+    {
+        var texture = CardArt(card, property) ?? throw new InvalidDataException(LocalizationManager.Format("ErrCardArt", property));
+        var path = GetExportPath(texture, "png");
+        if (File.Exists(path)) return path;
+        using var bitmap = DecodeTexture(texture)?.ToSkBitmap() ?? throw new InvalidDataException(LocalizationManager.Format("ErrDecodeTexture", texture.Name));
+        using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var output = File.Create(temp)) png.SaveTo(output);
+            File.Move(temp, path, true);
+        }
+        finally { File.Delete(temp); }
+        return path;
+    });
+
     /// <summary>Decodes the smallest mip whose longest side still reaches <paramref name="minSize"/>,
     /// or the full texture when it is 0. A 2048 px texture costs 16 MB per decode, a 512 px mip 1 MB.</summary>
     public static CTexture? DecodeTexture(UTexture2D texture, int minSize = 0)
@@ -791,7 +885,7 @@ public static partial class ExportHelpers
             SKBitmap Read(UTexture2D texture)
             {
                 var bitmap = DecodeTexture(texture, minSize)?.ToSkBitmap()
-                             ?? throw new InvalidDataException($"Cannot decode {texture.Name}.");
+                             ?? throw new InvalidDataException(LocalizationManager.Format("ErrDecodeTexture", texture.Name));
                 var longest = Math.Max(bitmap.Width, bitmap.Height);
                 if (minSize <= 0 || longest <= minSize * 2) return bitmap;
                 // Many sprays ship without mips, up to 4096 px: shrink them before the per-pixel

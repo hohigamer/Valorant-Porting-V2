@@ -25,6 +25,26 @@ namespace ValorantPorting.ViewModels;
 
 public sealed record AbilityPropAgentFilter(string Codename, string DisplayName);
 
+/// <summary>One level of a weapon skin in the preview; the last one is the fully upgraded skin.</summary>
+public sealed partial class LevelOption(int number, bool highest) : ObservableObject
+{
+    public int Number { get; } = number;
+    public bool Highest { get; } = highest;
+    public string Label { get; } = number.ToString();
+    public string Help { get; } = string.Format(LocalizationManager.Get("SkinLevelName"), number);
+    [ObservableProperty] private bool isSelected = highest;
+}
+
+public sealed partial class CardArtOption(string property, bool selected) : ObservableObject
+{
+    /// <summary>The card property holding the texture: LargeArt, WideArt or SmallArt.</summary>
+    public string Property { get; } = property;
+    public string Label { get; } = LocalizationManager.Get(Key(property));
+    public string Help { get; } = LocalizationManager.Get(Key(property) + "Help");
+    [ObservableProperty] private bool isSelected = selected;
+    private static string Key(string property) => property switch { "WideArt" => "CardWide", "SmallArt" => "CardSmall", _ => "CardTall" };
+}
+
 public partial class MainViewModel : ObservableObject
 {
     [ObservableProperty]
@@ -165,15 +185,18 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     public async Task ExportSprayPng()
     {
-        if (CurrentAsset is not AssetSelectorItem { aType: EAssetType.Spray } asset)
+        if (CurrentAsset is not AssetSelectorItem { aType: EAssetType.Spray or EAssetType.Card } asset)
         {
-            AppLog.Warning("Select a spray before exporting a PNG.");
+            AppLog.Warning("Select a spray or a player card before exporting a PNG.");
             return;
         }
+        var art = asset.IsCard ? CardArts.FirstOrDefault(a => a.IsSelected) ?? CardArts.FirstOrDefault() : null;
+        if (asset.IsCard && art == null) return;
 
         var safeName = string.Concat(asset.DisplayName.Select(character =>
             Path.GetInvalidFileNameChars().Contains(character) ? '_' : character)).Trim();
-        if (string.IsNullOrWhiteSpace(safeName)) safeName = "Spray";
+        if (string.IsNullOrWhiteSpace(safeName)) safeName = asset.IsCard ? "Card" : "Spray";
+        if (art != null && CardArts.Count > 1) safeName += " (" + art.Label + ")";
 
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
@@ -189,19 +212,21 @@ public partial class MainViewModel : ObservableObject
         try
         {
             ExportStatus = LocalizationManager.Get("ExportingPng");
-            var texturePath = await ExportData.ExportSprayTexture(asset.MainAsset);
+            var texturePath = art != null
+                ? await ExportHelpers.ExportCardArt(asset.MainAsset, art.Property)
+                : await ExportData.ExportSprayTexture(asset.MainAsset);
             if (!Path.GetFullPath(texturePath).Equals(Path.GetFullPath(dialog.FileName), StringComparison.OrdinalIgnoreCase))
                 await Task.Run(() => File.Copy(texturePath, dialog.FileName, true));
             if (ReferenceEquals(CurrentAsset, asset))
-                ExportStatus = LocalizationManager.Get("SprayExported");
-            AppLog.Information($"Exported spray PNG for {asset.DisplayName} to {dialog.FileName}");
+                ExportStatus = LocalizationManager.Get(asset.IsCard ? "CardExported" : "SprayExported");
+            AppLog.Information($"Exported PNG for {asset.DisplayName} to {dialog.FileName}");
         }
         catch (Exception ex)
         {
             if (ReferenceEquals(CurrentAsset, asset))
-                ExportStatus = LocalizationManager.Get("SprayExportFailed");
-            AppLog.Error($"PNG export of spray {asset.DisplayName} failed: {ex.Message}");
-            Serilog.Log.Error(ex, "Spray PNG export failed");
+                ExportStatus = LocalizationManager.Get(asset.IsCard ? "CardExportFailed" : "SprayExportFailed");
+            AppLog.Error($"PNG export of {asset.DisplayName} failed: {ex.Message}");
+            Serilog.Log.Error(ex, "PNG export failed");
         }
     }
 
@@ -219,6 +244,7 @@ public partial class MainViewModel : ObservableObject
     partial void OnCurrentAssetChanged(IExportableAsset? value)
     {
         ExportStatus = "";
+        CardPreview = null;
     }
 
     [ObservableProperty]
@@ -233,11 +259,21 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty] private ObservableCollection<AssetSelectorItem> outfits = new();
     [ObservableProperty] private ObservableCollection<StyleSelector> styles = new();
+    public ObservableCollection<LevelOption> Levels { get; } = new();
+    /// <summary>Skin level to export, or 0 for the highest one.</summary>
+    public int SelectedLevel => Levels.FirstOrDefault(l => l.IsSelected) is { Highest: false } level ? level.Number : 0;
     [ObservableProperty] private ObservableCollection<AssetSelectorItem> weapons = new();
     [ObservableProperty] private ObservableCollection<AssetSelectorItem> melees = new();
     [ObservableProperty] private ObservableCollection<AssetSelectorItem> gunbuddies = new();
+    [ObservableProperty] private ObservableCollection<AssetSelectorItem> flexes = new();
     [ObservableProperty] private ObservableCollection<AssetSelectorItem> maps = new();
     [ObservableProperty] private ObservableCollection<AssetSelectorItem> sprays = new();
+    [ObservableProperty] private ObservableCollection<AssetSelectorItem> cards = new();
+    /// <summary>Player cards: the artworks the card has, the selected one is previewed and exported.</summary>
+    public ObservableCollection<CardArtOption> CardArts { get; } = new();
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StyleImage))]
+    private ImageSource? cardPreview;
     [ObservableProperty] private ObservableCollection<AssetSelectorItem> abilityProps = new();
     [ObservableProperty]
     private ObservableCollection<AbilityPropAgentFilter> abilityPropAgentFilters =
@@ -274,7 +310,7 @@ public partial class MainViewModel : ObservableObject
         AbilityPropAgentFilters.Add(new AbilityPropAgentFilter(codename, agentName));
     }
 
-    public ImageSource StyleImage => currentAsset?.FullSource;
+    public ImageSource StyleImage => CardPreview ?? currentAsset?.FullSource;
     public Visibility StyleVisibility => currentAsset is null ? Visibility.Collapsed : Visibility.Visible;
 
     public Visibility LoadingVisibility => IsReady ? Visibility.Collapsed : Visibility.Visible;
@@ -346,10 +382,10 @@ public partial class MainViewModel : ObservableObject
             case "Help_About":
                 AdonisUI.Controls.MessageBox.Show(new AdonisUI.Controls.MessageBoxModel
                 {
-                    Caption = "About Valorant Porting",
+                    Caption = LocalizationManager.Get("AboutTitle"),
                     Icon = AdonisUI.Controls.MessageBoxImage.Information,
                     Text = $"Valorant Porting {Globals.APP_VERSION}\n\n" +
-                           "Exports Valorant agents, weapon skins, melee skins, gun buddies and maps to Blender.\n\n" +
+                           LocalizationManager.Get("AboutBody") + "\n\n" +
                            Globals.GITHUB_URL,
                     Buttons = new[] { AdonisUI.Controls.MessageBoxButtons.Ok() }
                 });

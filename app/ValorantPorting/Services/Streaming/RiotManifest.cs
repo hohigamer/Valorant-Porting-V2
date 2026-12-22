@@ -91,7 +91,7 @@ public sealed class RiotManifest
         using (var zstd = new Decompressor())
         {
             if (!zstd.TryUnwrap(data.Slice(bodyOffset, bodyLength), body, out var written) || written != bodySize)
-                throw new InvalidDataException("The release manifest is corrupted.");
+                throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrManifestCorrupted"));
         }
 
         try
@@ -100,7 +100,7 @@ public sealed class RiotManifest
         }
         catch (Exception e) when (e is ArgumentOutOfRangeException or IndexOutOfRangeException or OverflowException)
         {
-            throw new InvalidDataException("The release manifest is corrupted.", e);
+            throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrManifestCorrupted"), e);
         }
     }
 
@@ -108,9 +108,9 @@ public sealed class RiotManifest
         out int bodySize)
     {
         if (data.Length < HeaderSize || !data[..4].SequenceEqual("RMAN"u8))
-            throw new InvalidDataException("This is not a Riot release manifest.");
+            throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrManifestNotRiot"));
         if (data[4] != 2)
-            throw new InvalidDataException($"Unsupported release manifest version {data[4]}.{data[5]}.");
+            throw new InvalidDataException(AppUtils.LocalizationManager.Format("ErrManifestVersion", data[4], data[5]));
 
         bodyOffset = BinaryPrimitives.ReadInt32LittleEndian(data[8..]);
         bodyLength = BinaryPrimitives.ReadInt32LittleEndian(data[12..]);
@@ -118,7 +118,7 @@ public sealed class RiotManifest
         bodySize = BinaryPrimitives.ReadInt32LittleEndian(data[24..]);
         if (bodyOffset < HeaderSize || bodyLength <= 0 || (long) bodyOffset + bodyLength > data.Length
             || bodySize is <= 0 or > MaxBodySize)
-            throw new InvalidDataException("The release manifest is corrupted.");
+            throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrManifestCorrupted"));
     }
 
     // Table and field numbers, as Riot's schema declares them.
@@ -189,13 +189,13 @@ public sealed class RiotManifest
             {
                 var location = locations[chunkIds[i]];
                 if (location.Bundle < 0)
-                    throw new InvalidDataException($"The release manifest does not say where to find part of {entry.Path}.");
+                    throw new InvalidDataException(AppUtils.LocalizationManager.Format("ErrManifestPart", entry.Path));
                 chunks[i] = new ManifestChunk(chunkIds[i], fileOffset, location.UncompressedSize, location.Bundle,
                     location.Offset, location.CompressedSize);
                 fileOffset += location.UncompressedSize;
             }
             if (fileOffset != entry.Size)
-                throw new InvalidDataException($"The release manifest describes {entry.Path} inconsistently.");
+                throw new InvalidDataException(AppUtils.LocalizationManager.Format("ErrManifestInconsistent", entry.Path));
             if (chunks.Length > 0) files.Add(new ManifestFile(entry.Path, entry.Size, entry.Locales, chunks));
         }
 
@@ -270,7 +270,7 @@ public sealed class RiotManifest
             if (Field(table, field) is not (var p and > 0)) return (0, 0);
             var start = Offset(p);
             var count = Int32(start);
-            if (count < 0 || count > data.Length) throw new InvalidDataException("The release manifest is corrupted.");
+            if (count < 0 || count > data.Length) throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrManifestCorrupted"));
             return (count, start + 4);
         }
 

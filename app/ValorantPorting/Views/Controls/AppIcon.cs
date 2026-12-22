@@ -6,7 +6,7 @@ using System.Windows.Media;
 
 namespace ValorantPorting.Views.Controls;
 
-public enum IconKind { Home, Activity, Help, Assets, Files, Blender, Settings, Agent, Weapon, Melee, Buddy, Map, Spray, Ability, Shuffle, Sort, SortDescending, Close, ArrowRight, Gear, Text, Star, More, ChevronLeft, ChevronRight, Prop, Discord, Queue, Storage, Animation, Export, Globe, Rig, Palette, Pause, Play, Retry, Stop, Plus, Copy }
+public enum IconKind { Home, Activity, Help, Assets, Files, Blender, Settings, Agent, Weapon, Melee, Buddy, Flex, Map, Spray, Ability, Shuffle, Sort, SortDescending, Close, ArrowRight, Gear, Text, Star, More, ChevronLeft, ChevronRight, Prop, Discord, Queue, Storage, Animation, Export, Globe, Rig, Palette, Pause, Play, Retry, Stop, Plus, Copy, Light, Backdrop, Recenter, Compare, Camera, Audio, Card }
 
 /// <summary>
 /// Resource and brand silhouettes use the same 24-unit grid as the outline controls.
@@ -46,7 +46,10 @@ public sealed class AppIcon : FrameworkElement
         [IconKind.Weapon] = Glyph("M2 6H4V4.5H6V6H19V4.5H21V6H23L22 10H16L14 14H9L7 20H1.5L5 11.5L2 10Z M10 10L9.5 12.5H13L14.2 10Z"),
         [IconKind.Melee] = Glyph("M8.5 12L17 3.5L22.5 1.5L21 8L13 16Z M5.5 11.5L12.5 18.5L11 20L8.5 17.5L4 22L1.5 19.5L6 15L4 13Z"),
         [IconKind.Buddy] = Glyph("M8 5A4 4 0 1 1 16 5A4 4 0 1 1 8 5Z M10 5A2 2 0 1 1 14 5A2 2 0 1 1 10 5Z M12 9L20 12V18L12 23L4 18V12Z M12 10.5L13.5 14L17 15.5L13.5 17L12 20.5L10.5 17L7 15.5L10.5 14Z"),
+        [IconKind.Flex] = Glyph("F1 M6 2H18V9A6 6 0 0 1 6 9Z M2 4H6V6H4V8A2 2 0 0 0 6 10V12A4 4 0 0 1 2 8Z M18 4H22V8A4 4 0 0 1 18 12V10A2 2 0 0 0 20 8V6H18Z M10.5 14H13.5V19H10.5Z M7 19H17V22H7Z"),
+        [IconKind.Audio] = Glyph("M2 8.5H6.5L12 3.5V20.5L6.5 15.5H2Z M15 7.8A4.6 4.6 0 0 1 15 16.2L14 14.6A2.8 2.8 0 0 0 14 9.4Z M17.6 4.3A8.8 8.8 0 0 1 17.6 19.7L16.6 18.2A7 7 0 0 0 16.6 5.8Z"),
         [IconKind.Map] = Glyph("M12 1.5A7 7 0 0 1 19 8.5Q19 12 12 19Q5 12 5 8.5A7 7 0 0 1 12 1.5Z M9.2 8.5A2.8 2.8 0 1 1 14.8 8.5A2.8 2.8 0 1 1 9.2 8.5Z M4 15H6.6L8.4 17H5.5L4.5 20H19.5L18.5 17H15.6L17.4 15H20L22.5 22H1.5Z"),
+        [IconKind.Card] = Glyph("F1 M5 2H19V22H5Z M7 4V20H17V4Z M8 13L11 9L13.5 12L15 10.5L16 12V19H8Z M14 5.5A1.5 1.5 0 1 1 14 8.5A1.5 1.5 0 1 1 14 5.5Z"),
         [IconKind.Spray] = Glyph("M6 2H11V5H6Z M5 6H12L15 9H2Z M2 10.5H15V21L14 22H3L2 21Z M4 17L11 12H13L6 19H4Z M14 3H16V5H14Z M18 1H20V3H18Z M18 5H20V7H18Z M21 8H23V10H21Z"),
         [IconKind.Ability] = Glyph("M10 3L13 10L20 13L13 16L10 23L7 16L0.5 13L7 10Z M10 9L8.8 11.8L6 13L8.8 14.2L10 17L11.2 14.2L14 13L11.2 11.8Z M18 0.5L19.5 4L23 5.5L19.5 7L18 10.5L16.5 7L13 5.5L16.5 4Z M19 17L20 19L22 20L20 21L19 23L18 21L16 20L18 19Z"),
         [IconKind.Shuffle] = Icon("M3,7 L6.5,7 C11,7 13,17 17.5,17 L21,17 M18,14 L21,17 L18,20 M3,17 L6.5,17 C8.3,17 9.5,15.6 10.5,13.8 M13.5,10.2 C14.5,8.4 15.7,7 17.5,7 L21,7 M18,4 L21,7 L18,10"),
@@ -66,6 +69,16 @@ public sealed class AppIcon : FrameworkElement
         [IconKind.Stop] = Icon("M7.5,6 L16.5,6 Q18,6 18,7.5 L18,16.5 Q18,18 16.5,18 L7.5,18 Q6,18 6,16.5 L6,7.5 Q6,6 7.5,6 Z"),
         [IconKind.Plus] = Icon("M12,5 L12,19 M5,12 L19,12"),
         [IconKind.Copy] = Icon("M9,9 L18.5,9 Q20,9 20,10.5 L20,18.5 Q20,20 18.5,20 L10.5,20 Q9,20 9,18.5 Z M15,9 L15,5.5 Q15,4 13.5,4 L5.5,4 Q4,4 4,5.5 L4,13.5 Q4,15 5.5,15 L9,15"),
+        [IconKind.Light] = Icon("M16,12 A4,4 0 1 1 8,12 A4,4 0 1 1 16,12 M12,2.5 L12,4.5 M12,19.5 L12,21.5 M2.5,12 L4.5,12 M19.5,12 L21.5,12 M5.3,5.3 L6.7,6.7 M17.3,17.3 L18.7,18.7 M5.3,18.7 L6.7,17.3 M17.3,6.7 L18.7,5.3",
+            "M16,12 A4,4 0 1 1 8,12 A4,4 0 1 1 16,12"),
+        [IconKind.Backdrop] = Icon("M6,4 L18,4 Q20,4 20,6 L20,18 Q20,20 18,20 L6,20 Q4,20 4,18 L4,6 Q4,4 6,4 Z M4.6,19.4 L19.4,4.6",
+            "M19.4,4.6 L20,6 L20,18 Q20,20 18,20 L6,20 L4.6,19.4 Z"),
+        [IconKind.Recenter] = Icon("M4,8.5 L4,6 Q4,4 6,4 L8.5,4 M15.5,4 L18,4 Q20,4 20,6 L20,8.5 M20,15.5 L20,18 Q20,20 18,20 L15.5,20 M8.5,20 L6,20 Q4,20 4,18 L4,15.5 M14.5,12 A2.5,2.5 0 1 1 9.5,12 A2.5,2.5 0 1 1 14.5,12",
+            "M14.5,12 A2.5,2.5 0 1 1 9.5,12 A2.5,2.5 0 1 1 14.5,12"),
+        [IconKind.Compare] = Icon("M6,4.5 L18,4.5 Q20,4.5 20,6.5 L20,17.5 Q20,19.5 18,19.5 L6,19.5 Q4,19.5 4,17.5 L4,6.5 Q4,4.5 6,4.5 Z M12,4.5 L12,19.5",
+            "M12,4.5 L6,4.5 Q4,4.5 4,6.5 L4,17.5 Q4,19.5 6,19.5 L12,19.5 Z"),
+        [IconKind.Camera] = Icon("M4,9 Q4,7 6,7 L8,7 L9.5,5 L14.5,5 L16,7 L18,7 Q20,7 20,9 L20,17 Q20,19 18,19 L6,19 Q4,19 4,17 Z M15.5,12.8 A3.5,3.5 0 1 1 8.5,12.8 A3.5,3.5 0 1 1 15.5,12.8",
+            "M15.5,12.8 A3.5,3.5 0 1 1 8.5,12.8 A3.5,3.5 0 1 1 15.5,12.8"),
         [IconKind.Queue] = Icon("M4,5 L16,5 M4,10.5 L16,10.5 M4,16 L10.5,16 M14.5,13.5 L19.5,16.3 L14.5,19.1 Z"),
         [IconKind.Storage] = Icon("M3.5,14 L5.9,6.2 Q6.3,5 7.5,5 L16.5,5 Q17.7,5 18.1,6.2 L20.5,14 L20.5,17.5 Q20.5,19.5 18.5,19.5 L5.5,19.5 Q3.5,19.5 3.5,17.5 Z M3.5,14 L20.5,14 M16.5,16.8 L16.5,16.81")
     };

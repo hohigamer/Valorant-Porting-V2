@@ -178,7 +178,7 @@ public class CUE4ParseViewModel : ObservableObject
     private static (string Fingerprint, DateTime LatestWriteTimeUtc) GetArchiveFingerprint(string? directory)
     {
         if (string.IsNullOrEmpty(directory))
-            throw new InvalidDataException("The Valorant archive directory is not available.");
+            throw new InvalidDataException(LocalizationManager.Get("ErrArchiveFolder"));
 
         var archiveFiles = Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
             .Select(path => new FileInfo(path))
@@ -188,7 +188,7 @@ public class CUE4ParseViewModel : ObservableObject
             .OrderBy(file => Path.GetRelativePath(directory, file.FullName), StringComparer.OrdinalIgnoreCase)
             .ToArray();
         if (archiveFiles.Length == 0)
-            throw new InvalidDataException("No Valorant .pak, .utoc, or .ucas archives were found.");
+            throw new InvalidDataException(LocalizationManager.Get("ErrNoArchives"));
 
         var fingerprintInput = new StringBuilder();
         foreach (var file in archiveFiles)

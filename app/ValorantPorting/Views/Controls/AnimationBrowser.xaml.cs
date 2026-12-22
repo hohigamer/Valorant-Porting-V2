@@ -185,7 +185,7 @@ public partial class AnimationBrowser : UserControl
             _segments.Add((i,parent,Math.Clamp(length*.18f,.003f,.047f),transform));
             low=Vector3.Min(low,Vector3.Min(a,b)); high=Vector3.Max(high,Vector3.Max(a,b));
         }
-        if (_segments.Count==0) throw new InvalidOperationException("No character joints found.");
+        if (_segments.Count==0) throw new InvalidOperationException(LocalizationManager.Get("ErrNoJoints"));
         _bones=group;
         _mannequin=new PoseMannequin(clip);
         if (_mannequin.Available)

@@ -72,7 +72,7 @@ public partial class AssetSelectorItem : IExportableAsset
         else
         {
 
-            if (assetType == EAssetType.Spray)
+            if (assetType is EAssetType.Spray or EAssetType.Card)
             {
                 AccentRibbon.Visibility = Visibility.Collapsed;
                 DisplayImage.Width = 116;
@@ -141,7 +141,7 @@ public partial class AssetSelectorItem : IExportableAsset
     {
         FullSource = bitmap;
         DisplayImage.Source = IsMap ? CropToCard(bitmap) : bitmap;
-        if (!IsMap && !IsSpray) AccentRibbon.Fill = _accent ??= PickPortraitAccent(bitmap);
+        if (!IsMap && !IsSpray && !IsCard) AccentRibbon.Fill = _accent ??= PickPortraitAccent(bitmap);
         if (IsVisible && SystemParameters.ClientAreaAnimation)
         {
             Motion.Show(ImageHost, reveal);
@@ -285,19 +285,22 @@ public partial class AssetSelectorItem : IExportableAsset
     private const int MaxIconSize = 384;
 
     public static BitmapImage? CreateIcon(UTexture2D texture, bool trimTransparent = false,
-        ExportHelpers.SprayTexture? source = null) =>
-        CreateIconPng(texture, trimTransparent, source) is { } png ? Decode(png) : null;
+        ExportHelpers.SprayTexture? source = null, int maxSize = MaxIconSize) =>
+        CreateIconPng(texture, trimTransparent, source, maxSize) is { } png ? Decode(png) : null;
 
-    private static byte[]? CreateIconPng(UTexture2D texture, bool trimTransparent, ExportHelpers.SprayTexture? source)
+    /// <summary>The item's art at a larger size than the tiles, for the quick preview. Call off the UI thread.</summary>
+    internal BitmapImage? CreateLarge(int maxSize) => CreateIcon(Texture, IsSpray, SpraySource, maxSize);
+
+    private static byte[]? CreateIconPng(UTexture2D texture, bool trimTransparent, ExportHelpers.SprayTexture? source, int maxSize = MaxIconSize)
     {
-        using var decoded = source?.Decode(MaxIconSize) ?? ExportHelpers.DecodeTexture(texture, MaxIconSize)?.ToSkBitmap();
+        using var decoded = source?.Decode(maxSize) ?? ExportHelpers.DecodeTexture(texture, maxSize)?.ToSkBitmap();
         if (decoded is null) return null;
         using var trimmed = trimTransparent ? CropTransparentBounds(decoded) : null;
         var bitmap = trimmed ?? decoded;
 
         // Previews are shown at most ~300 px wide. Keeping the full-size textures (up to 2048 px)
         // for hundreds of items cost several GB of memory.
-        var scale = Math.Min(1.0, (double)MaxIconSize / Math.Max(bitmap.Width, bitmap.Height));
+        var scale = Math.Min(1.0, (double)maxSize / Math.Max(bitmap.Width, bitmap.Height));
         using var resized = scale < 1.0
             ? bitmap.Resize(new SKImageInfo(Math.Max(1, (int)(bitmap.Width * scale)), Math.Max(1, (int)(bitmap.Height * scale))), SKFilterQuality.High)
             : null;
@@ -395,7 +398,8 @@ public partial class AssetSelectorItem : IExportableAsset
     public BitmapImage? Minimap { get; set; }
     public bool IsMap => aType == EAssetType.Map;
     public bool IsSpray => aType == EAssetType.Spray;
-    public bool IsAbilityProp => aType == EAssetType.AbilityProp;
+    public bool IsCard => aType == EAssetType.Card;
+    public bool IsAbilityProp => aType is EAssetType.AbilityProp or EAssetType.Flex;
     public bool HasMinimap => Minimap is not null;
     public UObject Asset => _asset.Value;
     public bool IsRandom { get; set; }

@@ -31,6 +31,7 @@
     </ItemGroup>
     <ItemGroup>
         <Resource Include="Resources\KoFi.png" />
+        <EmbeddedResource Include="Resources\Languages\*.json" LogicalName="ValorantPorting.Languages.%(Filename)%(Extension)" />
     </ItemGroup>
     <!--
     tools/build.ps1 embeds the packaged Blender add-on of this version (-p:VpAddonPackage=...), so the exe can

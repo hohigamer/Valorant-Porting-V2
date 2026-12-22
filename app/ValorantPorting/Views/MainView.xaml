@@ -15,6 +15,7 @@
     Loaded="OnLoaded" PreviewKeyDown="OnWindowPreviewKeyDown" StateChanged="OnWindowStateChanged">
     <shell:WindowChrome.WindowChrome><shell:WindowChrome CornerRadius="0" CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0" UseAeroCaptionButtons="False"/></shell:WindowChrome.WindowChrome>
     <Window.Resources>
+        <Style x:Key="KeyCap" TargetType="Border"><Setter Property="BorderBrush" Value="{StaticResource ControlEdge}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Background" Value="{StaticResource Surface2Brush}"/><Setter Property="Padding" Value="7 2"/><Setter Property="MinWidth" Value="28"/><Setter Property="TextElement.FontSize" Value="12"/><Setter Property="TextElement.FontWeight" Value="SemiBold"/><Setter Property="TextElement.Foreground" Value="{StaticResource MainTextBrush}"/><Setter Property="TextBlock.TextAlignment" Value="Center"/></Style>
         <Style x:Key="PageTitle" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
@@ -270,6 +271,22 @@
                                 </Grid>
                             </controls:TacticalFrame>
                         </StackPanel>
+                        <StackPanel x:Name="AudioFilters" Orientation="Horizontal" Grid.Column="1" Visibility="Collapsed">
+                            <controls:TacticalFrame Width="204" Height="44" Margin="10 0 0 0" Padding="1" CornerRadius="0" Background="{StaticResource NavGradient}" BorderBrush="{DynamicResource AccentRedBrush}" BorderThickness="1.5">
+                                <Grid>
+                                    <controls:AppIcon Kind="Audio" Width="18" Height="18" Margin="12 0 0 0" HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="{DynamicResource AccentRedBrush}" IsHitTestVisible="False"/>
+                                    <ComboBox x:Name="AudioType" SelectionChanged="FilterAudio" Margin="0" Padding="38 0 26 0" MinHeight="0" Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Foreground="{StaticResource MainTextBrush}" FontWeight="SemiBold" FontSize="13" VerticalContentAlignment="Center" AutomationProperties.Name="{DynamicResource AudioType}" ToolTip="{DynamicResource AudioType}">
+                                    </ComboBox>
+                                </Grid>
+                            </controls:TacticalFrame>
+                            <controls:TacticalFrame Width="194" Height="44" Margin="10 0 0 0" Padding="1" CornerRadius="0" Background="{StaticResource NavGradient}" BorderBrush="{DynamicResource AccentRedBrush}" BorderThickness="1.5">
+                                <Grid>
+                                    <controls:AppIcon Kind="Agent" Width="18" Height="18" Margin="12 0 0 0" HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="{DynamicResource AccentRedBrush}" IsHitTestVisible="False"/>
+                                    <ComboBox x:Name="AudioGroup" SelectionChanged="FilterAudio" Margin="0" Padding="38 0 26 0" MinHeight="0" Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Foreground="{StaticResource MainTextBrush}" FontWeight="SemiBold" FontSize="13" VerticalContentAlignment="Center" AutomationProperties.Name="{DynamicResource AudioGroup}" ToolTip="{DynamicResource AudioGroup}">
+                                    </ComboBox>
+                                </Grid>
+                            </controls:TacticalFrame>
+                        </StackPanel>
                         <controls:TacticalFrame x:Name="MapFilterFrame" Grid.Column="1" Width="194" Height="44" Margin="10 0 0 0" Padding="1" CornerRadius="0" Background="{StaticResource NavGradient}" BorderBrush="{DynamicResource AccentRedBrush}" BorderThickness="1.5" Visibility="Collapsed">
                             <Grid>
                                 <controls:AppIcon Kind="Map" Width="18" Height="18" Margin="12 0 0 0" HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="{DynamicResource AccentRedBrush}" IsHitTestVisible="False"/>
@@ -315,6 +332,10 @@
                                 <TabItem.Header><StackPanel Orientation="Horizontal"><controls:AppIcon Style="{StaticResource CategoryIcon}" Kind="Buddy" Width="20" Height="20" Margin="0 0 12 0"/><TextBlock Text="{DynamicResource Buddies}" VerticalAlignment="Center"/></StackPanel></TabItem.Header>
                                 <ListBox ItemsSource="{Binding Gunbuddies}" Style="{StaticResource BrowserList}" SelectionChanged="OnAssetSelectionChanged" PreviewMouseLeftButtonDown="OnAssetCardMouseDown" AutomationProperties.Name="{DynamicResource Buddies}"/>
                             </TabItem>
+                            <TabItem Tag="{x:Static local:EAssetType.Flex}" Style="{StaticResource CategoryTabItem}" AutomationProperties.Name="{DynamicResource Flex}">
+                                <TabItem.Header><StackPanel Orientation="Horizontal"><controls:AppIcon Style="{StaticResource CategoryIcon}" Kind="Flex" Width="20" Height="20" Margin="0 0 12 0"/><TextBlock Text="{DynamicResource Flex}" VerticalAlignment="Center"/></StackPanel></TabItem.Header>
+                                <ListBox ItemsSource="{Binding Flexes}" Style="{StaticResource BrowserList}" SelectionChanged="OnAssetSelectionChanged" PreviewMouseLeftButtonDown="OnAssetCardMouseDown" AutomationProperties.Name="{DynamicResource Flex}"/>
+                            </TabItem>
                             <TabItem Tag="{x:Static local:EAssetType.Map}" Style="{StaticResource CategoryTabItem}" AutomationProperties.Name="{DynamicResource Maps}">
                                 <TabItem.Header><StackPanel Orientation="Horizontal"><controls:AppIcon Style="{StaticResource CategoryIcon}" Kind="Map" Width="20" Height="20" Margin="0 0 12 0"/><TextBlock Text="{DynamicResource Maps}" VerticalAlignment="Center"/></StackPanel></TabItem.Header>
                                 <ListBox ItemsSource="{Binding Maps}" Style="{StaticResource BrowserList}" SelectionChanged="OnAssetSelectionChanged" PreviewMouseLeftButtonDown="OnAssetCardMouseDown" AutomationProperties.Name="{DynamicResource Maps}"/>
@@ -322,6 +343,10 @@
                             <TabItem Tag="{x:Static local:EAssetType.Spray}" Style="{StaticResource CategoryTabItem}" AutomationProperties.Name="{DynamicResource Sprays}">
                                 <TabItem.Header><StackPanel Orientation="Horizontal"><controls:AppIcon Style="{StaticResource CategoryIcon}" Kind="Spray" Width="20" Height="20" Margin="0 0 12 0"/><TextBlock Text="{DynamicResource Sprays}" VerticalAlignment="Center"/></StackPanel></TabItem.Header>
                                 <ListBox ItemsSource="{Binding Sprays}" Style="{StaticResource BrowserList}" SelectionChanged="OnAssetSelectionChanged" PreviewMouseLeftButtonDown="OnAssetCardMouseDown" AutomationProperties.Name="{DynamicResource Sprays}"/>
+                            </TabItem>
+                            <TabItem Tag="{x:Static local:EAssetType.Card}" Style="{StaticResource CategoryTabItem}" AutomationProperties.Name="{DynamicResource Cards}">
+                                <TabItem.Header><StackPanel Orientation="Horizontal"><controls:AppIcon Style="{StaticResource CategoryIcon}" Kind="Card" Width="20" Height="20" Margin="0 0 12 0"/><TextBlock Text="{DynamicResource Cards}" VerticalAlignment="Center"/></StackPanel></TabItem.Header>
+                                <ListBox ItemsSource="{Binding Cards}" Style="{StaticResource BrowserList}" SelectionChanged="OnAssetSelectionChanged" PreviewMouseLeftButtonDown="OnAssetCardMouseDown" AutomationProperties.Name="{DynamicResource Cards}"/>
                             </TabItem>
                             <TabItem Tag="{x:Static local:EAssetType.AbilityProp}" Style="{StaticResource CategoryTabItem}" AutomationProperties.Name="{DynamicResource AbilityProps}">
                                 <TabItem.Header><StackPanel Orientation="Horizontal"><controls:AppIcon Style="{StaticResource CategoryIcon}" Kind="Ability" Width="20" Height="20" Margin="0 0 12 0"/><TextBlock Text="{DynamicResource AbilityProps}" VerticalAlignment="Center"/></StackPanel></TabItem.Header>
@@ -334,6 +359,10 @@
                             <TabItem Tag="{x:Static local:EAssetType.Animation}" Style="{StaticResource CategoryTabItem}" AutomationProperties.Name="{DynamicResource AnimationsTab}">
                                 <TabItem.Header><StackPanel Orientation="Horizontal"><controls:AppIcon Style="{StaticResource CategoryIcon}" Kind="Animation" Width="20" Height="20" Margin="0 0 12 0"/><TextBlock Text="{DynamicResource AnimationsTab}" VerticalAlignment="Center"/></StackPanel></TabItem.Header>
                                 <controls:AnimationBrowser x:Name="Animations"/>
+                            </TabItem>
+                            <TabItem Tag="{x:Static local:EAssetType.Audio}" Style="{StaticResource CategoryTabItem}" AutomationProperties.Name="{DynamicResource AudioTab}">
+                                <TabItem.Header><StackPanel Orientation="Horizontal"><controls:AppIcon Style="{StaticResource CategoryIcon}" Kind="Audio" Width="20" Height="20" Margin="0 0 12 0"/><TextBlock Text="{DynamicResource AudioTab}" VerticalAlignment="Center"/></StackPanel></TabItem.Header>
+                                <controls:AudioBrowser x:Name="AudioPanel"/>
                             </TabItem>
                         </controls:StackedTabControl>
 
@@ -353,13 +382,13 @@
                                             <Border.Style><Style TargetType="Border"><Setter Property="Grid.RowSpan" Value="2"/><Setter Property="MinHeight" Value="160"/><Style.Triggers><DataTrigger Binding="{Binding CurrentAsset.IsMap}" Value="True"><Setter Property="Grid.RowSpan" Value="1"/><Setter Property="Height" Value="168"/></DataTrigger></Style.Triggers></Style></Border.Style>
                                             <Border.Background><RadialGradientBrush Center=".5,.62" GradientOrigin=".5,.62" RadiusX=".75" RadiusY=".62" Opacity=".18"><GradientStop Color="{DynamicResource AccentRedColor}" Offset="0"/><GradientStop Color="{StaticResource BgColor}" Offset="1"/></RadialGradientBrush></Border.Background>
                                             <Image x:Name="PreviewImage" Source="{Binding StyleImage}" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality">
-                                                <Image.Style><Style TargetType="Image"><Setter Property="Stretch" Value="Uniform"/><Setter Property="Margin" Value="18"/><Setter Property="MaxWidth" Value="300"/><Setter Property="MaxHeight" Value="300"/><Style.Triggers><DataTrigger Binding="{Binding CurrentAsset.IsMap}" Value="True"><Setter Property="Stretch" Value="UniformToFill"/><Setter Property="Margin" Value="0"/></DataTrigger></Style.Triggers></Style></Image.Style>
+                                                <Image.Style><Style TargetType="Image"><Setter Property="Stretch" Value="Uniform"/><Setter Property="Margin" Value="18"/><Setter Property="MaxWidth" Value="300"/><Setter Property="MaxHeight" Value="300"/><Style.Triggers><DataTrigger Binding="{Binding CurrentAsset.IsMap}" Value="True"><Setter Property="Stretch" Value="UniformToFill"/><Setter Property="Margin" Value="0"/></DataTrigger><DataTrigger Binding="{Binding CurrentAsset.IsCard}" Value="True"><Setter Property="MaxWidth" Value="Infinity"/><Setter Property="MaxHeight" Value="Infinity"/></DataTrigger></Style.Triggers></Style></Image.Style>
                                             </Image>
                                         </controls:TacticalFrame>
                                         <DockPanel Grid.Row="1" Margin="0 12 0 0">
                                             <DockPanel.Style><Style TargetType="DockPanel"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding CurrentAsset.HasMinimap}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></DockPanel.Style>
                                             <Border CornerRadius="0" Background="{StaticResource BgBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
-                                                <Image Source="{Binding CurrentAsset.Minimap}" Stretch="Uniform" Margin="12" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Minimap"/>
+                                                <Image Source="{Binding CurrentAsset.Minimap}" Stretch="Uniform" Margin="12" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="{DynamicResource Minimap}"/>
                                             </Border>
                                         </DockPanel>
                                     </Grid>
@@ -369,6 +398,30 @@
                                         <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="-5 0">
                                             <ItemsControl ItemsSource="{Binding Styles}" Focusable="False"/>
                                         </ScrollViewer>
+                                    </StackPanel>
+                                    <!-- weapon skins: the level to export, when levels change the model -->
+                                    <StackPanel Grid.Row="2" Margin="0 18 0 0">
+                                        <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers><DataTrigger Binding="{Binding Levels.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                                        <TextBlock Text="{DynamicResource SkinLevel}" Foreground="{StaticResource SubTextBrush}" FontSize="13" Margin="0 0 0 8"/>
+                                        <ItemsControl ItemsSource="{Binding Levels}" Focusable="False" Margin="-3 0" AutomationProperties.Name="{DynamicResource SkinLevel}">
+                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate><DataTemplate>
+                                                <RadioButton GroupName="SkinLevel" Style="{StaticResource PerspectiveOption}" Margin="3 0" Content="{Binding Label}" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                    ToolTip="{Binding Help}" AutomationProperties.Name="{Binding Help}"/>
+                                            </DataTemplate></ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <!-- player cards: the artwork to preview and export -->
+                                    <StackPanel Grid.Row="2" Margin="0 18 0 0">
+                                        <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers><DataTrigger Binding="{Binding CardArts.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                                        <TextBlock Text="{DynamicResource CardArt}" Foreground="{StaticResource SubTextBrush}" FontSize="13" Margin="0 0 0 8"/>
+                                        <ItemsControl ItemsSource="{Binding CardArts}" Focusable="False" Margin="-3 0" AutomationProperties.Name="{DynamicResource CardArt}">
+                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate><DataTemplate>
+                                                <RadioButton GroupName="CardArt" Style="{StaticResource PerspectiveOption}" Margin="3 0" Content="{Binding Label}" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                    ToolTip="{Binding Help}" AutomationProperties.Name="{Binding Help}"/>
+                                            </DataTemplate></ItemsControl.ItemTemplate>
+                                        </ItemsControl>
                                     </StackPanel>
                                     <!-- agents only: which models go to Blender -->
                                     <StackPanel Grid.Row="2" Margin="0 18 0 0">
@@ -405,7 +458,7 @@
                                         <ProgressBar Height="2" IsIndeterminate="True" Foreground="{DynamicResource AccentRedBrush}" Background="{StaticResource Surface3Brush}" Margin="0 8 0 0" BorderThickness="0"><ProgressBar.Style><Style TargetType="ProgressBar"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding IsBusy}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></ProgressBar.Style></ProgressBar>
                                     </StackPanel>
                                     <StackPanel Grid.Row="4" Margin="0 12 0 0">
-<Grid Margin="0 0 0 10"><Grid.ColumnDefinitions><ColumnDefinition Width="44"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Button Style="{StaticResource SecondaryButton}" Height="44" Padding="0" ToolTip="{DynamicResource VPStar}" AutomationProperties.Name="{DynamicResource VPStar}" Click="ToggleStars"><controls:AppIcon Kind="Star" Width="18" Height="18"/></Button><Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Height="44" Padding="8 0" Content="{DynamicResource VPInspect}" Click="Inspect"/><Button Grid.Column="4" Style="{StaticResource SecondaryButton}" Height="44" Padding="8 0" Click="SendSelection" ToolTip="{DynamicResource QueueAddHelp}" AutomationProperties.Name="{DynamicResource QueueAddHelp}"><StackPanel Orientation="Horizontal"><controls:AppIcon Kind="Plus" Width="14" Height="14" Margin="0 0 8 0" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/><TextBlock Tag="{DynamicResource QueueAddShort}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" VerticalAlignment="Center"/></StackPanel></Button></Grid>
+<Grid Margin="0 0 0 10"><Grid.ColumnDefinitions><ColumnDefinition Width="44"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Button Style="{StaticResource SecondaryButton}" Height="44" Padding="0" ToolTip="{DynamicResource VPStar}" AutomationProperties.Name="{DynamicResource VPStar}" Click="ToggleStars"><controls:AppIcon Kind="Star" Width="18" Height="18"/></Button><Button Grid.Column="2" Height="44" Padding="8 0" Content="{DynamicResource VPInspect}" Click="Inspect"><Button.Style><Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}"><Style.Triggers><DataTrigger Binding="{Binding CurrentAsset.IsCard}" Value="True"><Setter Property="Grid.ColumnSpan" Value="3"/></DataTrigger></Style.Triggers></Style></Button.Style></Button><Button Grid.Column="4" Height="44" Padding="8 0" Click="SendSelection" ToolTip="{DynamicResource QueueAddHelp}" AutomationProperties.Name="{DynamicResource QueueAddHelp}"><Button.Style><Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}"><Style.Triggers><DataTrigger Binding="{Binding CurrentAsset.IsCard}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Button.Style><StackPanel Orientation="Horizontal"><controls:AppIcon Kind="Plus" Width="14" Height="14" Margin="0 0 8 0" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/><TextBlock Tag="{DynamicResource QueueAddShort}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" VerticalAlignment="Center"/></StackPanel></Button></Grid>
                                         <Button Command="{Binding ExportSprayPngCommand}" AutomationProperties.Name="{DynamicResource ExportPng}">
                                             <Button.Style>
                                                 <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
@@ -431,7 +484,16 @@
                                                 </TextBlock>
                                             </StackPanel>
                                         </Button>
-                                        <Button Command="{Binding ExportBlenderCommand}" Style="{StaticResource AccentOutlineButton}" AutomationProperties.Name="{Binding Tag, ElementName=ImportButtonLabel}" ToolTip="{Binding Tag, ElementName=ImportButtonLabel}">
+                                        <!-- player cards are images: the main action exports the PNG instead of sending to Blender -->
+                                        <Button AutomationProperties.Name="{Binding Tag, ElementName=ImportButtonLabel}" ToolTip="{Binding Tag, ElementName=ImportButtonLabel}">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource AccentOutlineButton}">
+                                                    <Setter Property="Command" Value="{Binding ExportBlenderCommand}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding CurrentAsset.IsCard}" Value="True"><Setter Property="Command" Value="{Binding ExportSprayPngCommand}"/></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock x:Name="ImportButtonLabel" FontFamily="{StaticResource DisplayFont}" VerticalAlignment="Center" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}">
                                                     <TextBlock.Style>
@@ -440,6 +502,8 @@
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding CurrentAsset.IsSpray}" Value="True"><Setter Property="Tag" Value="{DynamicResource ImportToBlender}"/></DataTrigger>
                                                                 <DataTrigger Binding="{Binding CurrentAsset.IsAbilityProp}" Value="True"><Setter Property="Tag" Value="{DynamicResource ImportToBlender}"/></DataTrigger>
+                                                                <DataTrigger Binding="{Binding CurrentAsset.IsCard}" Value="True"><Setter Property="Tag" Value="{DynamicResource ExportPng}"/></DataTrigger>
+                                                                <DataTrigger Binding="{Binding ExportSprayPngCommand.IsRunning}" Value="True"><Setter Property="Tag" Value="{DynamicResource ExportingPng}"/></DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
                                                     </TextBlock.Style>
@@ -868,7 +932,7 @@
                                     <TextBlock Text="{DynamicResource PaksFolder}" Style="{StaticResource FieldLabel}" Margin="0 18 0 8"/>
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                        <TextBox x:Name="ArchivePathInput" Text="{Binding Settings.ArchivePath, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormInput}" MinWidth="260" AutomationProperties.Name="Valorant Paks folder"/>
+                                        <TextBox x:Name="ArchivePathInput" Text="{Binding Settings.ArchivePath, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormInput}" MinWidth="260" AutomationProperties.Name="{DynamicResource PaksFolder}"/>
                                         <Button Grid.Column="1" Content="{DynamicResource Browse}" Click="OnBrowseInstallationClick" Style="{StaticResource SecondaryButton}" Margin="12 0 0 0"/>
                                     </Grid>
                                 </StackPanel>
@@ -881,10 +945,10 @@
                                     </Grid>
                                 </StackPanel>
                                 <TextBlock Text="{DynamicResource GameLanguage}" Style="{StaticResource FieldLabel}" Margin="0 18 0 8"/>
-                                <ComboBox Style="{StaticResource TacticalSettingsComboBox}" AutomationProperties.Name="Game language" ItemsSource="{extensions:EnumToItemsSource {x:Type cue4Parse:UE4.Versions.ELanguage}}" SelectedItem="{Binding Settings.Language, Converter={StaticResource EnumToString}}"/>
+                                <ComboBox Style="{StaticResource TacticalSettingsComboBox}" AutomationProperties.Name="{DynamicResource GameLanguage}" ItemsSource="{extensions:EnumToItemsSource {x:Type cue4Parse:UE4.Versions.ELanguage}}" SelectedItem="{Binding Settings.Language, Converter={StaticResource EnumToString}}"/>
                                 <!-- With a built-in key this field is an optional override, for when a game update changes the key. -->
                                 <TextBlock x:Name="GameKeyLabel" Text="{DynamicResource GameKey}" Style="{StaticResource FieldLabel}" Margin="0 18 0 8"/>
-                                <TextBox x:Name="GameKeyInput" Text="{Binding Settings.GameKey, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormInput}" FontFamily="Consolas" FontSize="13" MaxLength="80" Tag="0x0000…0000" AutomationProperties.Name="AES key"/>
+                                <TextBox x:Name="GameKeyInput" Text="{Binding Settings.GameKey, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormInput}" FontFamily="Consolas" FontSize="13" MaxLength="80" Tag="0x0000…0000" AutomationProperties.Name="{DynamicResource GameKey}"/>
                                 <TextBlock x:Name="GameKeyHintText" Text="{DynamicResource GameKeyHint}" Margin="0 8 0 0" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource SubTextBrush}"/>
                             </StackPanel>
                         </controls:TacticalFrame>
@@ -898,7 +962,7 @@
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                     <StackPanel>
                                         <TextBlock Text="{DynamicResource InterfaceLanguage}" Style="{StaticResource FieldLabel}" Margin="0 0 0 8"/>
-                                        <ComboBox Style="{StaticResource TacticalSettingsComboBox}" AutomationProperties.Name="Interface language" ItemsSource="{extensions:EnumToItemsSource {x:Type local:EAppLanguage}}" SelectedItem="{Binding Settings.AppLanguage, Converter={StaticResource EnumToString}}"/>
+                                        <ComboBox Style="{StaticResource TacticalSettingsComboBox}" AutomationProperties.Name="{DynamicResource InterfaceLanguage}" ItemsSource="{extensions:EnumToItemsSource {x:Type local:EAppLanguage}}" SelectedItem="{Binding Settings.AppLanguage, Converter={StaticResource EnumToString}}"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="{DynamicResource AccentColor}" Style="{StaticResource FieldLabel}" Margin="0 0 0 8"/>
@@ -917,7 +981,7 @@
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                     <StackPanel>
                                         <TextBlock Text="{DynamicResource RigType}" Style="{StaticResource FieldLabel}" Margin="0 0 0 8"/>
-                                        <ComboBox Style="{StaticResource TacticalSettingsComboBox}" AutomationProperties.Name="Rig type" SelectedValue="{Binding Settings.CharacterRig}" SelectedValuePath="Tag">
+                                        <ComboBox Style="{StaticResource TacticalSettingsComboBox}" AutomationProperties.Name="{DynamicResource RigType}" SelectedValue="{Binding Settings.CharacterRig}" SelectedValuePath="Tag">
                                             <ComboBoxItem Content="{DynamicResource NormalRig}" Tag="{x:Static local:ECharacterRig.Normal}"/>
                                             <ComboBoxItem Content="{DynamicResource TastyRig}" Tag="{x:Static local:ECharacterRig.Tasty}"/>
                                         </ComboBox>
@@ -1046,15 +1110,8 @@
                                 <TextBlock Tag="{DynamicResource HelpSelectExport}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" FontFamily="{StaticResource DisplayFont}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource MainTextBrush}"/>
                                 <TextBlock Text="{DynamicResource HelpPickAsset}" Style="{StaticResource PageSubtitle}" TextWrapping="Wrap" Margin="0 8 0 26"/>
                                 <Border Height="1" Background="{StaticResource LineBrush}"/>
-                                <WrapPanel Margin="0 20 0 12" AutomationProperties.Name="{DynamicResource KeysTitle}">
-                                    <WrapPanel.Resources>
-                                        <Style x:Key="KeyCap" TargetType="Border"><Setter Property="BorderBrush" Value="{StaticResource ControlEdge}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Background" Value="{StaticResource Surface2Brush}"/><Setter Property="Padding" Value="7 2"/><Setter Property="MinWidth" Value="28"/><Setter Property="TextElement.FontSize" Value="12"/><Setter Property="TextElement.FontWeight" Value="SemiBold"/><Setter Property="TextElement.Foreground" Value="{StaticResource MainTextBrush}"/></Style>
-                                    </WrapPanel.Resources>
-                                    <StackPanel Orientation="Horizontal" Margin="0 0 28 8"><Border Style="{StaticResource KeyCap}"><TextBlock Text="Ctrl + F"/></Border><TextBlock Text="{DynamicResource KeySearch}" Foreground="{StaticResource SubTextBrush}" FontSize="13" VerticalAlignment="Center" Margin="10 0 0 0"/></StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0 0 28 8"><Border Style="{StaticResource KeyCap}"><TextBlock Text="Ctrl + D"/></Border><TextBlock Text="{DynamicResource KeyFavorite}" Foreground="{StaticResource SubTextBrush}" FontSize="13" VerticalAlignment="Center" Margin="10 0 0 0"/></StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0 0 28 8"><Border Style="{StaticResource KeyCap}"><TextBlock Text="Ctrl + Q"/></Border><TextBlock Text="{DynamicResource KeyQueue}" Foreground="{StaticResource SubTextBrush}" FontSize="13" VerticalAlignment="Center" Margin="10 0 0 0"/></StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0 0 0 8"><Border Style="{StaticResource KeyCap}"><TextBlock Text="{DynamicResource KeyEsc}"/></Border><TextBlock Text="{DynamicResource KeyClosePreview}" Foreground="{StaticResource SubTextBrush}" FontSize="13" VerticalAlignment="Center" Margin="10 0 0 0"/></StackPanel>
-                                </WrapPanel>
+                                <TextBlock Tag="{DynamicResource KeysTitle}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" FontFamily="{StaticResource DisplayFont}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource MainTextBrush}" Margin="0 24 0 14"/>
+                                <WrapPanel x:Name="HelpKeys" Margin="0 0 0 16" AutomationProperties.Name="{DynamicResource KeysTitle}"/>
                                 <Button Content="{DynamicResource Documentation}" Command="{Binding MenuCommand}" CommandParameter="Help_GitHub" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left"/>
                             </StackPanel>
                         </controls:TacticalFrame>
@@ -1256,6 +1313,35 @@
             </Style></Button.Style>
             <TextBlock Text="{Binding QueueSummary}" MaxWidth="520" TextTrimming="CharacterEllipsis" FontSize="12"/>
         </Button>
+        <!-- the quick preview (Space) and the shortcut sheet (F1): one dimmed layer above the shell -->
+        <Grid Grid.ColumnSpan="2" Grid.RowSpan="2" x:Name="Overlay" Visibility="Collapsed" MouseLeftButtonDown="OnOverlayClick">
+            <Border x:Name="OverlayScrim"><Border.Background><SolidColorBrush Color="{StaticResource BgColor}" Opacity=".96"/></Border.Background></Border>
+            <Grid x:Name="QuickLook" Margin="72 64 72 40" Visibility="Collapsed" AutomationProperties.Name="{DynamicResource KeyQuickLook}">
+                <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Image x:Name="QuickImage" Stretch="Uniform" MaxWidth="1024" MaxHeight="1024" RenderOptions.BitmapScalingMode="HighQuality" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <DockPanel Grid.Row="1" Margin="0 28 0 0" HorizontalAlignment="Center" MaxWidth="900">
+                    <TextBlock x:Name="QuickName" DockPanel.Dock="Top" HorizontalAlignment="Center" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource MainTextBrush}" TextTrimming="CharacterEllipsis"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0 10 0 0" TextElement.FontSize="13">
+                        <TextBlock x:Name="QuickPosition" Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" Margin="0 0 22 0" Typography.NumeralAlignment="Tabular"/>
+                        <Border Style="{StaticResource KeyCap}"><TextBlock Text="←"/></Border><Border Style="{StaticResource KeyCap}" Margin="4 0 0 0"><TextBlock Text="→"/></Border>
+                        <TextBlock Text="{DynamicResource KeyBrowse}" Foreground="{StaticResource SubTextBrush}" VerticalAlignment="Center" Margin="8 0 22 0"/>
+                        <Border Style="{StaticResource KeyCap}"><TextBlock Text="{DynamicResource KeyEnter}"/></Border>
+                        <TextBlock Text="{DynamicResource KeyInspect}" Foreground="{StaticResource SubTextBrush}" VerticalAlignment="Center" Margin="8 0 22 0"/>
+                        <Border Style="{StaticResource KeyCap}"><TextBlock Text="{DynamicResource KeySpace}"/></Border>
+                        <TextBlock Text="{DynamicResource Close}" Foreground="{StaticResource SubTextBrush}" VerticalAlignment="Center" Margin="8 0 0 0"/>
+                    </StackPanel>
+                </DockPanel>
+            </Grid>
+            <controls:TacticalFrame x:Name="ShortcutSheet" Style="{StaticResource PanelCard}" Padding="32 28 32 18" Width="520" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="{DynamicResource KeysTitle}">
+                <StackPanel>
+                    <DockPanel Margin="0 0 0 22">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconGhostButton}" Margin="0 -6 -10 0" VerticalAlignment="Top" Click="OnCloseOverlayClick" ToolTip="{DynamicResource Close}" AutomationProperties.Name="{DynamicResource Close}"><controls:AppIcon Kind="Close" Width="16" Height="16"/></Button>
+                        <TextBlock Tag="{DynamicResource KeysTitle}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" FontFamily="{StaticResource DisplayFont}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource MainTextBrush}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <StackPanel x:Name="SheetKeys"/>
+                </StackPanel>
+            </controls:TacticalFrame>
+        </Grid>
         <Grid Grid.ColumnSpan="2" Grid.RowSpan="2" x:Name="StartupLayer" Visibility="Collapsed" Background="{StaticResource BgBrush}"/>
         <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0 0 0 1" shell:WindowChrome.IsHitTestVisibleInChrome="True">
             <Button Style="{StaticResource CaptionButton}" Click="OnMinimizeClick" AutomationProperties.Name="{DynamicResource Minimize}" ToolTip="{DynamicResource Minimize}"><Path Data="M0,.5 L10,.5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" Width="10" Height="1"/></Button>

@@ -50,11 +50,11 @@ public static class SocketServiceBase
             var remote = new IPEndPoint(IPAddress.Any, 0);
             var response = Encoding.ASCII.GetString(client.Receive(ref remote));
             if (response != $"Received:{digest}")
-                throw new IOException("Blender rejected the export message. Try exporting again.");
+                throw new IOException(AppUtils.LocalizationManager.Get("ErrBlenderRejected"));
         }
         catch (SocketException ex)
         {
-            throw new IOException("Blender did not confirm receipt. Check the addon version and server, then try again.", ex);
+            throw new IOException(AppUtils.LocalizationManager.Get("ErrBlenderNoReceipt"), ex);
         }
     }
 }

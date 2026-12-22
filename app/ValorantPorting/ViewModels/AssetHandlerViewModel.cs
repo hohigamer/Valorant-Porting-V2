@@ -85,6 +85,22 @@ public class AssetHandlerViewModel
         IconGetter = GetDisplayIcon
     };
 
+    private readonly AssetHandlerData _flexHandler = new()
+    {
+        AssetType = EAssetType.Flex,
+        TargetCollection = AppVM.MainVM.Flexes,
+        ClassNames = new List<string> { "TotemDataAsset" },
+        IconGetter = GetDisplayIcon
+    };
+
+    private readonly AssetHandlerData _cardHandler = new()
+    {
+        AssetType = EAssetType.Card,
+        TargetCollection = AppVM.MainVM.Cards,
+        ClassNames = new List<string> { "PlayerCardDataAsset" },
+        IconGetter = GetDisplayIcon
+    };
+
     public readonly Dictionary<EAssetType, AssetHandlerData> Handlers;
 
     private static AssetHandlerData CreateWeaponHandler(EAssetType type,
@@ -114,6 +130,8 @@ public class AssetHandlerViewModel
             { EAssetType.Map, _mapHandler },
             { EAssetType.Spray, _sprayHandler },
             { EAssetType.AbilityProp, _abilityPropHandler },
+            { EAssetType.Flex, _flexHandler },
+            { EAssetType.Card, _cardHandler },
         };
         _abilityPropHandler.PrerequisiteHandler = _characterHandler;
     }
@@ -390,6 +408,18 @@ public class AssetHandlerData
 
                 actualAsset = equippable;
                 if (ExportHelpers.AbilityMeshComponents(actualAsset).Count == 0) return;
+                loadable = "None";
+                break;
+            }
+            case EAssetType.Flex:
+            {
+                // the totem equippable holds what the agent shows off
+                if (!actualAsset.TryGetValue(out UBlueprintGeneratedClass? totemClass, "Totem") ||
+                    totemClass?.ClassDefaultObject?.Load() is not { } totem)
+                    return;
+
+                actualAsset = totem;
+                if (ExportHelpers.FlexMeshes(actualAsset).Count == 0) return;
                 loadable = "None";
                 break;
             }

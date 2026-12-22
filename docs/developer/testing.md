@@ -17,9 +17,9 @@ python tools/check_package.py --repo                         # files Git would p
 dotnet run --project tests/WorkspaceChecks -c Release -r win-x64
 ```
 
-This exercises WPF resources and page layouts, queue snapshots, cancellation, recipe serialization, pagination and synthetic mesh fixtures.
+This checks that every interface language translates every text with the same placeholders as English, and exercises WPF resources and page layouts, queue snapshots, cancellation, recipe serialization, pagination and synthetic mesh fixtures.
 
-Options that read a local Valorant installation: `--skeletons`, `--sprays`, `--props`, `--animations`. Options that drive Blender: `--addon-install`, `--multi-blender`.
+Options that read a local Valorant installation: `--skeletons`, `--sprays`, `--props`, `--animations`, `--flex`. Options that drive Blender: `--addon-install`, `--multi-blender`.
 
 ## Blender
 
@@ -36,7 +36,7 @@ python tests/blender/check_extension.py "C:\Program Files\Blender Foundation\Ble
 - `blender_smoke.py` imports a synthetic PNG over UDP, refreshes a changed file, checks a deliberate missing-file failure and checks that asset paths leaving the assets folder are rejected.
 - `material_smoke.py` covers the Blender 5 material groups and skips itself on Blender 4.x, where `material_compat_smoke.py` covers the fallback shader.
 - `check_extension.py` installs the packaged zip from `dist/` as an extension, so it needs Blender 4.2 or newer (run `tools/build.ps1 -AddonOnly` first).
-- `prop_smoke.py` and `animation_smoke.py` run after `WorkspaceChecks --props` and `--animations`, so they need game files.
+- `prop_smoke.py`, `animation_smoke.py` and `flex_smoke.py` run after `WorkspaceChecks --props`, `--animations` and `--flex`, so they need game files.
 
 ### Tested Blender versions
 

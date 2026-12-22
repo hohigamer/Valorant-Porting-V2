@@ -47,7 +47,7 @@ public partial class App
         _instance = new System.Threading.Mutex(true, @"Local\ValorantPorting.Desktop", out _primary);
         if (!_primary && !TryAcquireInstance(_instance, e.Args.Contains(AfterUpdateArgument)))
         {
-            System.Windows.MessageBox.Show("Valorant Porting is already open.");
+            System.Windows.MessageBox.Show(LocalizationManager.Get("AlreadyOpen", LocalizationManager.SystemLanguage));
             Shutdown();
             return;
         }
@@ -164,7 +164,7 @@ public partial class App
 
         var messageBox = new MessageBoxModel
         {
-            Caption = "An unhandled exception has occurred",
+            Caption = LocalizationManager.Get("UnhandledError"),
             Icon = MessageBoxImage.Error,
             Text = e.Exception.Message,
             Buttons = new[] { MessageBoxButtons.Ok() }

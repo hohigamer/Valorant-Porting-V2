@@ -45,7 +45,7 @@ public sealed class GitHubUpdater
         if (!match.Success)
             match = Regex.Match(text, @"\A(?:[vV]_?)?([0-9]+\.[0-9]+\.[0-9]+)\z");
         if (!match.Success || !Version.TryParse(match.Groups[1].Value, out var version))
-            throw new InvalidDataException("Invalid release version");
+            throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrUpdateVersion"));
         return version;
     }
 
@@ -77,7 +77,7 @@ public sealed class GitHubUpdater
         if (!Uri.TryCreate((string?)file["browser_download_url"], UriKind.Absolute, out var url)
             || !url.AbsoluteUri.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
             || Uri.UnescapeDataString(url.AbsolutePath.Split('/').Last()) != name)
-            throw new InvalidDataException("Unexpected asset location");
+            throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrUpdateLocation"));
         return new(version, page, url, name, (long?)file["size"] ?? 0, (string?)file["digest"], setup != null);
     }
 
@@ -97,7 +97,7 @@ public sealed class GitHubUpdater
                 if (url.Scheme != Uri.UriSchemeHttps || !url.IsDefaultPort || url.UserInfo.Length != 0 ||
                     url.Host is not ("release-assets.githubusercontent.com" or "objects.githubusercontent.com" or
                         "github-releases.githubusercontent.com"))
-                    throw new InvalidDataException("Unexpected asset redirect");
+                    throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrUpdateRedirect"));
             }
         }
         throw new HttpRequestException();
@@ -111,7 +111,7 @@ public sealed class GitHubUpdater
         using var response = await OpenAsync(release.Download, token).ConfigureAwait(false);
         var total = response.Content.Headers.ContentLength ?? release.Size;
         if (total is <= 0 or > MaxBytes || (release.Size > 0 && total != release.Size))
-            throw new InvalidDataException("Invalid download size");
+            throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrUpdateSize"));
 
         var folder = Directory.CreateTempSubdirectory("ValorantPorting-");
         var path = Path.Combine(folder.FullName, release.IsSetup
@@ -140,12 +140,12 @@ public sealed class GitHubUpdater
             // The file is launched afterwards, so the checksum GitHub publishes for every asset is required.
             if (output.Length != total || release.Digest == null ||
                 !string.Equals(release.Digest, "sha256:" + Convert.ToHexString(hash.GetHashAndReset()), StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Incomplete or corrupted installer");
+                throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrUpdateCorrupted"));
 
             output.Position = 0;
             using var pe = new PEReader(output, PEStreamOptions.LeaveOpen);
             if (pe.PEHeaders.PEHeader == null || pe.PEHeaders.IsDll || !pe.PEHeaders.IsExe)
-                throw new InvalidDataException("Invalid executable");
+                throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrUpdateExecutable"));
             return path;
         }
         catch

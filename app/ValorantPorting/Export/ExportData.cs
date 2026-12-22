@@ -41,7 +41,7 @@ public class ExportData
         try
         {
             var url = mapData.GetOrDefault<string>("MapURL");
-            if (string.IsNullOrEmpty(url)) throw new InvalidOperationException("The map has no world (MapURL is empty).");
+            if (string.IsNullOrEmpty(url)) throw new InvalidOperationException(AppUtils.LocalizationManager.Get("ErrMapNoWorld"));
             if (!url.Contains('.')) url += "." + url[(url.LastIndexOf('/') + 1)..];
 
             var world = await Task.Run(() => AppVM.CUE4ParseVM.Provider.LoadPackageObject<UWorld>(url));
@@ -87,7 +87,7 @@ public class ExportData
     }
 
     public static async Task<ExportData> Create(UObject asset, UObject mainAsset, EAssetType assetType, UObject style,
-        ECharacterPerspective characterPerspective = ECharacterPerspective.ThirdPerson, CancellationToken token = default)
+        ECharacterPerspective characterPerspective = ECharacterPerspective.ThirdPerson, CancellationToken token = default, int level = 0)
     {
         await ExportGate.WaitAsync(token);
         ExportHelpers.JobToken.Value = token;
@@ -96,7 +96,7 @@ public class ExportData
             var data = new ExportData
             {
                 Name = asset.GetOrDefault("DeveloperName", new FText("Unnamed")).Text,
-                Type = assetType is EAssetType.Melee or EAssetType.AbilityProp
+                Type = assetType is EAssetType.Melee or EAssetType.AbilityProp or EAssetType.Flex
                     ? nameof(EAssetType.Weapon)
                     : assetType.ToString()
             };
@@ -104,7 +104,7 @@ public class ExportData
             {
                 await Task.Run(() =>
                 {
-                    ExportHelpers.BeginExport(mainAsset, assetType);
+                    ExportHelpers.BeginExport(mainAsset, assetType, level);
                     switch (assetType)
                     {
                         case EAssetType.Character:
@@ -122,6 +122,9 @@ public class ExportData
                             break;
                         case EAssetType.AbilityProp:
                             ExportHelpers.AbilityProp(data.Parts, asset);
+                            break;
+                        case EAssetType.Flex:
+                            ExportHelpers.Flex(data.Parts, asset);
                             break;
                     }
                 });

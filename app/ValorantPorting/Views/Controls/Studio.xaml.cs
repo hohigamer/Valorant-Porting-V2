@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -6,6 +7,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -18,17 +20,36 @@ namespace ValorantPorting.Views.Controls;
 
 public partial class Studio
 {
-    private record Part(string Label, ExportPart Source, string File);
-    private record Map(string Label, string File, ExportMaterial? Material);
+    private record Part(string Label, ExportPart? Source, string File, Part[]? Members = null);
+    private record Chroma(string Name, BitmapSource Icon, int Index);
+    private record Map(string Label, string Name, string Group, string File, ExportMaterial? Material)
+    {
+        public BitmapSource? Thumb { get; init; }
+        public int Member { get; init; }
+    }
+    private record Param(string Name, string Value);
+    private static readonly Brush[] Backgrounds =
+    {
+        Frozen(Color.FromRgb(0x0B, 0x13, 0x1B)), Frozen(Color.FromRgb(0x3A, 0x3F, 0x45)), Frozen(Color.FromRgb(0xE6, 0xE6, 0xE6)), Frozen(Colors.Black)
+    };
+    private static Brush Frozen(Color color) { var brush = new SolidColorBrush(color); brush.Freeze(); return brush; }
     private readonly AxisAngleRotation3D _yaw = new(new Vector3D(0, 1, 0), 0), _pitch = new(new Vector3D(1, 0, 0), 0);
     private readonly Transform3DGroup _orbit = new();
     private Point _pointer;
-    private int _background;
+    private int _background, _mode, _channel;
+    private double _front;
+    private bool _character;
     private MeshGeometry3D? _mesh, _edges;
     private readonly Dictionary<int, MeshGeometry3D> _sections = new();
     private readonly Dictionary<int, BitmapSource> _diffuse = new();
     private bool _buildingEdges;
     private int _change;
+    private WorkItem? _job;
+    private LevelOption[] _levels = [];
+    private bool _keepView, _syncing;
+    // Meshes and textures already read for this item, so a variant switch only reads what changed.
+    private readonly ConcurrentDictionary<string, Shape> _shapes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, BitmapSource> _bitmaps = new(StringComparer.OrdinalIgnoreCase);
     public bool Busy { get; private set; }
     public Studio()
     {
@@ -41,23 +62,83 @@ public partial class Studio
     private void Clear()
     {
         _change++;
+        _job = null;
+        foreach (var level in _levels) level.PropertyChanged -= LevelChanged;
+        _levels = [];
+        _shapes.Clear();
+        _bitmaps.Clear();
+        Chromas.ItemsSource = null;
+        Levels.ItemsSource = null;
         _mesh = _edges = null;
         _sections.Clear();
         _diffuse.Clear();
         World.Content = null;
-        Parts.ItemsSource = Textures.ItemsSource = null;
+        Parts.ItemsSource = Textures.ItemsSource = Params.ItemsSource = null;
         Flat.Source = Swatch.Source = null;
-        MaterialInfo.Text = "";
+        StageMessage.Text = StatusStats.Text = Description.Text = "";
+        foreach (var section in new UIElement[] { VariantSection, Description, MeshSection, TextureSection, MaterialSection, NoTextures }) section.Visibility = Visibility.Collapsed;
+        Flatten(false);
+        ShowPanel(true);
     }
+    private void ShowPanel(bool show)
+    {
+        Inspector.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        PanelGap.Width = new GridLength(show ? 20 : 0);
+        PanelColumn.Width = new GridLength(show ? 312 : 0);
+    }
+    // flat items (textures, sprays, maps) have no camera: hide what only applies to a mesh
+    private void Flatten(bool flat)
+    {
+        var mesh = flat ? Visibility.Collapsed : Visibility.Visible;
+        Modes.Visibility = Light.Visibility = Recenter.Visibility = Hints.Visibility = mesh;
+        TextureRule.Visibility = Textures.Visibility = SwatchFrame.Visibility = TextureName.Visibility = TextureInfo.Visibility = mesh;
+        TextureDetail.Visibility = Visibility.Visible;
+        TexturesHeading.SetResourceReference(TagProperty, flat ? "StudioChannel" : "StudioTextures");
+    }
+    private void Fail(Exception ex) { Log.Debug(ex, "Studio preview failed"); StageMessage.Text = ex.Message; }
     private int _returnPage;
     private void Back(object s, RoutedEventArgs e) => AppVM.MainVM.ActivePage = _returnPage;
     public void ShowTexture(string path)
     {
         Clear(); _returnPage = 1;
         Heading.Text = Path.GetFileName(path);
-        Textures.ItemsSource = new[] { new Map(Heading.Text, path, null) };
-        Textures.SelectedIndex = 0;
-        Stats.Text = $"{new FileInfo(path).Length / 1024:N0} KB";
+        ShowFlat(path, Heading.Text);
+    }
+    private void ShowFlat(string path, string name) => ShowFlat([new Map(name, name, "", path, null)], 0);
+    private void ShowFlat(IReadOnlyList<Map> images, int selected)
+    {
+        Flatten(true);
+        TextureSection.Visibility = Visibility.Visible;
+        // several images (the artworks of a card): tiles to switch between them
+        Textures.Visibility = images.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        Textures.ItemsSource = images;
+        Textures.SelectedIndex = selected;
+    }
+
+    // Player cards: the artworks exactly as Export PNG writes them, the one picked in the browser first.
+    private async Task ShowCard(AssetSelectorItem card)
+    {
+        var id = _change;
+        StageMessage.Text = LocalizationManager.Get("StudioLoading");
+        Busy = true;
+        try
+        {
+            var images = new List<Map>();
+            foreach (var property in ExportHelpers.CardArtProperties)
+            {
+                if (ExportHelpers.CardArt(card.MainAsset, property) == null) continue;
+                var path = await ExportHelpers.ExportCardArt(card.MainAsset, property);
+                var label = new CardArtOption(property, false).Label;
+                images.Add(new Map(label, label, "", path, null) { Thumb = await Task.Run(() => Cached(path, 160)) });
+            }
+            if (id != _change) return;
+            StageMessage.Text = images.Count == 0 ? LocalizationManager.Get("StudioEmpty") : "";
+            if (images.Count == 0) return;
+            var picked = AppVM.MainVM.CardArts.FirstOrDefault(a => a.IsSelected)?.Label;
+            ShowFlat(images, Math.Max(0, images.FindIndex(i => i.Label == picked)));
+        }
+        catch (Exception ex) { if (id == _change) Fail(ex); }
+        finally { if (id == _change) Busy = false; }
     }
 
     private static string Find(string value, params string[] extensions)
@@ -74,84 +155,214 @@ public partial class Studio
         Clear();
         _returnPage = 0;
         Heading.Text = job.Name;
-        Stats.Text = LocalizationManager.Get("VPStatus");
+        _character = job.Asset?.aType == EAssetType.Character;
+        if (job.Asset?.IsMap == true)
+        {
+            var id = _change;
+            Flatten(true);
+            await job.Asset.EnsureIcon();
+            if (id != _change) return;
+            Flat.Source = job.Asset.FullSource;
+            Description.Text = job.Asset.Description;
+            Description.Visibility = string.IsNullOrWhiteSpace(Description.Text) ? Visibility.Collapsed : Visibility.Visible;
+            ShowPanel(Description.Visibility == Visibility.Visible);
+            if (Flat.Source is BitmapSource map) StatusStats.Text = $"{map.PixelWidth} × {map.PixelHeight}";
+            return;
+        }
+        if (job.Asset?.IsCard == true)
+        {
+            await ShowCard(job.Asset);
+            return;
+        }
+        _job = job;
+        ShowVariants(job);
+        await Load(job, false);
+    }
+
+    // Exports the job (files already on disk are reused) and lists its parts. A variant switch
+    // keeps the camera, the open part and the meshes already read, so only what changed is loaded.
+    private async Task Load(WorkItem job, bool keep)
+    {
+        var id = ++_change;
+        if (!keep) StageMessage.Text = LocalizationManager.Get("StudioLoading");
         Busy = true;
-        var id = _change;
         try
         {
-            if (job.Asset?.IsMap == true)
-            {
-                await job.Asset.EnsureIcon();
-                if (id != _change) return;
-                Flat.Source = job.Asset.FullSource;
-                Stats.Text = job.Asset.Description;
-                return;
-            }
             var data = await MainViewModel.Prepare(job, null, default);
             if (id != _change) return;
+            StageMessage.Text = "";
             if (data.SprayPath != null)
             {
-                var png = Path.Combine(App.AssetsFolder.FullName, data.SprayPath);
-                Flat.Source = Bitmap(png, 2048);
-                Textures.ItemsSource = new[] { new Map(job.Name, png, null) };
-                Textures.SelectedIndex = 0;
-                Stats.Text = $"{new FileInfo(png).Length / 1024:N0} KB";
+                ShowFlat(Path.Combine(App.AssetsFolder.FullName, data.SprayPath), job.Name);
                 return;
             }
             var parts = data.Parts.Select(p => new Part(p.MeshName, p, Find(p.MeshPath, ".psk", ".pskx", "_LOD0.psk", "_LOD0.pskx", "_Skelmesh.psk", "_Skelmesh.pskx"))).ToList();
+            if (parts.Count == 0) { StageMessage.Text = LocalizationManager.Get("StudioEmpty"); return; }
+            // the assembled model is what Blender receives: every part, attachments on their bones
+            if (parts.Count > 1) parts.Insert(0, new Part(LocalizationManager.Get("StudioWhole"), null, "", parts.ToArray()));
+            var index = keep ? Math.Clamp(Parts.SelectedIndex, 0, parts.Count - 1) : 0;
+            MeshSection.Visibility = Visibility.Visible;
+            Parts.Visibility = parts.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            PartName.Visibility = parts.Count > 1 ? Visibility.Collapsed : Visibility.Visible;
+            PartName.Text = parts[0].Label; PartName.ToolTip = parts[0].Label;
+            _keepView = keep && _mesh != null;
             Parts.ItemsSource = parts;
-            Parts.SelectedIndex = 0;
+            Parts.SelectedIndex = index;
         }
-        catch (Exception ex) { Stats.Text = ex.Message; }
+        catch (Exception ex) { if (id == _change) Fail(ex); }
         finally { Busy = false; }
     }
+
+    private void ShowVariants(WorkItem job)
+    {
+        if (job.Asset is not { aType: EAssetType.Weapon or EAssetType.Melee } asset || !ReferenceEquals(AppVM.MainVM.CurrentAsset, asset)) return;
+        var selector = AppVM.MainVM.Styles.FirstOrDefault();
+        var chromas = selector?.Options.Items.OfType<StyleSelectorItem>().Select((item, i) => new Chroma(item.DisplayName, item.IconSource, i)).ToList() ?? new();
+        _levels = AppVM.MainVM.Levels.ToArray();
+        ChromaGroup.Visibility = chromas.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        LevelGroup.Visibility = _levels.Length > 1 ? Visibility.Visible : Visibility.Collapsed;
+        LevelGroup.Margin = new Thickness(0, chromas.Count > 1 ? 18 : 0, 0, 0);
+        if (chromas.Count < 2 && _levels.Length < 2) return;
+        _syncing = true;
+        Chromas.ItemsSource = chromas;
+        Chromas.SelectedIndex = selector?.Options.SelectedIndex ?? -1;
+        _syncing = false;
+        Levels.ItemsSource = _levels;
+        foreach (var level in _levels) level.PropertyChanged += LevelChanged;
+        VariantSection.Visibility = Visibility.Visible;
+    }
+
+    private void ChromaChanged(object s, SelectionChangedEventArgs e)
+    {
+        if (_syncing || Chromas.SelectedItem is not Chroma chroma || AppVM.MainVM.Styles.FirstOrDefault() is not { } selector) return;
+        // the preview panel follows, so what is sent afterwards is what was inspected
+        selector.Options.SelectedIndex = chroma.Index;
+        _ = Switch();
+    }
+
+    private void LevelChanged(object? s, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(LevelOption.IsSelected) && s is LevelOption { IsSelected: true }) _ = Switch();
+    }
+
+    private async Task Switch()
+    {
+        if (_job?.Asset is not { } asset || !ReferenceEquals(AppVM.MainVM.CurrentAsset, asset)) return;
+        _job = AppVM.MainVM.Snapshot(asset);
+        Heading.Text = _job.Name;
+        await Load(_job, true);
+    }
+
     private async void PartChanged(object s, RoutedEventArgs e)
     {
         if (Parts.SelectedItem is not Part part) return;
         var version = ++_change;
-        _mesh = _edges = null;
-        _sections.Clear();
-        _diffuse.Clear();
-        World.Content = null;
+        var keep = _keepView;
+        _keepView = false;
+        if (!keep)
+        {
+            _mesh = _edges = null;
+            World.Content = null;
+            Textures.ItemsSource = null;
+            TextureSection.Visibility = MaterialSection.Visibility = Visibility.Collapsed;
+            PartSize.Text = StatusStats.Text = "";
+            StageMessage.Text = LocalizationManager.Get("StudioLoading");
+        }
         try
         {
-            var materials = part.Source.StyleMaterials.Concat(part.Source.OverrideMaterials).Concat(part.Source.Materials);
-            var maps = materials.SelectMany(m => m.Textures.Select(t => new Map(m.MaterialName + " · " + t.Name, Find(t.Value, ".png"), m)))
-                .OrderByDescending(t => t.Label.EndsWith("DF", StringComparison.OrdinalIgnoreCase) || t.Label.Contains("Diffuse", StringComparison.OrdinalIgnoreCase)).ToList();
-            Textures.ItemsSource = maps;
-            Textures.SelectedIndex = maps.Count > 0 ? 0 : -1;
+            var members = part.Members ?? new[] { part };
+            // the first map is the preview diffuse; flex materials call it Albedo
+            var maps = members.SelectMany((member, i) => member.Source!.StyleMaterials.Concat(member.Source.OverrideMaterials).Concat(member.Source.Materials)
+                    .SelectMany(m => m.Textures.Select(t => (Texture: t, Material: m, Member: i))))
+                .OrderByDescending(x => ExportHelpers.IsPrimaryDiffuse(x.Texture.Name, x.Texture.Value) ||
+                    x.Texture.Name.EndsWith("DF", StringComparison.OrdinalIgnoreCase) || x.Texture.Name.Contains("Diffuse", StringComparison.OrdinalIgnoreCase))
+                .Select(x => new Map(x.Material.MaterialName + " · " + x.Texture.Name, x.Texture.Name, x.Material.MaterialName, Find(x.Texture.Value, ".png"), x.Material) { Member = x.Member }).ToList();
             var sections = new Dictionary<int, MeshGeometry3D>();
             var diffuse = new Dictionary<int, BitmapSource>();
-            var mesh = await Task.Run(() =>
+            var (mesh, tiles) = await Task.Run(() =>
             {
-                var geometry = Parse(part.File, sections);
+                var shapes = members.Select(m => _shapes.GetOrAdd(m.File, Read)).ToArray();
+                var geometry = Build(shapes, Place(members, shapes), sections);
                 foreach (var map in maps.Where(m => m.Material != null && File.Exists(m.File)))
                 {
-                    var slot = map.Material!.SlotIndex;
+                    var slot = map.Member * SlotRange + map.Material!.SlotIndex;
                     if (diffuse.ContainsKey(slot) || !sections.ContainsKey(slot)) continue;
-                    try { diffuse[slot] = Bitmap(map.File, 512); }
+                    try { diffuse[slot] = Cached(map.File, 512); }
                     catch (Exception ex) { Log.Debug(ex, "Cannot preview texture"); }
                 }
-                return geometry;
+                var thumbs = maps.Select(map =>
+                {
+                    try { return File.Exists(map.File) ? map with { Thumb = Cached(map.File, 160) } : map; }
+                    catch (Exception ex) { Log.Debug(ex, "Cannot preview texture"); return map; }
+                }).ToList();
+                return (geometry, thumbs);
             });
             if (version != _change) return;
+            StageMessage.Text = "";
             _mesh = mesh;
+            _edges = null;
+            _sections.Clear();
+            _diffuse.Clear();
+            // agents face the camera; weapons and props read best side on
+            _front = _character ? -90 : 0;
             foreach (var item in sections) _sections[item.Key] = item.Value;
             foreach (var item in diffuse) _diffuse[item.Key] = item.Value;
-            var bytes = maps.Select(m => m.File).Append(part.File).Distinct().Where(File.Exists).Sum(p => new FileInfo(p).Length);
-            Stats.Text = $"{mesh.Positions.Count:N0} vertices   ·   {mesh.TriangleIndices.Count / 3:N0} triangles\n{bytes / 1048576d:N2} MB   ·   {maps.Count} textures";
-            Reset(s, e); RenderMode(s, e);
+            var bytes = maps.Select(m => m.File).Concat(members.Select(m => m.File)).Distinct().Where(File.Exists).Sum(p => new FileInfo(p).Length);
+            StatusStats.Text = $"{mesh.Positions.Count:N0} {LocalizationManager.Get("StudioVertices")}   ·   {mesh.TriangleIndices.Count / 3:N0} {LocalizationManager.Get("StudioTriangles")}";
+            PartSize.Text = $"{bytes / 1048576d:N2} MB   ·   {maps.Count} {LocalizationManager.Get("StudioTextures").ToLowerInvariant()}";
+            TextureSection.Visibility = Visibility.Visible;
+            NoTextures.Visibility = tiles.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            TextureDetail.Visibility = tiles.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            var shown = (Textures.SelectedItem as Map)?.Label;
+            var view = new ListCollectionView(tiles);
+            if (tiles.Select(t => t.Group).Distinct().Count() > 1) view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(Map.Group)));
+            Textures.ItemsSource = view;
+            Textures.SelectedIndex = tiles.Count == 0 ? -1 : Math.Max(0, keep ? tiles.FindIndex(t => t.Label == shown) : 0);
+            if (!keep) Reset(s, e);
+            RenderMode(s, e);
         }
-        catch (Exception ex) { Stats.Text = ex.Message; }
+        catch (Exception ex) { if (version == _change) Fail(ex); }
     }
 
-    internal static MeshGeometry3D ReadMesh(string file) => Parse(file, new());
-    private static MeshGeometry3D Parse(string file, Dictionary<int, MeshGeometry3D> sections)
+    private BitmapSource Cached(string file, int width) => _bitmaps.GetOrAdd(width + "|" + file, _ => Bitmap(file, width));
+
+    // Material slots of the assembled model are numbered per part.
+    private const int SlotRange = 1000;
+
+    /// <summary>A mesh as read from its ActorX file, in Unreal space, with its bones in model space.</summary>
+    private sealed class Shape
     {
-        var indices = new Dictionary<int, Int32Collection>();
-        using var input = new BinaryReader(File.OpenRead(file));
+        public required Point3D[] Points;
+        public required Point[] Uvs;
+        public required int[] Triangles;
+        public required Dictionary<int, int[]> Slots;
+        public required Dictionary<string, Pose> Bones;
+    }
+    private readonly record struct Pose(Quaternion Rotation, Vector3D Offset)
+    {
+        public static readonly Pose Identity = new(Quaternion.Identity, new Vector3D());
+        public Point3D Apply(Point3D point) => (Point3D)(Offset + Turn(Rotation, (Vector3D)point));
+        // the child is expressed in this pose's space
+        public Pose Then(Pose child) => new(Rotation * child.Rotation, Offset + Turn(Rotation, child.Offset));
+        private static Vector3D Turn(Quaternion q, Vector3D v)
+        {
+            var u = new Vector3D(q.X, q.Y, q.Z);
+            var t = 2 * Vector3D.CrossProduct(u, v);
+            return v + q.W * t + Vector3D.CrossProduct(u, t);
+        }
+    }
+
+    internal static MeshGeometry3D ReadMesh(string file) => Build([Read(file)], [Pose.Identity], new());
+
+    private static Shape Read(string file)
+    {
         var points = new List<Point3D>();
-        var mesh = new MeshGeometry3D();
+        var wedges = new List<Point3D>();
+        var uvs = new List<Point>();
+        var triangles = new List<int>();
+        var slots = new Dictionary<int, List<int>>();
+        var bones = new Dictionary<string, Pose>(StringComparer.OrdinalIgnoreCase);
+        using var input = new BinaryReader(File.OpenRead(file));
         var stream = input.BaseStream;
         while (stream.Position < stream.Length)
         {
@@ -160,45 +371,125 @@ public partial class Studio
             int stride = input.ReadInt32(), count = input.ReadInt32();
             long start = stream.Position, end = start + (long)stride * count;
             if (stride < 0 || count < 0 || end > stream.Length || count > 5000000) throw new InvalidDataException();
-            if (tag is "PNTS0000" or "VTXW0000" or "FACE0000" or "FACE3200")
+            var skeleton = tag.StartsWith("REFSKELT");
+            if (tag is "PNTS0000" or "VTXW0000" or "FACE0000" or "FACE3200" || skeleton)
             {
-                if (stride < (tag == "FACE0000" ? 7 : tag == "FACE3200" ? 13 : 12)) throw new InvalidDataException();
+                if (stride < (tag == "FACE0000" ? 7 : tag == "FACE3200" ? 13 : skeleton ? 120 : 12)) throw new InvalidDataException();
+                var world = new Pose[skeleton ? count : 0];
                 for (int i = 0; i < count; i++)
                 {
                     stream.Position = start + (long)i * stride;
                     switch (tag)
                     {
+                        // ActorX mirrors Y; undo it to work in Unreal space
                         case "PNTS0000":
                             var x = input.ReadSingle(); var y = input.ReadSingle(); var z = input.ReadSingle();
-                            points.Add(new Point3D(x, z, -y)); break;
+                            points.Add(new Point3D(x, -y, z)); break;
                         case "VTXW0000":
-                            mesh.Positions.Add(points[input.ReadInt32()]);
-                            mesh.TextureCoordinates.Add(new Point(input.ReadSingle(), input.ReadSingle())); break;
-                        default:
+                            var point = input.ReadInt32();
+                            if ((uint)point >= points.Count) throw new InvalidDataException();
+                            wedges.Add(points[point]);
+                            uvs.Add(new Point(input.ReadSingle(), input.ReadSingle())); break;
+                        case "FACE0000" or "FACE3200":
                             for (int k = 0; k < 3; k++)
                             {
                                 int n = tag == "FACE0000" ? input.ReadUInt16() : input.ReadInt32();
-                                if ((uint)n >= mesh.Positions.Count) throw new InvalidDataException();
-                                mesh.TriangleIndices.Add(n);
+                                if ((uint)n >= wedges.Count) throw new InvalidDataException();
+                                triangles.Add(n);
                             }
                             var slot = input.ReadByte();
-                            if (!indices.TryGetValue(slot, out var bucket)) indices.Add(slot, bucket = new Int32Collection());
-                            for (int j = 3; j > 0; j--) bucket.Add(mesh.TriangleIndices[mesh.TriangleIndices.Count - j]);
+                            if (!slots.TryGetValue(slot, out var bucket)) slots.Add(slot, bucket = new List<int>());
+                            bucket.AddRange(triangles.GetRange(triangles.Count - 3, 3));
+                            break;
+                        default:
+                            var name = Encoding.ASCII.GetString(input.ReadBytes(64)).TrimEnd('\0', ' ');
+                            input.ReadInt32(); input.ReadInt32();
+                            var parent = input.ReadInt32();
+                            // the writer mirrors Y and stores the root rotation inverted
+                            float qx = input.ReadSingle(), qy = -input.ReadSingle(), qz = input.ReadSingle(), qw = input.ReadSingle();
+                            if (i == 0) qw = -qw;
+                            float px = input.ReadSingle(), py = -input.ReadSingle(), pz = input.ReadSingle();
+                            var local = new Pose(new Quaternion(qx, qy, qz, qw), new Vector3D(px, py, pz));
+                            world[i] = i == 0 || (uint)parent >= i ? local : world[parent].Then(local);
+                            bones.TryAdd(name, world[i]);
                             break;
                     }
                 }
             }
             stream.Position = end;
         }
-        if (mesh.TriangleIndices.Count == 0) throw new InvalidDataException("Empty mesh");
-        var b = mesh.Bounds;
-        var center = new Point3D(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + b.SizeZ / 2);
-        double scale = 2 / Math.Max(.001, Math.Max(b.SizeX, Math.Max(b.SizeY, b.SizeZ)));
-        for (int i = 0; i < mesh.Positions.Count; i++) mesh.Positions[i] = (Point3D)((mesh.Positions[i] - center) * scale);
-        mesh.Freeze();
-        foreach (var item in indices)
+        if (triangles.Count == 0) throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrEmptyMesh"));
+        return new Shape
         {
-            var section = new MeshGeometry3D { Positions = mesh.Positions, TextureCoordinates = mesh.TextureCoordinates, TriangleIndices = item.Value };
+            Points = wedges.ToArray(), Uvs = uvs.ToArray(), Triangles = triangles.ToArray(),
+            Slots = slots.ToDictionary(p => (int)p.Key, p => p.Value.ToArray()), Bones = bones
+        };
+    }
+
+    // Where each part sits in the assembled model: an attachment follows the bone it hangs from.
+    private static Pose[] Place(IReadOnlyList<Part> members, Shape[] shapes)
+    {
+        var poses = Enumerable.Repeat(Pose.Identity, members.Count).ToArray();
+        var placed = new bool[members.Count];
+        void Visit(int index)
+        {
+            placed[index] = true;
+            foreach (var attachment in members[index].Source!.Attatchments)
+            {
+                var child = -1;
+                for (var i = 0; i < members.Count && child < 0; i++)
+                    if (!placed[i] && members[i].Source!.MeshName == attachment.AttatchmentName) child = i;
+                if (child < 0) continue;
+                if (attachment.BoneName != null && shapes[index].Bones.TryGetValue(attachment.BoneName, out var bone))
+                    poses[child] = poses[index].Then(bone);
+                Visit(child);
+            }
+        }
+        var attached = members.SelectMany(m => m.Source!.Attatchments.Select(a => a.AttatchmentName)).ToHashSet();
+        for (var i = 0; i < members.Count; i++)
+            if (!placed[i] && !attached.Contains(members[i].Source!.MeshName)) Visit(i);
+        return poses;
+    }
+
+    // One mesh for the solid and wire modes and one per material slot for the textured one,
+    // fitted to two units around the origin.
+    private static MeshGeometry3D Build(Shape[] shapes, Pose[] poses, Dictionary<int, MeshGeometry3D> sections)
+    {
+        var positions = new List<Point3D>();
+        var uvs = new PointCollection();
+        var indices = new Int32Collection();
+        var buckets = new Dictionary<int, Int32Collection>();
+        for (var i = 0; i < shapes.Length; i++)
+        {
+            var offset = positions.Count;
+            // Unreal is Z up; the view is Y up
+            foreach (var point in shapes[i].Points) { var p = poses[i].Apply(point); positions.Add(new Point3D(p.X, p.Z, p.Y)); }
+            foreach (var uv in shapes[i].Uvs) uvs.Add(uv);
+            foreach (var n in shapes[i].Triangles) indices.Add(offset + n);
+            foreach (var slot in shapes[i].Slots)
+            {
+                var bucket = new Int32Collection(slot.Value.Length);
+                foreach (var n in slot.Value) bucket.Add(offset + n);
+                buckets[i * SlotRange + slot.Key] = bucket;
+            }
+        }
+        double minX = double.MaxValue, minY = double.MaxValue, minZ = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue, maxZ = double.MinValue;
+        foreach (var p in positions)
+        {
+            minX = Math.Min(minX, p.X); minY = Math.Min(minY, p.Y); minZ = Math.Min(minZ, p.Z);
+            maxX = Math.Max(maxX, p.X); maxY = Math.Max(maxY, p.Y); maxZ = Math.Max(maxZ, p.Z);
+        }
+        var center = new Point3D((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
+        var scale = 2 / Math.Max(.001, Math.Max(maxX - minX, Math.Max(maxY - minY, maxZ - minZ)));
+        var points = new Point3DCollection(positions.Count);
+        foreach (var p in positions) points.Add((Point3D)((p - center) * scale));
+        points.Freeze(); uvs.Freeze(); indices.Freeze();
+        var mesh = new MeshGeometry3D { Positions = points, TextureCoordinates = uvs, TriangleIndices = indices };
+        mesh.Freeze();
+        foreach (var item in buckets)
+        {
+            item.Value.Freeze();
+            var section = new MeshGeometry3D { Positions = points, TextureCoordinates = uvs, TriangleIndices = item.Value };
             section.Freeze();
             sections.Add(item.Key, section);
         }
@@ -213,25 +504,35 @@ public partial class Studio
         image.DecodePixelWidth = width; image.StreamSource = source;
         image.EndInit(); image.Freeze(); return image;
     }
+    private void ChannelChecked(object s, RoutedEventArgs e)
+    {
+        _channel = int.Parse((string)((FrameworkElement)s).Tag);
+        ChannelChanged(s, e);
+    }
     private void ChannelChanged(object s, RoutedEventArgs e)
     {
-        if (Swatch == null) return;
-        Swatch.Source = null; MaterialInfo.Text = "";
+        if (Swatch == null || Textures == null) return;
+        Swatch.Source = null;
+        TextureName.Text = TextureInfo.Text = "";
         if (Textures.SelectedItem is not Map map) return;
+        var m = map.Material;
+        TextureName.Text = map.Name; TextureName.ToolTip = map.Label;
+        MaterialSection.Visibility = m == null ? Visibility.Collapsed : Visibility.Visible;
+        ParentName.Text = m?.ParentName ?? ""; ParentName.ToolTip = m?.ParentName;
+        Params.ItemsSource = m?.Scalars.Select(p => new Param(p.Name, p.Value.ToString("G3"))).ToList();
         try
         {
             using var stream = File.OpenRead(map.File);
             var frame = BitmapFrame.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
-            var m = map.Material;
-            MaterialInfo.Text = $"{frame.PixelWidth} × {frame.PixelHeight}   {m?.BlendMode}\n{m?.ParentName}\n" +
-                string.Join("\n", m?.Scalars.Select(p => $"{p.Name}  {p.Value:G3}") ?? Array.Empty<string>());
-            var src = Bitmap(map.File, Math.Min(frame.PixelWidth, 1024));
-            if (Channel.SelectedIndex > 0)
+            var size = $"{frame.PixelWidth} × {frame.PixelHeight}";
+            TextureInfo.Text = string.IsNullOrEmpty(m?.BlendMode) ? size : $"{size}   ·   {m.BlendMode}";
+            var src = Bitmap(map.File, Math.Min(frame.PixelWidth, m == null ? 2048 : 1024));
+            if (_channel > 0)
             {
                 var converted = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
                 var bytes = new byte[src.PixelWidth * src.PixelHeight * 4];
                 converted.CopyPixels(bytes, src.PixelWidth * 4, 0);
-                int offset = new[] { 0, 2, 1, 0, 3 }[Channel.SelectedIndex];
+                int offset = new[] { 0, 2, 1, 0, 3 }[_channel];
                 for (int i = 0; i < bytes.Length; i += 4)
                 {
                     bytes[i] = bytes[i + 1] = bytes[i + 2] = bytes[i + offset]; bytes[i + 3] = 255;
@@ -239,16 +540,24 @@ public partial class Studio
                 src = BitmapSource.Create(src.PixelWidth, src.PixelHeight, 96, 96, PixelFormats.Bgra32, null, bytes, src.PixelWidth * 4);
             }
             Swatch.Source = src;
-            if (map.Material == null) Flat.Source = src;
+            if (m == null)
+            {
+                Flat.Source = src;
+                StatusStats.Text = $"{size}   ·   {new FileInfo(map.File).Length / 1024d:N0} KB";
+            }
         }
-        catch (Exception ex) { MaterialInfo.Text = ex.Message; }
-        RenderMode(s, e);
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "Cannot preview texture");
+            TextureInfo.Text = ex.Message;
+            if (m == null) StageMessage.Text = ex.Message;
+        }
     }
     private static MeshGeometry3D Wire(MeshGeometry3D mesh)
     {
         var edges = new MeshGeometry3D();
         var indices = mesh.TriangleIndices;
-        if (indices.Count > 1200000) throw new InvalidDataException("Wireframe limited to 400,000 triangles");
+        if (indices.Count > 1200000) throw new InvalidDataException(AppUtils.LocalizationManager.Get("ErrWireframeLimit"));
         for (int i = 0; i < indices.Count; i++)
         {
             var a = mesh.Positions[indices[i]];
@@ -262,13 +571,18 @@ public partial class Studio
         }
         edges.Freeze(); return edges;
     }
+    private void ModeChecked(object s, RoutedEventArgs e)
+    {
+        _mode = int.Parse((string)((FrameworkElement)s).Tag);
+        RenderMode(s, e);
+    }
     private async void RenderMode(object s, RoutedEventArgs e)
     {
         if (_mesh == null) return;
         var group = new Model3DGroup();
         group.Children.Add(new AmbientLight(Light.IsChecked == true ? Color.FromRgb(115, 115, 127) : Colors.White));
         if (Light.IsChecked == true) group.Children.Add(new DirectionalLight(Colors.White, new Vector3D(.4, -.7, -1)));
-        var wire = Mode.SelectedIndex == 2;
+        var wire = _mode == 2;
         if (wire && _edges == null)
         {
             if (_buildingEdges) return;
@@ -277,10 +591,10 @@ public partial class Studio
             try
             {
                 var result = await Task.Run(() => Wire(original));
-                if (original != _mesh || Mode.SelectedIndex != 2) return;
+                if (original != _mesh || _mode != 2) return;
                 _edges = result;
             }
-            catch (Exception ex) { Stats.Text = ex.Message; return; }
+            catch (Exception ex) { Fail(ex); return; }
             finally { _buildingEdges = false; }
         }
         void Add(MeshGeometry3D geometry, Brush brush)
@@ -288,15 +602,9 @@ public partial class Studio
             var material = new DiffuseMaterial(brush);
             group.Children.Add(new GeometryModel3D(geometry, material) { BackMaterial = material, Transform = _orbit });
         }
-        if (Mode.SelectedIndex == 0 && _sections.Count > 0)
-        {
+        if (_mode == 0 && _sections.Count > 0)
             foreach (var section in _sections)
-            {
-                var bitmap = Textures.SelectedItem is Map selected && selected.Material?.SlotIndex == section.Key
-                    ? Swatch.Source : _diffuse.GetValueOrDefault(section.Key);
-                Add(section.Value, bitmap == null ? Brushes.Gainsboro : new ImageBrush(bitmap));
-            }
-        }
+                Add(section.Value, _diffuse.GetValueOrDefault(section.Key) is { } bitmap ? new ImageBrush(bitmap) : Brushes.Gainsboro);
         else Add(wire ? _edges! : _mesh!, Brushes.Gainsboro);
         World.Content = group;
     }
@@ -312,11 +620,11 @@ public partial class Studio
     private void Zoom(object s, MouseWheelEventArgs e) => Camera.Width = Math.Clamp(Camera.Width * Math.Pow(.88, e.Delta / 120d), .05, 30);
     private void Reset(object s, RoutedEventArgs e)
     {
-        _yaw.Angle = _pitch.Angle = 0;
+        _yaw.Angle = _front; _pitch.Angle = 0;
         Camera.Position = new Point3D(0, 0, 10);
         Camera.Width = 2.5 * Math.Max(1, View.ActualWidth / Math.Max(View.ActualHeight, 1));
     }
-    private void BackgroundClick(object s, RoutedEventArgs e) => Backdrop.Background = new Brush[] { Brushes.DimGray, Brushes.WhiteSmoke, Brushes.Black }[_background++ % 3];
+    private void BackgroundClick(object s, RoutedEventArgs e) => Backdrop.Background = Backgrounds[++_background % Backgrounds.Length];
     private BitmapSource? Image()
     {
         if (Flat.Source is BitmapSource image) return image;
@@ -324,15 +632,19 @@ public partial class Studio
         var target = new RenderTargetBitmap((int)View.ActualWidth, (int)View.ActualHeight, 96, 96, PixelFormats.Pbgra32);
         target.Render(View); target.Freeze(); return target;
     }
+    // the pinned view survives item changes so two skins can be compared side by side
     private void Pin(object s, RoutedEventArgs e)
     {
-        Pinned.Source = Pinned.Source == null ? Image() : null;
-        Pinned.Visibility = Pinned.Source == null ? Visibility.Collapsed : Visibility.Visible;
+        Pinned.Source = PinToggle.IsChecked == true ? Image() : null;
+        var pinned = Pinned.Source != null;
+        PinToggle.IsChecked = pinned;
+        PinColumn.Width = pinned ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        PinnedView.Visibility = PinDivider.Visibility = pinned ? Visibility.Visible : Visibility.Collapsed;
     }
     private void Capture(object s, RoutedEventArgs e)
     {
         if (Image() is not { } result) return;
-        var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "PNG|*.png", DefaultExt = ".png" };
+        var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "PNG|*.png", DefaultExt = ".png", FileName = Heading.Text };
         if (dialog.ShowDialog() != true) return;
         try
         {
