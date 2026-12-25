@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -26,6 +26,8 @@ public partial class Studio
     {
         public BitmapSource? Thumb { get; init; }
         public int Member { get; init; }
+        // a color map, which the textured view may draw
+        public bool Color { get; init; }
     }
     private record Param(string Name, string Value);
     private static readonly Brush[] Backgrounds =
@@ -42,6 +44,12 @@ public partial class Studio
     private MeshGeometry3D? _mesh, _edges;
     private readonly Dictionary<int, MeshGeometry3D> _sections = new();
     private readonly Dictionary<int, BitmapSource> _diffuse = new();
+    // slots whose final material is the empty one skins use to hide a part
+    private readonly HashSet<int> _hidden = new();
+    // slots of glass without a color map, drawn tinted and see-through
+    private readonly HashSet<int> _glass = new();
+    private static readonly Brush Glass = Frozen(new SolidColorBrush(Color.FromArgb(0x70, 0x6E, 0x86, 0x96)));
+    private static Brush Frozen(Brush brush) { brush.Freeze(); return brush; }
     private bool _buildingEdges;
     private int _change;
     private WorkItem? _job;
@@ -72,6 +80,8 @@ public partial class Studio
         _mesh = _edges = null;
         _sections.Clear();
         _diffuse.Clear();
+        _hidden.Clear();
+        _glass.Clear();
         World.Content = null;
         Parts.ItemsSource = Textures.ItemsSource = Params.ItemsSource = null;
         Flat.Source = Swatch.Source = null;
@@ -145,6 +155,7 @@ public partial class Studio
     {
         var path = value.TrimStart('/').Split('.')[0];
         if (path.StartsWith("Game/")) path = "ShooterGame/Content/" + path[5..];
+        else if (path.StartsWith("Engine/") && !path.StartsWith("Engine/Content/")) path = "Engine/Content/" + path[7..];
         var root = App.AssetsFolder.FullName + Path.DirectorySeparatorChar;
         var location = Path.GetFullPath(Path.Combine(root, path));
         if (!location.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException();
@@ -274,23 +285,34 @@ public partial class Studio
             // the first map is the preview diffuse; flex materials call it Albedo
             var maps = members.SelectMany((member, i) => member.Source!.StyleMaterials.Concat(member.Source.OverrideMaterials).Concat(member.Source.Materials)
                     .SelectMany(m => m.Textures.Select(t => (Texture: t, Material: m, Member: i))))
-                .OrderByDescending(x => ExportHelpers.IsPrimaryDiffuse(x.Texture.Name, x.Texture.Value) ||
-                    x.Texture.Name.EndsWith("DF", StringComparison.OrdinalIgnoreCase) || x.Texture.Name.Contains("Diffuse", StringComparison.OrdinalIgnoreCase))
-                .Select(x => new Map(x.Material.MaterialName + " · " + x.Texture.Name, x.Texture.Name, x.Material.MaterialName, Find(x.Texture.Value, ".png"), x.Material) { Member = x.Member }).ToList();
+                .Select(x => (x.Texture, x.Material, x.Member, Color: ExportHelpers.IsPrimaryDiffuse(x.Texture.Name, x.Texture.Value, ExportHelpers.IsDecalSurface(x.Material.MaterialName)) ||
+                    x.Texture.Name.EndsWith("DF", StringComparison.OrdinalIgnoreCase) || x.Texture.Name.Contains("Diffuse", StringComparison.OrdinalIgnoreCase)))
+                .OrderByDescending(x => x.Color)
+                .Select(x => new Map(x.Material.MaterialName + " · " + x.Texture.Name, x.Texture.Name, x.Material.MaterialName, Find(x.Texture.Value, ".png", ".hdr"), x.Material)
+                    { Member = x.Member, Color = x.Color }).ToList();
+            // each slot ends up with the chroma's material, else the level's, else the mesh's, as in Blender
+            var final = members.SelectMany((member, i) => member.Source!.Materials.Concat(member.Source.OverrideMaterials)
+                    .Concat(member.Source.StyleMaterials).Select(m => (Slot: i * SlotRange + m.SlotIndex, Material: m)))
+                .GroupBy(x => x.Slot).ToDictionary(g => g.Key, g => g.Last().Material);
+            var hidden = final.Where(x => ExportHelpers.IsHiddenAtRest(x.Value)).Select(x => x.Key).ToHashSet();
+            var glass = final.Where(x => (x.Value.ParentName ?? x.Value.MaterialName).Contains("Glass", StringComparison.OrdinalIgnoreCase))
+                .Select(x => x.Key).ToHashSet();
             var sections = new Dictionary<int, MeshGeometry3D>();
             var diffuse = new Dictionary<int, BitmapSource>();
             var (mesh, tiles) = await Task.Run(() =>
             {
                 var shapes = members.Select(m => _shapes.GetOrAdd(m.File, Read)).ToArray();
                 var geometry = Build(shapes, Place(members, shapes), sections);
-                foreach (var map in maps.Where(m => m.Material != null && File.Exists(m.File)))
+                foreach (var map in maps.Where(m => m.Color && m.Material != null && File.Exists(m.File)))
                 {
                     var slot = map.Member * SlotRange + map.Material!.SlotIndex;
-                    if (diffuse.ContainsKey(slot) || !sections.ContainsKey(slot)) continue;
-                    try { diffuse[slot] = Cached(map.File, 512); }
+                    if (diffuse.ContainsKey(slot) || !sections.ContainsKey(slot) ||
+                        !ReferenceEquals(final.GetValueOrDefault(slot), map.Material)) continue;
+                    try { diffuse[slot] = Recolor(Cached(map.File, 512), map.Material); }
                     catch (Exception ex) { Log.Debug(ex, "Cannot preview texture"); }
                 }
-                var thumbs = maps.Select(map =>
+                // a material on several sections is listed once
+                var thumbs = maps.DistinctBy(map => (map.Label, map.File)).Select(map =>
                 {
                     try { return File.Exists(map.File) ? map with { Thumb = Cached(map.File, 160) } : map; }
                     catch (Exception ex) { Log.Debug(ex, "Cannot preview texture"); return map; }
@@ -303,21 +325,27 @@ public partial class Studio
             _edges = null;
             _sections.Clear();
             _diffuse.Clear();
+            _hidden.Clear();
+            _hidden.UnionWith(hidden);
+            _glass.Clear();
+            _glass.UnionWith(glass);
             // agents face the camera; weapons and props read best side on
             _front = _character ? -90 : 0;
             foreach (var item in sections) _sections[item.Key] = item.Value;
             foreach (var item in diffuse) _diffuse[item.Key] = item.Value;
             var bytes = maps.Select(m => m.File).Concat(members.Select(m => m.File)).Distinct().Where(File.Exists).Sum(p => new FileInfo(p).Length);
             StatusStats.Text = $"{mesh.Positions.Count:N0} {LocalizationManager.Get("StudioVertices")}   ·   {mesh.TriangleIndices.Count / 3:N0} {LocalizationManager.Get("StudioTriangles")}";
-            PartSize.Text = $"{bytes / 1048576d:N2} MB   ·   {maps.Count} {LocalizationManager.Get("StudioTextures").ToLowerInvariant()}";
+            PartSize.Text = $"{bytes / 1048576d:N2} MB   ·   {maps.Select(m => m.File).Distinct().Count()} {LocalizationManager.Get("StudioTextures").ToLowerInvariant()}";
             TextureSection.Visibility = Visibility.Visible;
             NoTextures.Visibility = tiles.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             TextureDetail.Visibility = tiles.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-            var shown = (Textures.SelectedItem as Map)?.Label;
+            // a variant switch keeps the kind of map shown, now from the variant's own materials
+            var shown = (Textures.SelectedItem as Map)?.Name;
             var view = new ListCollectionView(tiles);
             if (tiles.Select(t => t.Group).Distinct().Count() > 1) view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(Map.Group)));
             Textures.ItemsSource = view;
-            Textures.SelectedIndex = tiles.Count == 0 ? -1 : Math.Max(0, keep ? tiles.FindIndex(t => t.Label == shown) : 0);
+            // the grouped view orders the tiles by material: select the tile itself, not its position in the list
+            Textures.SelectedItem = tiles.Count == 0 ? null : (keep ? tiles.FirstOrDefault(t => t.Name == shown) : null) ?? tiles[0];
             if (!keep) Reset(s, e);
             RenderMode(s, e);
         }
@@ -325,6 +353,54 @@ public partial class Studio
     }
 
     private BitmapSource Cached(string file, int width) => _bitmaps.GetOrAdd(width + "|" + file, _ => Bitmap(file, width));
+
+    // Chroma shaders tint a neutral albedo, as the Blender add-on does: an RGB mask takes one color per
+    // channel over a base color, a grayscale albedo one row of a gradient texture read as data.
+    private BitmapSource Recolor(BitmapSource albedo, ExportMaterial material)
+    {
+        static double Linear(double v) => Math.Pow(v, 2.2);
+        static byte Display(double v) => (byte)Math.Round(255 * Math.Pow(Math.Clamp(v, 0, 1), 1 / 2.2));
+        var colors = material.Vectors.GroupBy(v => v.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Value, StringComparer.OrdinalIgnoreCase);
+        var variant = material.Scalars.FirstOrDefault(p => p.Name.Equals("Chroma_Variant", StringComparison.OrdinalIgnoreCase));
+        var gradient = material.Textures.FirstOrDefault(t => t.Name is "Chroma Gradiant" or "Chroma Gradient") is { } lut ? Find(lut.Value, ".png") : null;
+        var masked = new[] { "Base Color", "Red Color", "Green Color", "Blue Color" }.All(colors.ContainsKey);
+        if ((variant == null || gradient == null || !File.Exists(gradient)) && !masked) return albedo;
+
+        var width = albedo.PixelWidth; var height = albedo.PixelHeight;
+        var pixels = new byte[width * height * 4];
+        new FormatConvertedBitmap(albedo, PixelFormats.Bgra32, null, 0).CopyPixels(pixels, width * 4, 0);
+        if (!masked)
+        {
+            var table = new FormatConvertedBitmap(Cached(gradient!, 1024), PixelFormats.Bgra32, null, 0);
+            var rows = table.PixelHeight;
+            var row = new byte[table.PixelWidth * 4];
+            table.CopyPixels(new Int32Rect(0, Math.Clamp((int)variant!.Value, 0, rows - 1), table.PixelWidth, 1), row, row.Length, 0);
+            for (var i = 0; i < pixels.Length; i += 4)
+            {
+                var gray = .2126 * Linear(pixels[i + 2] / 255d) + .7152 * Linear(pixels[i + 1] / 255d) + .0722 * Linear(pixels[i] / 255d);
+                var at = Math.Clamp((int)(gray * (table.PixelWidth - 1) + .5), 0, table.PixelWidth - 1) * 4;
+                for (var c = 0; c < 3; c++) pixels[i + c] = Display(row[at + c] / 255d);
+            }
+        }
+        else
+        {
+            var tints = new[] { "Base Color", "Red Color", "Green Color", "Blue Color" }.Select(name => colors[name]).ToArray();
+            for (var i = 0; i < pixels.Length; i += 4)
+            {
+                // a lerp per channel over the base color, in the albedo's channel order R, G, B
+                var mask = new[] { Linear(pixels[i + 2] / 255d), Linear(pixels[i + 1] / 255d), Linear(pixels[i] / 255d) };
+                double r = tints[0].R, g = tints[0].G, b = tints[0].B;
+                for (var c = 0; c < 3; c++)
+                {
+                    r += (tints[c + 1].R - r) * mask[c]; g += (tints[c + 1].G - g) * mask[c]; b += (tints[c + 1].B - b) * mask[c];
+                }
+                pixels[i] = Display(b); pixels[i + 1] = Display(g); pixels[i + 2] = Display(r);
+            }
+        }
+        var result = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
+        result.Freeze();
+        return result;
+    }
 
     // Material slots of the assembled model are numbered per part.
     private const int SlotRange = 1000;
@@ -498,11 +574,71 @@ public partial class Studio
 
     private static BitmapSource Bitmap(string file, int width)
     {
+        if (IsRadiance(file))
+        {
+            BitmapSource hdr = Radiance(file);
+            if (hdr.PixelWidth > width) hdr = new TransformedBitmap(hdr, new ScaleTransform((double)width / hdr.PixelWidth, (double)width / hdr.PixelWidth));
+            hdr.Freeze(); return hdr;
+        }
         using var source = File.OpenRead(file);
         var image = new BitmapImage();
         image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad;
         image.DecodePixelWidth = width; image.StreamSource = source;
         image.EndInit(); image.Freeze(); return image;
+    }
+    private static bool IsRadiance(string file) => file.EndsWith(".hdr", StringComparison.OrdinalIgnoreCase);
+    private static (int Width, int Height) PixelSize(string file)
+    {
+        if (IsRadiance(file)) { var hdr = Radiance(file, headerOnly: true); return (hdr.PixelWidth, hdr.PixelHeight); }
+        using var stream = File.OpenRead(file);
+        var frame = BitmapFrame.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
+        return (frame.PixelWidth, frame.PixelHeight);
+    }
+    // Float textures, such as color lookup tables, are exported as run-length Radiance RGBE, which WPF cannot decode;
+    // they are shown clamped to the display range
+    private static BitmapSource Radiance(string file, bool headerOnly = false)
+    {
+        var data = File.ReadAllBytes(file);
+        var at = 0;
+        string Line()
+        {
+            var start = at;
+            while (at < data.Length && data[at] != '\n') at++;
+            return Encoding.ASCII.GetString(data, start, at++ - start);
+        }
+        if (!Line().StartsWith("#?")) throw new InvalidDataException("Not a Radiance file");
+        while (Line().Length > 0) { }
+        var axes = Line().Split(' '); // -Y height +X width
+        if (axes.Length != 4 || !int.TryParse(axes[1], out var height) || !int.TryParse(axes[3], out var width) || width <= 0 || height <= 0)
+            throw new InvalidDataException("Unsupported Radiance layout");
+        if (headerOnly) return BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, new byte[4], 4);
+        var line = new byte[width * 4];
+        var pixels = new byte[width * height * 4];
+        for (var y = 0; y < height; y++)
+        {
+            if (data[at] == 2 && data[at + 1] == 2 && (data[at + 2] << 8 | data[at + 3]) == width)
+            {
+                at += 4;
+                for (var channel = 0; channel < 4; channel++)
+                    for (var x = 0; x < width;)
+                    {
+                        int count = data[at++];
+                        if (count > 128) { var value = data[at++]; for (count -= 128; count > 0; count--) line[x++ * 4 + channel] = value; }
+                        else for (; count > 0; count--) line[x++ * 4 + channel] = data[at++];
+                    }
+            }
+            else { Array.Copy(data, at, line, 0, line.Length); at += line.Length; }
+            for (var x = 0; x < width; x++)
+            {
+                var exponent = line[x * 4 + 3];
+                var scale = exponent == 0 ? 0 : MathF.ScaleB(1, exponent - 136);
+                var pixel = (y * width + x) * 4;
+                for (var c = 0; c < 3; c++)
+                    pixels[pixel + 2 - c] = (byte)(255 * MathF.Pow(Math.Clamp(line[x * 4 + c] * scale, 0, 1), 1 / 2.2f));
+                pixels[pixel + 3] = 255;
+            }
+        }
+        return BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
     }
     private void ChannelChecked(object s, RoutedEventArgs e)
     {
@@ -522,11 +658,10 @@ public partial class Studio
         Params.ItemsSource = m?.Scalars.Select(p => new Param(p.Name, p.Value.ToString("G3"))).ToList();
         try
         {
-            using var stream = File.OpenRead(map.File);
-            var frame = BitmapFrame.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
-            var size = $"{frame.PixelWidth} × {frame.PixelHeight}";
+            var (width, height) = PixelSize(map.File);
+            var size = $"{width} × {height}";
             TextureInfo.Text = string.IsNullOrEmpty(m?.BlendMode) ? size : $"{size}   ·   {m.BlendMode}";
-            var src = Bitmap(map.File, Math.Min(frame.PixelWidth, m == null ? 2048 : 1024));
+            var src = Bitmap(map.File, Math.Min(width, m == null ? 2048 : 1024));
             if (_channel > 0)
             {
                 var converted = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
@@ -603,8 +738,14 @@ public partial class Studio
             group.Children.Add(new GeometryModel3D(geometry, material) { BackMaterial = material, Transform = _orbit });
         }
         if (_mode == 0 && _sections.Count > 0)
-            foreach (var section in _sections)
-                Add(section.Value, _diffuse.GetValueOrDefault(section.Key) is { } bitmap ? new ImageBrush(bitmap) : Brushes.Gainsboro);
+            // see-through glass last, so the parts behind it are already drawn
+            foreach (var section in _sections.Where(section => !_hidden.Contains(section.Key))
+                         .OrderBy(section => _glass.Contains(section.Key) && !_diffuse.ContainsKey(section.Key)))
+                // UVs index the whole texture and repeat outside 0..1, as in the game; the default
+                // mapping would stretch the texture over the bounds of the UVs instead
+                Add(section.Value, _diffuse.GetValueOrDefault(section.Key) is { } bitmap
+                    ? new ImageBrush(bitmap) { TileMode = TileMode.Tile, ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 1, 1) }
+                    : _glass.Contains(section.Key) ? Glass : Brushes.Gainsboro);
         else Add(wire ? _edges! : _mesh!, Brushes.Gainsboro);
         World.Content = group;
     }

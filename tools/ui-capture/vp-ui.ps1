@@ -6,6 +6,9 @@
 #   vp-ui.ps1 tab   <Name>                                 select a TabItem by header name
 #   vp-ui.ps1 tabindex <i>                                 select the i-th on-screen TabItem
 #   vp-ui.ps1 item  <ListAutomationId> <index>             select an item in a list
+#   vp-ui.ps1 pick  <ListName> <index>                     select an item in the visible list with that name
+#   vp-ui.ps1 press <Name>                                 invoke, select or toggle the first visible element with that name
+#   vp-ui.ps1 type  <AutomationId> <text>                  set the text of a text box
 #   vp-ui.ps1 burst <outDir> <frames> <action> <args...>   run an action, then capture frames back to back
 #   vp-ui.ps1 size  <width> <height>                       resize the window (physical pixels)
 param([Parameter(Position = 0)][string]$Command, [Parameter(Position = 1, ValueFromRemainingArguments)][string[]]$Rest)
@@ -55,7 +58,9 @@ function Act([string]$name, [string[]]$a) {
         }
         'item' {
             $list = ById $a[0]
-            $items = $list.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+            # lists expose their items; other item controls only expose the radio buttons inside them
+            $selectable = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::IsSelectionItemPatternAvailableProperty, $true)
+            $items = $list.FindAll($tree, $selectable)
             $items[[int]$a[1]].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         }
         'tabindex' {
@@ -63,6 +68,24 @@ function Act([string]$name, [string[]]$a) {
             $tabs = $root.FindAll($tree, $c) | Where-Object { -not $_.Current.IsOffscreen }
             @($tabs)[[int]$a[0]].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         }
+        'pick' {
+            $c = New-Object System.Windows.Automation.AndCondition(
+                (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::List)),
+                (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $a[0])))
+            $lists = $root.FindAll($tree, $c) | Where-Object { -not $_.Current.IsOffscreen }
+            $items = @($lists)[0].FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+            $items[[int]$a[1]].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        }
+        'press' {
+            $c = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, ($a -join ' '))
+            $button = $root.FindAll($tree, $c) | Where-Object { -not $_.Current.IsOffscreen } | Select-Object -First 1
+            if (-not $button) { throw "Element not found: $($a -join ' ')" }
+            $pattern = $null
+            if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { $pattern.Invoke() }
+            elseif ($button.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$pattern)) { $pattern.Select() }
+            else { $button.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle() }
+        }
+        'type' { (ById $a[0]).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue(($a[1..($a.Count - 1)] -join ' ')) }
         'none' { }
         default { throw "Unknown action $name" }
     }

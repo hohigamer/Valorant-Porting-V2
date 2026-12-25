@@ -97,17 +97,17 @@ public static partial class ExportHelpers
 
     public static void GunBuddy(List<ExportPart> exportParts, UObject asset)
     {
-        if (asset.TryGetValue(out UObject charm, "Charm"))
+        // regional variants of a buddy keep the charm of a parent blueprint and only change its materials
+        var type = asset.Class?.Load() as UBlueprintGeneratedClass;
+        var charm = type is null ? asset.GetOrDefault<UObject?>("Charm") : Inherited<UObject>(type, "Charm");
+        var index = charm switch
         {
-            if (charm is UStaticMesh staticMesh)
-            {
-                SMesh(staticMesh, exportParts);
-            }
-            else if (charm is USkeletalMesh skeletalMesh)
-            {
-                Mesh(skeletalMesh, exportParts);
-            }
-        }
+            UStaticMesh staticMesh => SMesh(staticMesh, exportParts),
+            USkeletalMesh skeletalMesh => Mesh(skeletalMesh, exportParts),
+            _ => -1
+        };
+        if (index >= 0 && type is not null)
+            OverrideMaterials(InheritedList(type, "Material Overrides"), exportParts[index], exportParts[index].OverrideMaterials);
     }
 
     public static List<UObject> AbilityMeshComponents(UObject equippable)
@@ -204,7 +204,7 @@ public static partial class ExportHelpers
             if (!component.TryGetValue(out UMaterialInstanceConstant[]? overrides, propertyName) ||
                 overrides is not { Length: > 0 })
                 continue;
-            OverrideMaterials(overrides, part.OverrideMaterials);
+            OverrideMaterials(overrides, part, part.OverrideMaterials);
             return;
         }
     }
@@ -218,7 +218,7 @@ public static partial class ExportHelpers
             var index = Mesh(mesh, parts);
             if (index < 0) continue;
             if (mesh.TryGetValue(out UMaterialInstanceConstant[] overrides, "MaterialOverrides"))
-                OverrideMaterials(overrides, parts[index].OverrideMaterials);
+                OverrideMaterials(overrides, parts[index], parts[index].OverrideMaterials);
             var count = CharacterMeshes.FaceCount(mesh);
             AppLog.Information($"Selected {mesh.Name} · {mesh.ReferenceSkeleton.FinalRefBoneInfo.Length} bones · {count} facial joints");
             if (count < 50)
@@ -264,7 +264,7 @@ public static partial class ExportHelpers
                 var partIndex = Mesh(skelMesh, exportParts);
                 if (partIndex < 0) continue;
                 if (skelMesh.TryGetValue(out UMaterialInstanceConstant[] materialOverrides, "MaterialOverrides"))
-                    OverrideMaterials(materialOverrides, exportParts[partIndex].OverrideMaterials);
+                    OverrideMaterials(materialOverrides, exportParts[partIndex], exportParts[partIndex].OverrideMaterials);
             }
         }
     }
@@ -272,8 +272,12 @@ public static partial class ExportHelpers
     
     public static void Weapon(List<ExportPart> exportParts, UObject style)
     {
-        var mainAsset = MainAsset;
         var levelTuple = GetHighestLevel();
+        var handledStyle = style != null ? HandleStyle(style) : null;
+        // a melee held in both hands, such as Golem's staff and sword, can clear the main mesh and
+        // attach a mesh per hand instead
+        if (levelTuple.Item7 && levelTuple.Item6 is { } hands && HandMeshes(exportParts, hands, handledStyle)) return;
+
         //gun mesh (falls back to the base gun mesh when no level overrides it)
         var gunIndex = Mesh(levelTuple.Item1 ?? GetBaseWeapon(), exportParts);
         if (gunIndex < 0)
@@ -282,33 +286,33 @@ public static partial class ExportHelpers
             return;
         }
         var gunPart = exportParts[gunIndex];
-        if (levelTuple.Item2 != null) OverrideMaterials(levelTuple.Item2, gunPart.OverrideMaterials);
+        OverrideMaterials(levelTuple.Item2, gunPart, gunPart.OverrideMaterials);
 
-        //handle style materials for gun mesh
-        var handledStyle = style != null ? HandleStyle(style) : null;
-        //get 3P overwrites for 1P gun because riot games ;-;
-        var styleGunMaterials = handledStyle?.GetOrDefault("3p Material Overrides", Array.Empty<UMaterialInstanceConstant>())
-                                ?? Array.Empty<UMaterialInstanceConstant>();
-        if (handledStyle != null)
-            OverrideMaterials(styleGunMaterials, gunPart.StyleMaterials);
+        // A chroma lists the materials of the first-person mesh exported here, and of the simpler
+        // third-person one, which gives several parts the same material. A few chromas only have the latter.
+        var styleGunMaterials = FirstList(handledStyle, "MaterialOverrides", "3p Material Overrides");
+        OverrideMaterials(styleGunMaterials, gunPart, gunPart.StyleMaterials);
+
+        // a cosmetic follows the gun's root, where the gun itself is placed. Flat ones, such as the
+        // Aquarium fish, are only a carrier for what the game adds, left out.
+        if (levelTuple.Item5 is { } cosmetic && cosmetic.ImportedBounds.BoxExtent is var extent &&
+            Math.Min(extent.X, Math.Min(extent.Y, extent.Z)) > 0.01f &&
+            Mesh(cosmetic, exportParts) is var cosmeticIndex and >= 0)
+            OverrideMaterialsByName(styleGunMaterials, gunPart.MeshMaterials, exportParts[cosmeticIndex], exportParts[cosmeticIndex].StyleMaterials);
 
         //mag mesh
         var magIndex = SMesh(levelTuple.Item4 ?? GetMagMesh(), exportParts);
         if (magIndex >= 0)
         {
             var magPart = exportParts[magIndex];
-            if (levelTuple.Item2 != null) OverrideMaterials(levelTuple.Item2, magPart.OverrideMaterials);
+            OverrideMaterials(levelTuple.Item3, magPart, magPart.OverrideMaterials);
 
-            //handle style materials for mag mesh
-            if (handledStyle != null)
-            {
-                var magOverrides = handledStyle.GetOrDefault("3pMagazineMaterial Overrides", Array.Empty<UMaterialInstanceConstant>());
-                if (magOverrides.Length == 0)
-                    magOverrides = handledStyle.GetOrDefault("1pMagazine MaterialOverrides", Array.Empty<UMaterialInstanceConstant>());
-                if (magOverrides.Length == 0)
-                    magOverrides = styleGunMaterials;
-                OverrideMaterials(magOverrides, magPart.StyleMaterials);
-            }
+            // Older chromas leave the magazine out: it then takes the chroma of the gun materials it shares.
+            var magOverrides = FirstList(handledStyle, "1pMagazine MaterialOverrides", "3pMagazineMaterial Overrides");
+            if (magOverrides.Length > 0)
+                OverrideMaterials(magOverrides, magPart, magPart.StyleMaterials);
+            else
+                OverrideMaterialsByName(styleGunMaterials, gunPart.MeshMaterials, magPart, magPart.StyleMaterials);
 
             //attach mag to gun body
             gunPart.Attatchments.Add(new ExportAttatchment
@@ -318,55 +322,121 @@ public static partial class ExportHelpers
             });
         }
 
-        //attachment (scope & silencer)
-        if (mainAsset.TryGetValue(out UScriptMap attachmentOverrides, "AttachmentOverrides"))
+        // the scope and the muzzle the gun carries, in the skin's version
+        foreach (var (bone, attachmentClass, original) in Attachments())
         {
-            var attachmentTuple = GetWeaponAttatchments(attachmentOverrides);
-            for (var i = 0; i < attachmentTuple.Item2.Length; i++)
+            if (attachmentClass.ClassDefaultObject.Load() is not { } attachment ||
+                Inherited<USkeletalMesh>(attachmentClass, "1pReflexMesh", "1p Mesh") is not { } attachmentMesh ||
+                // some skins hide a muzzle with an empty first-person mesh
+                attachmentMesh.ImportedBounds.BoxExtent.Size() < 0.01f)
+                continue;
+            var attachmentIndex = Mesh(attachmentMesh, exportParts);
+            if (attachmentIndex < 0) continue;
+            var attachmentPart = exportParts[attachmentIndex];
+            gunPart.Attatchments.Add(new ExportAttatchment
             {
-                // GetWeaponAttatchments always returns fixed-size-2 arrays even when a weapon only
-                // has one real attachment (e.g. Operator-class scopes with no silencer slot) - the
-                // unfilled slot has a null mesh and must be skipped entirely, or exportParts.Last()
-                // silently stays pointed at the previous real attachment and gets its materials
-                // overwritten by this phantom entry's fallback (confirmed via diagnostic log: the
-                // sniper scope's correct materials were immediately overwritten by the main body's).
-                if (attachmentTuple.Item2[i] == null) continue;
+                BoneName = bone,
+                AttatchmentName = attachmentPart.MeshName
+            });
+            // skin attachments often inherit their materials from a parent blueprint, like their mesh
+            var own = InheritedList(attachmentClass, AttachmentMaterials);
+            // a few first-person meshes reference a material missing from the game files
+            if (own.Length == 0 && attachmentPart.Materials.Count < attachmentPart.SectionMaterials.Length)
+                own = InheritedList(attachmentClass, "3pMaterialOverrides", "3p MaterialOverrides");
+            OverrideMaterials(own, attachmentPart, attachmentPart.OverrideMaterials);
 
-                var attachmentIndex = Mesh(attachmentTuple.Item2[i], exportParts);
-                if (attachmentIndex < 0) continue;
-                var attachmentPart = exportParts[attachmentIndex];
-                gunPart.Attatchments.Add(new ExportAttatchment
-                {
-                    BoneName = attachmentTuple.Item1[i],
-                    AttatchmentName = attachmentPart.MeshName
-                });
-                if (attachmentTuple.Item3[i] != null) OverrideMaterials(attachmentTuple.Item3[i], attachmentPart.OverrideMaterials);
-                
-                                //handle attachment style mats
-                if (style != null)
-                {
-                    bool foundAttachmentMats = false;
-                    
-                    //scope, muzzle
-                    string[] matNames = { "3p MaterialOverrides", "1p MaterialOverrides" };
-                    foreach (var matName in matNames)
-                    {
-                        var styleAttachmentMats = GetStyleAttatchmentMats(style, matName, attachmentTuple.Item1[i]);
-                        if (styleAttachmentMats != null)
-                        {
-                            OverrideMaterials(styleAttachmentMats, attachmentPart.StyleMaterials);
-                            foundAttachmentMats = true;
-                        }
-                    }
-
-                    // Fallback: some skins store all chroma materials (gun + attachments) in the main chroma CDO
-                    if (!foundAttachmentMats && styleGunMaterials.Length > 0)
-                        OverrideMaterials(styleGunMaterials, attachmentPart.StyleMaterials);
-                }
+            if (style != null)
+            {
+                if (GetStyleAttatchmentMats(style, attachmentClass.GetPathName(), original.GetPathName()) is { } styleAttachmentMats)
+                    OverrideMaterials(styleAttachmentMats, attachmentPart, attachmentPart.StyleMaterials);
+                // some chromas only list the gun: the attachment takes the chroma of the materials it shares with it
+                else
+                    OverrideMaterialsByName(styleGunMaterials, gunPart.MeshMaterials, attachmentPart, attachmentPart.StyleMaterials);
             }
         }
+
+        // the piece held in the other hand, such as the Ninja kunai's
+        if (levelTuple.Item6 is { } offhand) HandMeshes(exportParts, offhand, handledStyle);
     }
-    
+
+    // Each hand's mesh, in the chroma's materials for that hand.
+    private static bool HandMeshes(List<ExportPart> exportParts, UScriptMap hands, UObject? chroma)
+    {
+        var exported = false;
+        foreach (var (slot, value) in hands.Properties)
+        {
+            if (value?.GetValue<UBlueprintGeneratedClass>() is not { } handClass ||
+                Inherited<USkeletalMesh>(handClass, "1P Mesh", "3P Mesh", "3p Mesh") is not { } handMesh)
+                continue;
+            var handIndex = Mesh(handMesh, exportParts);
+            if (handIndex < 0) continue;
+            exported = true;
+            var handPart = exportParts[handIndex];
+            if (chroma != null && HandMaterials(chroma, slot?.GenericValue?.ToString()) is { Length: > 0 } handMaterials)
+                OverrideMaterials(handMaterials, handPart, handPart.StyleMaterials);
+        }
+        return exported;
+    }
+
+    // The first value a blueprint class or one of its parents sets.
+    private static T? Inherited<T>(UBlueprintGeneratedClass type, params string[] names) where T : class
+    {
+        for (UStruct? current = type; current is UBlueprintGeneratedClass blueprint; current = current.SuperStruct?.Load() as UStruct)
+            if (blueprint.ClassDefaultObject.Load() is { } defaults && defaults.TryGetValue(out T value, names) && value != null)
+                return value;
+        return null;
+    }
+
+    /// <summary>The attachments the gun always carries, each in the skin's version when it has one,
+    /// with the bone it hangs from. Guns without that list get the skin's attachments.</summary>
+    private static List<(string Bone, UBlueprintGeneratedClass Class, UBlueprintGeneratedClass Original)> Attachments()
+    {
+        var skin = new Dictionary<string, UBlueprintGeneratedClass>(StringComparer.OrdinalIgnoreCase);
+        if (MainAsset.TryGetValue(out UScriptMap overrides, "AttachmentOverrides"))
+            foreach (var (key, value) in overrides.Properties)
+                if (key?.GenericValue is FSoftObjectPath original && value?.GenericValue is FSoftObjectPath replacement &&
+                    replacement.TryLoad(out var loaded) && loaded is UBlueprintGeneratedClass replacementClass)
+                    skin[original.ToString()] = replacementClass;
+
+        string Bone(UBlueprintGeneratedClass type, string socket) =>
+            socket.Contains("Reflex", StringComparison.OrdinalIgnoreCase) || Inherited<USkeletalMesh>(type, "1pReflexMesh") != null
+                ? "Reflex"
+                : Inherited<string>(type, "SocketName") ?? "Barrel";
+
+        var attachments = new List<(string, UBlueprintGeneratedClass, UBlueprintGeneratedClass)>();
+        if (MainAsset.TryGetValue(out UBlueprintGeneratedClass equippable, "Equippable") &&
+            equippable?.ClassDefaultObject?.Load() is { } primary &&
+            primary.TryGetValue(out UBlueprintGeneratedClass[] forced, "ForcedAttachments"))
+        {
+            foreach (var item in forced)
+            {
+                if (item?.ClassDefaultObject?.Load() is not { } data ||
+                    !data.TryGetValue(out UBlueprintGeneratedClass original, "Attachment") || original == null)
+                    continue;
+                var socket = data.TryGetValue(out UObject socketAsset, "Socket") ? socketAsset?.Name ?? "" : "";
+                var chosen = skin.GetValueOrDefault(original.GetPathName()) ?? original;
+                attachments.Add((Bone(chosen, socket), chosen, original));
+            }
+            return attachments;
+        }
+        foreach (var chosen in skin.Values)
+            attachments.Add((Bone(chosen, ""), chosen, chosen));
+        return attachments;
+    }
+
+    private static UMaterialInstanceConstant[] InheritedList(UBlueprintGeneratedClass type, params string[] names)
+    {
+        // a blueprint stores only what it changes: the first class that sets one of the lists wins, even when it empties it
+        for (UStruct? current = type; current is UBlueprintGeneratedClass blueprint; current = current.SuperStruct?.Load() as UStruct)
+            if (blueprint.ClassDefaultObject.Load() is { } defaults && defaults.Properties.Any(p => names.Contains(p.Name.Text)))
+                return FirstList(defaults, names);
+        return [];
+    }
+
+    private static UMaterialInstanceConstant[] FirstList(UObject? source, params string[] names) =>
+        names.Select(name => source?.GetOrDefault(name, Array.Empty<UMaterialInstanceConstant>()) ?? [])
+            .FirstOrDefault(list => list.Length > 0) ?? [];
+
     public static UObject? HandleStyle(UObject style)
     {
         if (style is not UBlueprintGeneratedClass bpGnCast) return null;
@@ -376,7 +446,7 @@ public static partial class ExportHelpers
         return null;
     }
 
-    public static Tuple<USkeletalMesh, UMaterialInstanceConstant[], UMaterialInstanceConstant[], UStaticMesh>
+    public static Tuple<USkeletalMesh, UMaterialInstanceConstant[], UMaterialInstanceConstant[], UStaticMesh, USkeletalMesh, UScriptMap?, bool>
         GetHighestLevel()
     {
         var mainAsset = MainAsset;
@@ -385,6 +455,9 @@ public static partial class ExportHelpers
         UMaterialInstanceConstant[] highestWeapMaterialUsed = { };
         UMaterialInstanceConstant[] highestMagMaterialUsed = { };
         UStaticMesh highestMagMeshUsed = null;
+        USkeletalMesh highestCosmeticUsed = null;
+        UScriptMap? highestHandsUsed = null;
+        var meshCleared = false;
         //
         if (!mainAsset.TryGetValue(out UBlueprintGeneratedClass[] levels, "Levels"))
             levels = Array.Empty<UBlueprintGeneratedClass>();
@@ -415,184 +488,127 @@ public static partial class ExportHelpers
                     cosmeticLooksLikeAWeapon = bones.Any(bone =>
                         weaponIndicatorBones.Contains(bone.Name.Text, StringComparer.OrdinalIgnoreCase));
 
-                USkeletalMesh localMeshUsed = CurrentAssetType == EAssetType.Melee || cosmeticLooksLikeAWeapon
+                // a cosmetic that is not a gun, such as the Alien radio, is added to the gun of this
+                // level or of an earlier one
+                var cosmeticIsWeapon = CurrentAssetType == EAssetType.Melee || cosmeticLooksLikeAWeapon;
+                USkeletalMesh localMeshUsed = cosmeticIsWeapon
                     ? (cosmeticMesh ?? actualWeaponMesh ?? newMesh)
-                    : (actualWeaponMesh ?? newMesh ?? cosmeticMesh);
+                    : (actualWeaponMesh ?? newMesh);
                 if (localMeshUsed != null) highestMeshUsed = localMeshUsed;
+                // a level can also set the mesh to none, when its hands hold the meshes
+                meshCleared = localMeshUsed == null && (meshCleared || ready.Properties.Any(p => p.Name.Text == "NewMesh"));
+                if (cosmeticMesh != null) highestCosmeticUsed = cosmeticIsWeapon ? null : cosmeticMesh;
                 ready.TryGetValue(out UMaterialInstanceConstant[] localMatUsed, "1p MaterialOverrides");
                 if (localMatUsed != null) highestWeapMaterialUsed = localMatUsed;
                 ready.TryGetValue(out UMaterialInstanceConstant[] magOverrides, "1pMagazine MaterialOverrides");
                 if (magOverrides != null) highestMagMaterialUsed = magOverrides;
-                ready.TryGetValue(out UStaticMesh magMesh, "Magazine 1P", "SpeedLoader");
+                // a revolver's SpeedLoader only shows while reloading
+                ready.TryGetValue(out UStaticMesh magMesh, "Magazine 1P");
                 if (magMesh != null) highestMagMeshUsed = magMesh;
+                // melees held in both hands, such as Golem's staff and sword, attach one mesh per hand
+                if (ready.TryGetValue(out UScriptMap hands, "Ares Equippable Mesh Attachment Component Map"))
+                    highestHandsUsed = hands;
             }
         }
 
-        return Tuple.Create(highestMeshUsed, highestWeapMaterialUsed, highestMagMaterialUsed, highestMagMeshUsed);
+        return Tuple.Create(highestMeshUsed, highestWeapMaterialUsed, highestMagMaterialUsed, highestMagMeshUsed, highestCosmeticUsed, highestHandsUsed, meshCleared);
     }
     
     
     
-    public static USkeletalMesh GetBaseWeapon()
+    // The gun blueprint of the skin's weapon, then the ones it derives from: some guns, such as the
+    // Outlaw, inherit their mesh components from a parent blueprint.
+    private static IEnumerable<UBlueprintGeneratedClass> GunClasses()
     {
-        var mainAsset = MainAsset;
-        if (mainAsset.TryGetValue(out UBlueprintGeneratedClass equippable, "Equippable"))
+        if (!MainAsset.TryGetValue(out UBlueprintGeneratedClass equippable, "Equippable") ||
+            equippable?.ClassDefaultObject?.Load() is not { } primary ||
+            !primary.TryGetValue(out UBlueprintGeneratedClass gun, "Equippable"))
+            yield break;
+        for (UStruct? current = gun; current is UBlueprintGeneratedClass blueprint; current = current.SuperStruct?.Load() as UStruct)
+            yield return blueprint;
+    }
+
+    public static USkeletalMesh? GetBaseWeapon()
+    {
+        foreach (var gun in GunClasses())
+            if (gun.ClassDefaultObject?.Load() is { } defaults && defaults.TryGetValue(out UObject component, "Mesh1P") &&
+                component.TryGetValue(out USkeletalMesh skeletalMesh, "SkeletalMesh"))
+                return skeletalMesh;
+        return null;
+    }
+
+    // The magazine is a component of the gun blueprint that its properties do not reference. The
+    // secondary one is the speed loader, only shown while reloading.
+    public static UStaticMesh? GetMagMesh()
+    {
+        foreach (var gun in GunClasses())
         {
-            var classDefaultObject = equippable?.ClassDefaultObject?.Load();
-            if (classDefaultObject != null && classDefaultObject.TryGetValue(out UBlueprintGeneratedClass localEqippable, "Equippable"))
-            {
-                var loadedEquippable = localEqippable?.ClassDefaultObject?.Load();
-                if (loadedEquippable != null && loadedEquippable.TryGetValue(out UObject objectReturn, "Mesh1P") &&
-                    objectReturn.TryGetValue(out USkeletalMesh skeletalMesh, "SkeletalMesh"))
-                    return skeletalMesh;
-            }
+            var path = gun.GetPathName();
+            foreach (var export in AppVM.CUE4ParseVM.Provider.LoadPackageObjects(path[..path.LastIndexOf('.')]))
+                if (export.Name.StartsWith("Magazine_1P", StringComparison.Ordinal) && export.GetOrDefault("bVisible", true) &&
+                    export.TryGetValue(out UStaticMesh staticMesh, "StaticMesh"))
+                    return staticMesh;
         }
         return null;
     }
 
-    // for some reason the mag mash is not in the properties here so gotta load all exports
-    public static UStaticMesh GetMagMesh()
+    // A chroma lists the materials of each hand mesh by the slot the hand holds it in.
+    private static UMaterialInstanceConstant[] HandMaterials(UObject chroma, string? slot)
     {
-        var mainAsset = MainAsset;
-        if (mainAsset.TryGetValue(out UBlueprintGeneratedClass equippable, "Equippable"))
+        if (!chroma.TryGetValue(out FStructFallback[] entries, "Attachment Component Material Overrides")) return [];
+        foreach (var entry in entries)
         {
-            var classDefaultObject = equippable?.ClassDefaultObject?.Load();
-            if (classDefaultObject != null && classDefaultObject.TryGetValue(out UObject localEquippable, "Equippable") && localEquippable != null)
-            {
-                var mainObjectExports = AppVM.CUE4ParseVM.Provider.LoadPackageObjects(localEquippable.GetPathName().Substring(0, localEquippable.GetPathName().LastIndexOf(".")));
-                foreach (var export in mainObjectExports)
-                    if (export.Name.Contains("Magazine_1P") && export.TryGetValue(out UStaticMesh staticMesh, "StaticMesh"))
-                        return staticMesh;
-            }
-        }
-        return null;
-    }
-    
-    public static Tuple<string[], USkeletalMesh[], UMaterialInstanceConstant[][], string[]> GetWeaponAttatchments(
-        UScriptMap scriptMap)
-    {
-        // initializer for return tuple stuff
-        var fullSockets = new string[2];
-        var fullOverrideMaterials = new UMaterialInstanceConstant[2][];
-        var meshes = new USkeletalMesh[2];
-        var paramNames = new string[2];
-        //  loop 
-        foreach (var scriptMapVariable in scriptMap.Properties)
-        {
-            if (scriptMapVariable.Value?.GenericValue is not FSoftObjectPath scriptMapValue) continue;
-            if (!scriptMapValue.TryLoad(out var loaded) || loaded is not UBlueprintGeneratedClass valueLoaded) continue;
-            var classDefaultObject = valueLoaded.ClassDefaultObject.Load();
-            if (classDefaultObject == null) continue;
-
-            string[] scope = { "1pReflexMesh", "MaterialOverrides", "Reflex" };
-            string[] silencer = { "1p Mesh", "3p MaterialOverrides", "Barrel" };
-            var currentAttatchList = new List<List<string>>();
-            currentAttatchList.Add(new List<string>(scope));
-            currentAttatchList.Add(new List<string>(silencer));
-            // 
-            for (var i = 0; i < currentAttatchList.Count; i++)
-            {
-                var currentAttach = currentAttatchList[i];
-                classDefaultObject.TryGetValue(out USkeletalMesh localMesh, currentAttach[0]);
-                classDefaultObject.TryGetValue(out UMaterialInstanceConstant[] localmat, currentAttach[1]);
-                if (localMesh == null) continue;
-                fullSockets[i] = currentAttach[2];
-                meshes[i] = localMesh;
-                fullOverrideMaterials[i] = localmat;
-                paramNames[i] = currentAttach[1];
-            }
-        }
-
-        return Tuple.Create(fullSockets, meshes, fullOverrideMaterials, paramNames);
-    }
-
-    public static UMaterialInstanceConstant[] GetStyleAttatchmentMats(UObject style, string paramName, string socketName)
-    {
-        if (style is not UBlueprintGeneratedClass bpGnCast) return null;
-        var styleClassDefaultObject = bpGnCast.ClassDefaultObject.Load();
-        if (styleClassDefaultObject == null) return null;
-        
-        // Try the drilled chroma CDO first (matches HandleStyle()'s proven-correct precedence
-        // for the gun body itself); raw style CDO as fallback. The raw CDO can carry valid but
-        // wrong inherited/default attachment data that would otherwise match before the real
-        // chroma-specific data ever gets checked.
-        var sources = new List<UObject>();
-        if (styleClassDefaultObject.TryGetValue(out UBlueprintGeneratedClass chromaBp, "EquippableSkinChroma"))
-        {
-            var chromaCdo = chromaBp.ClassDefaultObject.Load();
-            if (chromaCdo != null)
-                sources.Add(chromaCdo);
-        }
-        sources.Add(styleClassDefaultObject);
-        
-        // Try multiple property name variants (skins use different naming conventions)
-        var paramNamesToTry = new List<string> { paramName };
-        if (paramName == "3p MaterialOverrides")
-        {
-            paramNamesToTry.Add("MaterialOverrides");
-            paramNamesToTry.Add("3p Material Overrides");
-        }
-        else if (paramName == "1p MaterialOverrides")
-        {
-            paramNamesToTry.Add("1p Material Overrides");
-        }
-        
-
-        foreach (var source in sources)
-        {
-            if (!source.TryGetValue(out UScriptMap styleAttachmentOverrides, "AttachmentOverrides"))
-            {
+            // the fields carry the blueprint's generated suffixes
+            FPropertyTag? Field(string prefix) => entry.Properties.FirstOrDefault(p => p.Name.Text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+            if (!string.Equals(Field("Slot")?.Tag?.GenericValue?.ToString(), slot, StringComparison.OrdinalIgnoreCase))
                 continue;
-            }
+            return Field("1PMaterials") is { } materials ? entry.GetOrDefault(materials.Name.Text, Array.Empty<UMaterialInstanceConstant>()) : [];
+        }
+        return [];
+    }
 
+    // The first-person attachment mesh keeps its own materials when only third-person ones are listed.
+    private static readonly string[] AttachmentMaterials = { "MaterialOverrides", "1p MaterialOverrides", "1p Material Overrides" };
 
-            foreach (var scriptMapVariable in styleAttachmentOverrides.Properties)
+    /// <summary>A chroma's materials for one attachment of the skin. Chromas key it by the skin's
+    /// attachment class, or by the gun's base one.</summary>
+    public static UMaterialInstanceConstant[]? GetStyleAttatchmentMats(UObject style, params string[] attachmentClasses)
+    {
+        if (style is not UBlueprintGeneratedClass chroma || chroma.ClassDefaultObject.Load() is not { } chromaObject) return null;
+        // the chroma component first: the chroma itself can carry inherited defaults
+        foreach (var source in new[] { HandleStyle(style), chromaObject })
+        {
+            if (source == null || !source.TryGetValue(out UScriptMap overrides, "AttachmentOverrides")) continue;
+            foreach (var (key, value) in overrides.Properties)
             {
-                if (scriptMapVariable.Value?.GenericValue is not FSoftObjectPath scriptMapValue) continue;
-                if (!scriptMapValue.TryLoad(out var loaded) || loaded is not UBlueprintGeneratedClass valueLoaded) continue;
-                var classDefaultObject = valueLoaded.ClassDefaultObject.Load();
-                if (classDefaultObject == null) continue;
-
-                // Match attachment by socket name
-                string[] scope = { "1pReflexMesh", "MaterialOverrides", "Reflex" };
-                string[] silencer = { "1p Mesh", "3p MaterialOverrides", "Barrel" };
-                var checkList = new List<string[]> { scope, silencer };
-                
-                foreach (var check in checkList)
-                {
-                    // Mesh presence is informational only — a chroma-only override entry can
-                    // carry valid material data with no mesh reference at all (confirmed via
-                    // diagnostic log on Gaia/Ashen), so it must not gate the material lookup.
-                    if (check[2] == socketName)
-                    {
-                        foreach (var tryParamName in paramNamesToTry)
-                        {
-                            classDefaultObject.TryGetValue(out UMaterialInstanceConstant[] materials, tryParamName);
-                            if (materials != null && materials.Length > 0)
-                            {
-                                return materials;
-                            }
-                        }
-                    }
-                }
+                if (key?.GenericValue is not FSoftObjectPath attachment ||
+                    !attachmentClasses.Contains(attachment.ToString(), StringComparer.OrdinalIgnoreCase) ||
+                    value?.GenericValue is not FSoftObjectPath target || !target.TryLoad(out var loaded) ||
+                    loaded is not UBlueprintGeneratedClass targetClass || targetClass.ClassDefaultObject.Load() is not { } targetObject)
+                    continue;
+                var materials = FirstList(targetObject, AttachmentMaterials);
+                return materials.Length > 0 ? materials : null;
             }
         }
-
         return null;
     }
-    
+
     public static int Mesh(USkeletalMesh? skeletalMesh, List<ExportPart> exportParts)
     {
         if (skeletalMesh is null) return -1;
         if (!skeletalMesh.TryConvert(out var convertedMesh, EMeshQuality.Highest)) return -1;
         if (convertedMesh.LODs.Count <= 0) return -1;
 
-        var exportPart = new ExportPart();
+        var sections = convertedMesh.LODs[0].Sections;
+        var exportPart = new ExportPart
+        {
+            SectionMaterials = sections.Select(section => section.MaterialIndex).ToArray(),
+            MeshMaterials = skeletalMesh.SkeletalMaterials.Select(slot => slot.MaterialInterface?.Name ?? "").ToArray()
+        };
         exportPart.MeshPath = skeletalMesh.GetPathName();
         exportPart.MeshName = skeletalMesh.Name + "_LOD0.ao";
         Save(skeletalMesh);
 
-        var sections = convertedMesh.LODs[0].Sections;
         for (var idx = 0; idx < sections.Length; idx++)
         {
             var section = sections[idx];
@@ -627,12 +643,16 @@ public static partial class ExportHelpers
         if (staticMesh is null) return -1;
         if (!staticMesh.TryConvert(out var convertedMesh, EMeshQuality.Highest)) return -1;
         if (convertedMesh.LODs.Count <= 0) return -1;
-        var exportPart = new ExportPart();
+        var sections = convertedMesh.LODs[0].Sections;
+        var exportPart = new ExportPart
+        {
+            SectionMaterials = sections.Select(section => section.MaterialIndex).ToArray(),
+            MeshMaterials = staticMesh.StaticMaterials.Select(slot => slot.MaterialInterface?.Name ?? "").ToArray()
+        };
         exportPart.MeshPath = staticMesh.GetPathName();
         exportPart.MeshName = staticMesh.Name + "_LOD0.mo";
         Save(staticMesh);
 
-        var sections = convertedMesh.LODs[0].Sections;
         for (var idx = 0; idx < sections.Length; idx++)
         {
             var section = sections[idx];
@@ -673,11 +693,12 @@ public static partial class ExportHelpers
         if (current is not UMaterial root) return;
         output.BlendMode = root.BlendMode.ToString();
         var diffuseOnly = output.Textures.Count != 0;
-        if (output.Textures.Any(t => IsPrimaryDiffuse(t.Name, t.Value))) return;
+        var decals = IsDecalSurface(output.MaterialName);
+        if (output.Textures.Any(t => IsPrimaryDiffuse(t.Name, t.Value, decals))) return;
         foreach (var reference in root.ReferencedTextures)
         {
             if (reference?.Load() is not UTexture2D texture) continue;
-            var role = texture.Name.Split('_').Last().ToUpperInvariant() switch
+            var role = RoleSuffix(texture.Name).ToUpperInvariant() switch
             {
                 "DF" or "D" or "BC" or "BASECOLOR" or "ALBEDO" or "DIFFUSE" => "Diffuse",
                 "NM" or "N" or "NORMAL" => "Normal",
@@ -686,47 +707,57 @@ public static partial class ExportHelpers
                 "ALPHA" or "OPACITY" or "MASK" => "Opacity",
                 _ => null
             };
-            if (role == null || (diffuseOnly && role != "Diffuse") || IsOverlay(role, texture.Name)) continue;
+            if (role == null || (diffuseOnly && role != "Diffuse") || IsOverlay(role, texture.Name, decals)) continue;
             if (role != "Diffuse" && output.Textures.Any(t => t.Name == role)) continue;
             output.Textures.Add(new TextureParameter(role, texture.GetPathName()));
             Save(texture);
         }
     }
 
-    public static void OverrideMaterials(UMaterialInstanceConstant[] overrides, List<ExportMaterial> exportMaterials)
+    /// <summary>Applies overrides numbered like the mesh's material array to the sections that use each material.</summary>
+    public static void OverrideMaterials(UMaterialInstanceConstant[]? overrides, ExportPart part, List<ExportMaterial> exportMaterials)
     {
         if (overrides is null) return;
         for (var i = 0; i < overrides.Length; i++)
+            if (overrides[i] is { } material) OverrideMaterial(material, i, part, exportMaterials);
+    }
+
+    /// <summary>Applies overrides made for another mesh, here the gun body, to the materials this part shares with it.</summary>
+    private static void OverrideMaterialsByName(UMaterialInstanceConstant[] overrides, string[] sourceMaterials, ExportPart part,
+        List<ExportMaterial> exportMaterials)
+    {
+        for (var index = 0; index < part.MeshMaterials.Length; index++)
         {
-            var material = overrides[i];
-            if (material is null) continue;
+            var source = Array.FindIndex(sourceMaterials, name => name.Length > 0 && name == part.MeshMaterials[index]);
+            if (source >= 0 && source < overrides.Length && overrides[source] is { } material)
+                OverrideMaterial(material, index, part, exportMaterials);
+        }
+    }
 
-            try
+    private static void OverrideMaterial(UMaterialInstanceConstant material, int materialIndex, ExportPart part, List<ExportMaterial> exportMaterials)
+    {
+        try
+        {
+            var swapPath = material.GetOrDefault<FSoftObjectPath>("MaterialToSwap").AssetPathName.PlainText;
+            var exportMaterial = new ExportMaterial
             {
-                var swapPath = material.GetOrDefault<FSoftObjectPath>("MaterialToSwap").AssetPathName.PlainText;
-                var exportMaterial = new ExportMaterial
-                {
-                    MaterialName = material.Name,
-                    SlotIndex = i,
-                    MaterialNameToSwap = string.IsNullOrEmpty(swapPath) ? string.Empty : swapPath.SubstringAfterLast(".")
-                };
+                MaterialName = material.Name,
+                MaterialNameToSwap = string.IsNullOrEmpty(swapPath) ? string.Empty : swapPath.SubstringAfterLast(".")
+            };
+            var (textures, scalars, vectors) = MaterialParameters(material);
+            exportMaterial.Textures = textures;
+            exportMaterial.Scalars = scalars;
+            exportMaterial.Vectors = vectors;
+            if (material.Parent != null)
+                exportMaterial.ParentName = material.Parent.Name;
 
-                if (material is UMaterialInstanceConstant materialInstance)
-                {
-                    var (textures, scalars, vectors) = MaterialParameters(materialInstance);
-                    exportMaterial.Textures = textures;
-                    exportMaterial.Scalars = scalars;
-                    exportMaterial.Vectors = vectors;
-                    if (material.Parent != null)
-                        exportMaterial.ParentName = material.Parent.Name;
-                }
-
-                exportMaterials.Add(exportMaterial);
-            }
-            catch (Exception ex)
-            {
-                AppLog.Warning($"Skipped a material override due to an error: {ex.Message}");
-            }
+            for (var section = 0; section < part.SectionMaterials.Length; section++)
+                if (part.SectionMaterials[section] == materialIndex)
+                    exportMaterials.Add(exportMaterial with { SlotIndex = section });
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warning($"Skipped a material override due to an error: {ex.Message}");
         }
     }
 
@@ -743,40 +774,66 @@ public static partial class ExportHelpers
     // Mesh materials only. Spray exports have their own decal and mask resolver.
     private static string TextureKey(string name) => Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9]", "");
 
-    private static bool IsOverlay(string parameter, string path)
+    private static bool Overlay(string key) => key.Contains("decal") || key.Contains("overlay") ||
+        key.Contains("secondary") || key.Contains("backgrounddiffuse") || key.Contains("bgdiffuse");
+
+    // Stickers are often a mesh section of their own whose material is named after decals. Its
+    // decal textures are then its own maps, not an overlay to keep off another surface.
+    public static bool IsDecalSurface(string? material) => material != null && Overlay(TextureKey(material));
+
+    // Parts with nothing to show: the empty transparent material skins use to remove a part, and
+    // effect shells that only appear when the weapon is equipped (an effect material whose _Appear
+    // is 0 and that has no color map), which would otherwise cover the whole model.
+    public static bool IsHiddenAtRest(ExportMaterial material)
     {
-        static bool Overlay(string key) => key.Contains("decal") || key.Contains("overlay") ||
-            key.Contains("secondary") || key.Contains("backgrounddiffuse") || key.Contains("bgdiffuse");
-        return Overlay(TextureKey(parameter)) || Overlay(TextureKey(Path.GetFileNameWithoutExtension(path)));
+        var parent = material.ParentName ?? "";
+        if (material.Textures.Count == 0 && parent.Contains("Cheap_Transparent", StringComparison.OrdinalIgnoreCase)) return true;
+        return (parent + material.MaterialName).Contains("VFX", StringComparison.OrdinalIgnoreCase) &&
+               material.Scalars.Any(s => s.Name.Trim('_').Equals("Appear", StringComparison.OrdinalIgnoreCase) && s.Value == 0) &&
+               !material.Textures.Any(t => t.Name.Contains("Albedo", StringComparison.OrdinalIgnoreCase) || t.Name.Contains("Diffuse", StringComparison.OrdinalIgnoreCase));
     }
 
-    public static bool IsPrimaryDiffuse(string parameter, string path)
+    // On a sticker surface "Decal Texture" and "Decal NM" are its own diffuse and normal maps.
+    private static string ParameterKey(string parameter, bool decalSurface) =>
+        decalSurface ? TextureKey(parameter).Replace("decal", "") : TextureKey(parameter);
+
+    private static bool IsOverlay(string parameter, string path, bool decalSurface = false) =>
+        Overlay(ParameterKey(parameter, decalSurface)) || (!decalSurface && Overlay(TextureKey(Path.GetFileNameWithoutExtension(path))));
+
+    // The role ends a texture name, before any copy number such as _DF_2.
+    private static string RoleSuffix(string name) =>
+        name.Split('_', StringSplitOptions.RemoveEmptyEntries).LastOrDefault(part => !part.All(char.IsDigit)) ?? "";
+
+    public static bool IsPrimaryDiffuse(string parameter, string path, bool decalSurface = false)
     {
-        if (string.IsNullOrWhiteSpace(path) || IsOverlay(parameter, path)) return false;
-        var key = TextureKey(parameter);
+        if (string.IsNullOrWhiteSpace(path) || IsOverlay(parameter, path, decalSurface)) return false;
+        var key = ParameterKey(parameter, decalSurface);
+        // the coin buddies' sticker only has its season logo, white on black
+        if (decalSurface && key is "texture" or "seasonlogo") return true;
         var stem = Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
         if (key.Contains("detail") || stem.Contains("detail")) return false;
         if (key is "diffuse" or "diffusea" or "albedo" or "basecolor" or "d" or "df" or "bc" or
             "basecolormap" or "basecolortexture" or "diffusetexture" or "diffusemap" or
             "albedotexture" or "albedomap" or "diffusetexturewithalphamask") return true;
         return !Regex.IsMatch(key, "diffuse|albedo|color|normal|mask|opacity|rough|metal|emiss|specular") &&
-            stem.Split('_').Last() is "d" or "df" or "bc" or "basecolor" or "diffuse" or "albedo";
+            RoleSuffix(stem) is "d" or "df" or "bc" or "basecolor" or "diffuse" or "albedo";
     }
 
-    public static void ParentMaterialInstanceParameters(UMaterialInstanceConstant materialInstance, List<TextureParameter> textures, List<ScalarParameter> scalars, List<VectorParameter> vectors)
+    public static void ParentMaterialInstanceParameters(UMaterialInstanceConstant materialInstance, List<TextureParameter> textures, List<ScalarParameter> scalars, List<VectorParameter> vectors, bool? decalSurface = null)
     {
         if (materialInstance == null) return;
+        var decals = decalSurface ?? IsDecalSurface(materialInstance.Name);
         foreach (var parameter in materialInstance.TextureParameterValues)
         {
             if (parameter == null) continue;
             if (parameter.ParameterValue?.TryLoad(out UTexture2D texture) != true) continue;
             var name = parameter.ParameterInfo.Name.PlainText;
-            if (IsOverlay(name, texture.Name)) continue;
+            if (IsOverlay(name, texture.Name, decals)) continue;
             var path = texture.GetPathName();
             // Keep inherited diffuse candidates behind the child. Blender can reject
             // missing files and black placeholders only after decoding the pixels.
             if (textures.Any(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase) &&
-                (x.Value == path || !IsPrimaryDiffuse(name, path)))) continue;
+                (x.Value == path || !IsPrimaryDiffuse(name, path, decals)))) continue;
             textures.Add(new TextureParameter(name, path));
             Save(texture);
         }
@@ -797,7 +854,7 @@ public static partial class ExportHelpers
         }
 
         if (materialInstance.Parent?.Load() is UMaterialInstanceConstant parent)
-            ParentMaterialInstanceParameters(parent, textures, scalars, vectors);
+            ParentMaterialInstanceParameters(parent, textures, scalars, vectors, decals);
     }
 
     public static void Save(UObject obj)

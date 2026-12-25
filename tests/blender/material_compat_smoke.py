@@ -17,7 +17,8 @@ def build(name, textures, kind="Character", **params):
     importer.import_material(ctx, slot, data, kind)
     mat = slot.material
     assert materials._valid_tree(mat.node_tree, set())
-    assert all("decal" not in n.label.lower() and "overlay" not in n.label.lower() for n in mat.node_tree.nodes)
+    assert materials.decal_surface(data) or all("decal" not in n.label.lower() and "overlay" not in n.label.lower()
+                                                for n in mat.node_tree.nodes)
     if kind == "Prop":
         return next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     assert materials.valid_material(mat)
@@ -99,6 +100,12 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not build("Empty", overlays + [("Diffuse", "Blank_D")]).inputs["Diffuse"].is_linked
     for suffix in ("D", "DF", "BC"):
         assert materials._texture_slot("texturea", f"/Game/T_{suffix}.T_{suffix}") == "Diffuse"
+    assert materials._texture_slot("texturea", "/Game/T_Tag__DF_2.T_Tag__DF_2") == "Diffuse"
+    # a sticker section with a decal material uses its own decal maps
+    assert build("Cyberpunk_Decals_MI", [("Albedo", "T_Decal_D")]).inputs["Diffuse"].is_linked
+    assert build("Rogue_Decals_MI", [("Decal Texture", "T_Decal_D")]).inputs["Diffuse"].is_linked
+    assert materials._texture_slot("decalnm", "/Game/T_Decal_NM.T_Decal_NM", True) == "Normals"
+    assert materials._texture_slot("decaltexture", "/Game/809_Decals.809_Decals", True) == "Diffuse"
     print("PASS decal, black, missing, secondary, tint and suffix selection")
     masked = [("Diffuse", "Blue_BC"), ("Opacity", "Other_D")]
     eyes = build("TP_Core_Eye_Inst", masked)
@@ -125,6 +132,22 @@ with tempfile.TemporaryDirectory() as tmp:
         assert node.image.name == node.label == "Slot_001_" + role
         assert Path(node.image.filepath).name == "Slot_" + suffix + ".png"
     print("PASS texture names and original file paths")
+    texture("Gradient_LUT", (.9, .2, .6))
+    gradient = build("GradientChroma", [("Albedo", "Other_D"), ("Chroma Gradiant", "Gradient_LUT")],
+                     Scalars=[dict(Name="Chroma_Variant", Value=2.)])
+    lut = gradient.inputs["Diffuse"].links[0].from_node
+    assert lut.type == "TEX_IMAGE" and lut.label == "Chroma Gradient" and lut.extension == "EXTEND", lut.name
+    assert abs(lut.inputs[0].links[0].from_node.inputs[1].default_value - (1 - 2.5 / 4)) < 1e-6
+    rgb = lambda r, g, b: dict(R=r, G=g, B=b, A=1.)
+    masked = build("MaskChroma", [("Albedo", "Other_D")], Vectors=[
+        dict(Name="Base Color", Value=rgb(.1, .1, .1)), dict(Name="Red Color", Value=rgb(1., 0., 0.)),
+        dict(Name="Green Color", Value=rgb(0., 1., 0.)), dict(Name="Blue Color", Value=rgb(0., 0., 1.))])
+    chain = masked.inputs["Diffuse"].links[0].from_node
+    assert chain.type == "MIX" and chain.inputs[6].links[0].from_node.type == "MIX", chain.type
+    assert tuple(chain.inputs[7].default_value)[:3] == (0., 0., 1.)
+    assert not build("PlainChroma", [("Albedo", "Other_D")],
+                     Scalars=[dict(Name="Chroma_Variant", Value=1.)]).inputs["Diffuse"].links[0].from_node.type == "MIX"
+    print("PASS chroma gradient and RGB mask recolors")
     render_swatches(samples, Path(tmp) / "result.png")
 
     packed = build("Packed", [("Diffuse", "Blue_BC"), ("ORM", "P_ORM")])

@@ -12,6 +12,10 @@ public class ExportPart
     public List<ExportMaterial> OverrideMaterials = new();
     public string? Part;
     public List<ExportMaterial> StyleMaterials = new();
+    // Material array index of each mesh section, and the material names of that array.
+    // Overrides follow the array; Blender and the preview number slots by section.
+    [Newtonsoft.Json.JsonIgnore] public int[] SectionMaterials = [];
+    [Newtonsoft.Json.JsonIgnore] public string[] MeshMaterials = [];
 }
 
 public record ExportMaterial

@@ -45,8 +45,21 @@ internal static class Program
             .All(name => !ExportHelpers.IsPrimaryDiffuse(name, "/Game/T_Item_D.T_Item_D")) &&
             !ExportHelpers.IsPrimaryDiffuse("Diffuse", "T_Decal_BC") &&
             new[] { "Diffuse", "Base Color", "Albedo" }.All(name => ExportHelpers.IsPrimaryDiffuse(name, "T_Item")) &&
-            new[] { "D", "DF", "BC" }.All(role => ExportHelpers.IsPrimaryDiffuse("TextureA", $"T_Item_{role}.png")),
+            new[] { "D", "DF", "BC" }.All(role => ExportHelpers.IsPrimaryDiffuse("TextureA", $"T_Item_{role}.png")) &&
+            ExportHelpers.IsDecalSurface("Cyberpunk_Decals_MI") && !ExportHelpers.IsDecalSurface("Carbine_Cyberpunk2_MI") &&
+            ExportHelpers.IsPrimaryDiffuse("Albedo", "Cyberpunk_Decals_DF", decalSurface: true) &&
+            ExportHelpers.IsPrimaryDiffuse("Decal Texture", "Rogue_Decals_DF", decalSurface: true) &&
+            ExportHelpers.IsPrimaryDiffuse("Decal Texture", "Buddy_AirplaneTag_Decal__DF_2", decalSurface: true) &&
+            ExportHelpers.IsPrimaryDiffuse("Decal Texture", "809_Decals", decalSurface: true) &&
+            !ExportHelpers.IsPrimaryDiffuse("Decal Texture", "Rogue_Decals_DF") &&
+            !ExportHelpers.IsPrimaryDiffuse("DecalColor", "Cyberpunk_Decals_DF", decalSurface: true),
             "Exclude overlays and recognize primary material textures");
+        // section 0 and 2 draw material 1, section 1 draws material 0
+        var slotted = new ExportPart { SectionMaterials = [1, 0, 1], MeshMaterials = ["Body", "Glass"] };
+        ExportHelpers.OverrideMaterials([new CUE4Parse.UE4.Assets.Exports.Material.UMaterialInstanceConstant { Name = "Body_Chroma" },
+            new CUE4Parse.UE4.Assets.Exports.Material.UMaterialInstanceConstant { Name = "Glass_Chroma" }], slotted, slotted.StyleMaterials);
+        Check(slotted.StyleMaterials.OrderBy(m => m.SlotIndex).Select(m => $"{m.SlotIndex}:{m.MaterialName}")
+            .SequenceEqual(["0:Glass_Chroma", "1:Body_Chroma", "2:Glass_Chroma"]), "Material overrides land on the sections that use each material");
         static string Placeholders(string text) =>
             string.Join(",", System.Text.RegularExpressions.Regex.Matches(text, @"\{[^}]*\}").Select(m => m.Value).Order());
         foreach (var language in Enum.GetValues<EAppLanguage>())
@@ -55,7 +68,7 @@ internal static class Program
                 Placeholders(text) != Placeholders(LocalizationManager.Translation(key, EAppLanguage.English)!)).ToList();
             Check(gaps.Count == 0, $"{language} translates every text · {string.Join(", ", gaps)}");
         }
-        if (args.FirstOrDefault() is "--skeletons" or "--sprays" or "--props" or "--animations" or "--streamed" or "--flex")
+        if (args.FirstOrDefault() is "--skeletons" or "--sprays" or "--props" or "--animations" or "--streamed" or "--flex" or "--audit")
         {
             AppSettings.Load();
             AppLog.Logger = new RichTextBox();
@@ -68,6 +81,15 @@ internal static class Program
             {
                 Console.WriteLine($"Streamed startup {startup.Elapsed.TotalSeconds:F1} s: {game.StreamedGame!.Statistics}");
                 Check(game.Provider.Files.Count > 100_000 && game.AssetDataBuffers.Count > 0, "Mount the release streamed from Riot");
+            }
+            if (args.Contains("--audit"))
+            {
+                // --audit export <folder> [skins per gun | all | extras] runs real exports for Blender; --audit material <names> lists parameters
+                var at = Array.IndexOf(args, "export");
+                if (at > 0) ImportAudit.Export(game, args[at + 1], args.ElementAtOrDefault(at + 2) is { } count ? (count switch { "all" => int.MaxValue, "extras" => 0, _ => int.Parse(count) }) : 2);
+                else if (args.Contains("attachments")) ImportAudit.Attachments(game);
+                else ImportAudit.Material(game, args.SkipWhile(a => a != "material").Skip(1));
+                return;
             }
             if (args.Contains("--animations"))
             {

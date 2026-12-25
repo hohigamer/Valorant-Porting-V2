@@ -92,10 +92,12 @@ def _relative_asset(path):
 
 def resolve_asset_path(path):
     path = _relative_asset(path)
-    # Unreal's "/Game/" is a virtual mount point; on disk these assets
-    # live under "ShooterGame/Content/".
+    # Unreal's "/Game/" and "/Engine/" are virtual mount points; on disk these assets
+    # live under "ShooterGame/Content/" and "Engine/Content/".
     if path.startswith("Game/"):
         path = "ShooterGame/Content/" + path[len("Game/"):]
+    elif path.startswith("Engine/") and not path.startswith("Engine/Content/"):
+        path = "Engine/Content/" + path[len("Engine/"):]
     return path
 
 
@@ -188,6 +190,35 @@ def _apply_eye_alpha(material):
     _use_blended_surface(material)
 
 
+def _hidden_at_rest(material_data):
+    """Weapon skins hide parts, such as stickers in a chroma, with an empty transparent material.
+    Effect shells that only appear when the weapon is equipped (an effect material whose _Appear
+    is 0 and that has no color map) would otherwise cover the whole model."""
+    parent = (material_data.get("ParentName") or "").casefold()
+    textures = material_data.get("Textures") or []
+    if "cheap_transparent" in parent and not textures:
+        return True
+    name = parent + (material_data.get("MaterialName") or "").casefold()
+    return ("vfx" in name
+            and any(s.get("Name", "").strip("_").casefold() == "appear" and s.get("Value") == 0
+                    for s in material_data.get("Scalars") or [])
+            and not any(w in (t.get("Name") or "").casefold() for t in textures for w in ("albedo", "diffuse")))
+
+
+def _apply_hidden(material, material_data):
+    if not _hidden_at_rest(material_data):
+        return
+    tree = material.node_tree
+    shader = tree.nodes.get("VP Base Material") or next((n for n in tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    alpha = shader.inputs.get("Alpha") if shader else None
+    if alpha is None:
+        return
+    for link in list(alpha.links):
+        tree.links.remove(link)
+    alpha.default_value = 0.0
+    _use_blended_surface(material)
+
+
 def import_material(ctx, target_slot, material_data, mat_type):
     if mat_type == "Prop":
         from . import prop_material
@@ -242,6 +273,7 @@ def import_material(ctx, target_slot, material_data, mat_type):
 
     material_data = _with_sibling_maps(ctx, material_data)
     materials.build_material(target_material, material_data, load_image)
+    _apply_hidden(target_material, material_data)
     if mat_type == "Character":
         materials.name_character_material(target_material, material_data)
         _apply_eye_alpha(target_material)
@@ -318,7 +350,7 @@ def _with_sibling_maps(ctx, data):
     slots = {}
     for item in materials.ordered_textures(textures):
         path = item.get("Value") or ""
-        role = materials._texture_slot(materials._key(item.get("Name") or ""), path)
+        role = materials._texture_slot(materials._key(item.get("Name") or ""), path, materials.decal_surface(data))
         slots.setdefault(role, path)
     diffuse = Path(slots.get("Diffuse", ""))
     stem, _, suffix = diffuse.stem.rpartition("_")
@@ -375,7 +407,7 @@ def _import_part(ctx, part, mat_type):
         if mesh.material_slots:
             mesh.active_material_index = max(range(len(mesh.material_slots)),
                                              key=lambda i: surface_score(mesh.material_slots[i]))
-    return {"Attachments": part.get("Attatchments") or [], "Parent": imported, "Mesh": mesh}
+    return {"Attachments": part.get("Attatchments") or [], "Parent": imported, "Mesh": mesh, "Name": part.get("MeshName")}
 
 
 def _is_tasty_rig(value):
@@ -1171,19 +1203,19 @@ def _run_import(payload, opts):
             imported_parts.append(imported)
 
     yield ctx.step("Attaching parts")
+    # Attachments name the part they hang, not the Blender object: the mesh file, and so the
+    # object, has no LOD suffix, and an earlier import of the same mesh takes the plain name.
+    by_part = {part["Name"]: part["Parent"] for part in imported_parts if part.get("Name")}
     for imported in imported_parts:
         parent_obj = imported["Parent"]
         for attachment in imported["Attachments"]:
             child_name = attachment.get("AttatchmentName")
             if child_name is None:
                 continue
-            child_obj = bpy.context.scene.objects.get(child_name)
+            child_obj = by_part.get(child_name)
             if child_obj is None:
                 result.warnings.append(f"Attachment '{child_name}' not found")
                 continue
-            if child_obj.parent is not None:
-                # attachment name points at a mesh; use its parent armature instead
-                child_obj = child_obj.parent
             try:
                 _constrain(child_obj, parent_obj, attachment.get("BoneName"),
                            attachment.get("Offset"), attachment.get("Rotation"))

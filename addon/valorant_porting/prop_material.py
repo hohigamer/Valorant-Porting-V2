@@ -31,11 +31,12 @@ def build(ctx, slot, data, resolve):
     ctx.result.materials_built += 1
     params = {}
     diffuse_paths = []
+    surface = materials.decal_surface(data)
     for item in materials.ordered_textures(data.get("Textures") or []):
         name, path = key(item.get("Name") or ""), item.get("Value")
-        if not path or materials._overlay(name, path):
+        if not path or materials._overlay(name, path, surface):
             continue
-        if materials._texture_slot(name, path) == "Diffuse":
+        if materials._texture_slot(name, path, surface) == "Diffuse":
             diffuse_paths.append(path)
         else:
             params.setdefault(name, path)

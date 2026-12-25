@@ -4,7 +4,7 @@ This guide assumes the app and the Blender add-on are installed. See [Getting st
 
 ## Browsing
 
-**Assets** lists the agents, weapon skins, melee skins, gun buddies, flexes, sprays, ability props and maps read from your game files. They all load during the startup screen, together with the prop and animation indexes and the card thumbnails, so every tab is complete when the window opens.
+**Assets** lists the agents, weapon skins, melee skins, gun buddies, flexes, sprays, ability props, player cards and maps read from your game files. They all load during the startup screen, together with the prop and animation indexes and the card thumbnails, so every tab is complete when the window opens.
 
 The first launch after a game update takes longest (under a minute on a recent PC) because the indexes and thumbnails are rebuilt; later launches read them from the data folder. The startup screen never waits more than 75 seconds: anything left keeps loading in the background. Once loaded, the app only keeps the lists in memory; models, textures and animations are read from the game files when you preview or export them.
 
@@ -83,4 +83,4 @@ The first sound you play downloads the vgmstream decoder (about 4 MB). Decoded s
 
 ## Where data is stored
 
-Settings, exported files, logs, downloaded mappings, the Oodle cache, the audio decoder and decoded sounds, the card thumbnails, the prop and animation indexes and Blender session files are kept in `%APPDATA%\ValorantPorting`, regardless of where the executable is. Delete that folder to reset the app. Extracted game content stays on your machine; it is never uploaded.
+Settings, exported files, logs, downloaded mappings, the game data downloaded in Online mode, the Oodle cache, the audio decoder and decoded sounds, the card thumbnails, the prop and animation indexes and Blender session files are kept in `%APPDATA%\ValorantPorting`, regardless of where the executable is. Delete that folder to reset the app. Extracted game content stays on your machine; it is never uploaded.

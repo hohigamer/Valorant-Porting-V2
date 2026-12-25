@@ -4,7 +4,7 @@
 
 <h1 align="center">Valorant Porting</h1>
 
-<p align="center">A Windows app and Blender add-on that export assets from your local Valorant installation to Blender.</p>
+<p align="center">A Windows app and Blender add-on that export Valorant assets to Blender, from your installed game or streamed from Riot's servers.</p>
 
 <p align="center">
   <a href="https://github.com/hohigamer/Valorant-Porting-V2/actions/workflows/build.yml"><img src="https://github.com/hohigamer/Valorant-Porting-V2/actions/workflows/build.yml/badge.svg" alt="Build status"></a>
@@ -19,12 +19,14 @@
 
 Valorant Porting is an independent community tool. It is not made, endorsed or supported by Riot Games.
 
-**No game assets are included or distributed.** The app reads the game files of the Valorant copy installed on your computer. Everything you export stays on your machine and remains the property of Riot Games.
+**No game assets are included or distributed.** The app reads the game files of the Valorant copy installed on your computer, or, in Online mode, downloads from Riot's servers only the files of what you open. Everything you export stays on your machine and remains the property of Riot Games.
 
 ## Features
 
-- Browse agents, weapon skins, melee skins, gun buddies, flexes, sprays, ability props and maps from your installed game
-- Pick a variant and send it to Blender with its materials, or queue several exports
+- Browse agents, weapon skins, melee skins, gun buddies, flexes, sprays, ability props, player cards and maps from your installed game, or online without installing Valorant
+- Pick a variant and a skin level and send it to Blender with its materials, or queue several exports
+- Check a model and its textures in the 3D preview before exporting it
+- Listen to the game's sounds and export them as WAV files
 - Import full maps through USD (Blender 4.1 or newer)
 - Rig characters with a Normal (FK) or Tasty (IK/FK) rig
 - Install and update the add-on for one or several Blender versions from the app
@@ -37,12 +39,12 @@ Valorant Porting is an independent community tool. It is not made, endorsed or s
 
 - Windows 10 or 11, x64, with the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) and the [Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist)
 - [Blender](https://www.blender.org/download/) 4.0 to 5.3 (tested versions)
-- Valorant installed locally
+- Valorant installed locally, or an internet connection to use the Online game source
 
 ## Getting started
 
 1. Download `ValorantPorting.exe` from the [latest release](https://github.com/hohigamer/Valorant-Porting-V2/releases/latest), or [build it](docs/developer/building.md). The app installs the Blender add-on for you.
-2. Run the app. The setup assistant finds or asks for your Valorant `Paks` folder. No key or other setup is needed.
+2. Run the app. The setup assistant finds or asks for your Valorant `Paks` folder, or offers the Online source when Valorant is not installed. No key or other setup is needed.
 3. On the **Blender** page, add your Blender installation to install the add-on.
 4. Pick an asset and send it to Blender.
 

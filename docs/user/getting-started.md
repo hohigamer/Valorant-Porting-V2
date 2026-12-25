@@ -6,17 +6,27 @@
 - [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64)
 - [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) (x64)
 - [Blender](https://www.blender.org/download/) 4.0 to 5.3 (4.1 or newer for maps). Newer versions may work but have not been tested.
-- Valorant installed through the Riot Client
+- Valorant installed through the Riot Client, or an internet connection to use the Online game source
 
 ## Game files
 
-Valorant Porting does not include, download or redistribute any Valorant content. It reads the game files of the copy installed on your own computer, in the `Paks` folder of the installation, for example:
+Valorant Porting does not include or redistribute any Valorant content. It reads the game files from one of two sources, chosen in the setup assistant or in **Settings > Game files > Game source**.
+
+### Installed game
+
+The app reads the copy installed on your own computer, in the `Paks` folder of the installation, for example:
 
 ```
 C:\Riot Games\VALORANT\live\ShooterGame\Content\Paks
 ```
 
 On first launch, the setup assistant tries to find this folder from the Riot Client's installation data. If it cannot, choose it with **Browse**. The folder must contain `.pak` or `.utoc` files.
+
+### Online
+
+Without an installation, the app reads the live release of Valorant from Riot's servers and downloads only the files of what you open. Downloaded data stays in your data folder for 7 days after its last use, never as a full copy of the game. **Settings > Game files** shows its size, and **Clear** deletes it. This source needs an internet connection; the setup assistant offers it when no installation is found.
+
+### Keys and runtime downloads
 
 The game archives are encrypted. Valorant Porting includes their AES key, so there is nothing to enter. If a game update changes the key before a new version of Valorant Porting is out, you can enter the new key (64 hexadecimal characters, with or without `0x`) in **Settings > Game files > AES key override**. Leave the field empty to use the built-in key.
 
@@ -30,7 +40,7 @@ Both are stored in your data folder (`%APPDATA%\ValorantPorting`). Everything th
 ## Installing the app
 
 1. Download `ValorantPorting.exe` from a release, or [build it](../developer/building.md).
-2. Run it from any folder. The setup assistant asks for the game language and the `Paks` folder.
+2. Run it from any folder. The setup assistant asks for the game language and the game source: the `Paks` folder of your installation, or Online.
 
 The executable includes the Blender add-on of its version, so it is the only file you need. **Updates** at the bottom of the menu downloads a new version, replaces the executable in place and restarts it. If the folder is not writable, the new version starts from a temporary folder instead: download it from the release page to replace yours.
 
@@ -70,5 +80,6 @@ Next: [Using the app](workspace.md).
 
 - **"Choose the Valorant Paks folder…"**: the selected folder does not contain game archives. Pick the `Paks` folder itself.
 - **"The built-in AES key does not open the installed game files"** or **"This AES key does not open the installed game files"**: a game update probably changed the key. Update Valorant Porting, or enter the new key in **Settings > Game files > AES key override**, then restart the app.
+- **Online mode cannot reach Riot's servers**: the app opens **Settings > Game files** with the reason at the top. Check your internet connection and restart, or choose the installed game.
 - **Empty collection**: check the game folder in **Settings**, then open **Diagnostics** to check the game version and mappings status. After a game update, mappings for the new version must be available before assets load.
 - **Blender offline**: make sure Blender is open with the add-on enabled, the ports match, then use **Test connection**.

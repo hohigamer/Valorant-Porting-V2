@@ -19,7 +19,7 @@ dotnet run --project tests/WorkspaceChecks -c Release -r win-x64
 
 This checks that every interface language translates every text with the same placeholders as English, and exercises WPF resources and page layouts, queue snapshots, cancellation, recipe serialization, pagination and synthetic mesh fixtures.
 
-Options that read a local Valorant installation: `--skeletons`, `--sprays`, `--props`, `--animations`, `--flex`. Options that drive Blender: `--addon-install`, `--multi-blender`.
+Options that read a local Valorant installation: `--skeletons`, `--sprays`, `--props`, `--animations`, `--flex`, `--audit` (see Import audit below). Options that drive Blender: `--addon-install`, `--multi-blender`.
 
 ## Blender
 
@@ -37,6 +37,19 @@ python tests/blender/check_extension.py "C:\Program Files\Blender Foundation\Ble
 - `material_smoke.py` covers the Blender 5 material groups and skips itself on Blender 4.x, where `material_compat_smoke.py` covers the fallback shader.
 - `check_extension.py` installs the packaged zip from `dist/` as an extension, so it needs Blender 4.2 or newer (run `tools/build.ps1 -AddonOnly` first).
 - `prop_smoke.py`, `animation_smoke.py` and `flex_smoke.py` run after `WorkspaceChecks --props`, `--animations` and `--flex`, so they need game files.
+
+### Import audit (game files)
+
+A strict check of real imports, for changes to exports, materials or the add-on:
+
+```powershell
+dotnet run --project tests/WorkspaceChecks -c Release -r win-x64 -- --audit export local/audit/import/out 2
+blender --background --factory-startup --python tests/blender/import_audit.py -- local/audit/import/out render
+```
+
+The first command exports, as the app does, the two weapon skins with the most levels and chromas of every gun (each chroma, and level 1) plus a plain one, every agent and twelve buddies. It checks that each material lands on a mesh section that uses it, that every section gets one and that every texture file exists. A number other than 2 sets the skins per gun, `all` exports the whole catalogue (every skin, chroma and level, and every buddy; this takes about half an hour) and `extras` exports ability props, flex items and agents in first person and both perspectives instead. `VP_AUDIT_ONLY=Name1,Name2` limits it to skins whose name contains one of the names. The second imports each payload in an empty scene and checks the parts, the material of each slot, diffuse textures with real pixels, UV maps and the bones attachments hang from; `render` writes a render next to the skin icon for a visual comparison, `only=Name` limits it, and `shard=k/n` imports every n-th payload from the k-th so that n Blenders can share a large folder. `--audit material <names>` lists the texture parameters of materials and their parents, and `--audit attachments` lists the attachments skins replace that their gun does not carry, which are not exported. The folder receives game artwork: keep it under `local/` and delete it afterwards.
+
+Materials without a diffuse texture in the game (light effects, beams, cracks, gems) are reported too; colors the game computes in its shaders (LUT chromas, iridescence, emissive gradients) do not show in Blender.
 
 ### Tested Blender versions
 

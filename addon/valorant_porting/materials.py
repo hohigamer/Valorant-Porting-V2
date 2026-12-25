@@ -189,7 +189,9 @@ _VECTOR_NAMES = ("position", "scale", "rotation", "coordinate", "offset", "tilin
 
 
 def _suffix(path):
-    return Path(path).stem.rsplit("_", 1)[-1].lower()
+    # the role ends the name, before any copy number such as _DF_2
+    parts = [part for part in Path(path).stem.lower().split("_") if part and not part.isdigit()]
+    return parts[-1] if parts else ""
 
 
 def _name_with_suffix(block, collection, stem, suffix):
@@ -206,7 +208,7 @@ def name_character_material(material, data):
     name = data["MaterialName"]
     textures = data.get("Textures") or []
     diffuse = next((Path(p["Value"]).stem for p in textures if p.get("Value") and
-                    _texture_slot(_key(p.get("Name") or ""), p["Value"]) == "Diffuse"), "")
+                    _texture_slot(_key(p.get("Name") or ""), p["Value"], decal_surface(data)) == "Diffuse"), "")
     hints = "_".join((name, data.get("ParentName") or "", diffuse)).lower()
     parts = re.split(r"[^a-z0-9]+", hints)
     roles = {"eyelash": "lashes", "eyelashes": "lashes", "eyebrow": "brows",
@@ -252,15 +254,32 @@ def name_texture(node, slot=None):
     node.name = node.label = image.name
 
 
-def _overlay(key, path):
-    stem = _key(Path(path).stem)
-    return any(word in key or word in stem for word in
-               ("decal", "overlay", "secondary", "backgrounddiffuse", "bgdiffuse"))
+_OVERLAY_WORDS = ("decal", "overlay", "secondary", "backgrounddiffuse", "bgdiffuse")
 
 
-def _texture_slot(key, path):
-    if not path or _overlay(key, path) or "detail" in key:
+def decal_surface(data):
+    """Stickers are often their own mesh section with a decal material: its decal maps are its own."""
+    name = _key(data.get("MaterialName") or "")
+    return any(word in name for word in _OVERLAY_WORDS)
+
+
+def _overlay(key, path, surface=False):
+    # on a sticker surface "Decal Texture" and "Decal NM" are its own diffuse and normal maps
+    if surface:
+        key, stem = key.replace("decal", ""), ""
+    else:
+        stem = _key(Path(path).stem)
+    return any(word in key or word in stem for word in _OVERLAY_WORDS)
+
+
+def _texture_slot(key, path, surface=False):
+    if surface:
+        key = key.replace("decal", "")
+    if not path or _overlay(key, path, surface) or "detail" in key:
         return None
+    # the coin buddies' sticker only has its season logo, white on black
+    if surface and key in ("texture", "seasonlogo"):
+        return "Diffuse"
     if key in _TEXTURE_SLOTS:
         if _TEXTURE_SLOTS[key] == "Diffuse" and "detail" in Path(path).stem.casefold():
             return None
@@ -339,7 +358,7 @@ def refresh_packed(source):
         _unpack(source, kind, outputs)
 
 
-def _texture_inputs(textures, load_image):
+def _texture_inputs(textures, load_image, surface=False):
     loaded = []
     occupied = set()
     packed = []
@@ -348,8 +367,8 @@ def _texture_inputs(textures, load_image):
         if not label or not path:
             continue
         key = _key(label)
-        slot = _texture_slot(key, path)
-        if _overlay(key, path) or (slot == "Diffuse" and slot in occupied):
+        slot = _texture_slot(key, path, surface)
+        if _overlay(key, path, surface) or (slot == "Diffuse" and slot in occupied):
             continue
         try:
             image = load_image(path)
@@ -399,7 +418,7 @@ def _group(nodes, name, x):
 
 def build_material(material, data, load_image):
     """Resolve the same sources before choosing the FPv4 or Principled path."""
-    textures = _texture_inputs(data.get("Textures") or [], load_image)
+    textures = _texture_inputs(data.get("Textures") or [], load_image, decal_surface(data))
     scalars = data.get("Scalars") or []
     vectors = data.get("Vectors") or []
     keys = {_key(p.get("Name") or "") for p in textures + scalars + vectors}
@@ -516,4 +535,64 @@ def build_material(material, data, load_image):
                 target.inputs["Skin Boost"].default_value = color["A"]
         if frame is not None:
             frame_x += 400
+    _chroma_recolor(nodes, links, base, data, textures)
     nodes.active = base
+
+
+def _chroma_recolor(nodes, links, base, data, textures):
+    """Chroma shaders tint a neutral albedo: a grayscale one through one row of a gradient texture,
+    an RGB mask with one color per channel over a base color."""
+    socket = base.inputs.get("Diffuse")
+    if socket is None or not socket.is_linked:
+        return
+    albedo_node = socket.links[0].from_node
+    albedo = socket.links[0].from_socket
+    scalars = {_key(p.get("Name") or ""): p.get("Value") for p in data.get("Scalars") or []}
+    colors = {_key(p.get("Name") or ""): p.get("Value") or {} for p in data.get("Vectors") or []}
+    lut = next((t["image"] for t in textures if _key(t.get("Name") or "") in ("chromagradiant", "chromagradient")), None)
+    x, y = albedo_node.location
+    added = []
+
+    def new(kind):
+        node = nodes.new(kind)
+        node.hide = True
+        added.append(node)
+        return node
+
+    if lut is not None and isinstance(scalars.get("chromavariant"), (int, float)) and lut.size[1] > 1:
+        # the albedo's gray picks the column and the chroma the row, the first one being gray. The
+        # game reads the gradient as data, which keeps the chromas as bright as in their icons.
+        gray = new("ShaderNodeRGBToBW")
+        links.new(albedo, gray.inputs[0])
+        uv = new("ShaderNodeCombineXYZ")
+        links.new(gray.outputs[0], uv.inputs[0])
+        rows = lut.size[1]
+        uv.inputs[1].default_value = 1 - (min(max(int(scalars["chromavariant"]), 0), rows - 1) + .5) / rows
+        gradient = create_texture_node(nodes, "Chroma Gradient", lut, False, None)
+        gradient.interpolation = "Linear"
+        gradient.extension = "EXTEND"
+        added.append(gradient)
+        links.new(uv.outputs[0], gradient.inputs[0])
+        albedo = gradient.outputs[0]
+    elif {"basecolor", "redcolor", "greencolor", "bluecolor"} <= colors.keys():
+        split = new("ShaderNodeSeparateColor")
+        links.new(albedo, split.inputs[0])
+        result = None
+        for channel, name in enumerate(("redcolor", "greencolor", "bluecolor")):
+            mix = new("ShaderNodeMix")
+            mix.data_type = "RGBA"
+            links.new(split.outputs[channel], mix.inputs[0])
+            if result is None:
+                mix.inputs[6].default_value = tuple(colors["basecolor"].get(k, 0.) for k in "RGB") + (1.,)
+            else:
+                links.new(result, mix.inputs[6])
+            mix.inputs[7].default_value = tuple(colors[name].get(k, 0.) for k in "RGB") + (1.,)
+            result = mix.outputs[2]
+        albedo = result
+    else:
+        return
+    links.new(albedo, socket)
+    # the texture moves left of the nodes that now tint it
+    albedo_node.location = x - 200 * len(added), y
+    for i, node in enumerate(added):
+        node.location = x - 200 * (len(added) - 1 - i), y - 30 * (i % 2)

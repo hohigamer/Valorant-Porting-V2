@@ -15,6 +15,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). One version co
 - **Audio** tab: browse more than 20,000 game sounds by type (agent voices and abilities, weapon skins, kill banners, maps, music, game modes, interface) and by agent, map or skin line. Listen with a seekable waveform, switch between the recordings of a sound, and export one or all of them as WAV files. The decoder (vgmstream) downloads on first use.
 - **Redesigned 3D preview**: the model gets the whole stage, with the display modes and view tools in a toolbar above it and the mouse controls and vertex and triangle counts in a status bar below. The side panel shows the mesh, the selected texture with its channels, and every texture as a thumbnail grouped by material; material settings fold away. Agents open facing the camera, a pinned view stays next to the next item you open to compare them, and maps use the full width.
 - The 3D preview shows the model as it will be exported: the assembled weapon or agent with the chosen variant and level, without extra loading time.
+- The 3D preview maps textures as in the game, instead of stretching one copy of each texture over the model.
+- Stickers and decals on weapon skins keep their textures, in the 3D preview and in Blender, instead of showing as plain white areas.
+- Chromas, skin levels and attachment skins put each material on the part it belongs to. Before, on most premium skins, a material could land on another part, such as glass on the stickers or the body on the cables.
+- Chromas use the materials made for the first-person model that is exported, instead of the simpler third-person ones, which gave cables, glass and masked parts the body material.
+- A magazine gets the materials its skin level and chroma set for it, and an older chroma that leaves the magazine out gives it the colors of the matching gun parts.
+- In Blender, the magazine, scope and silencer hang from their bones on the gun again, instead of staying at the origin.
+- Weapons get the attachments they always carry, such as the Outlaw's scope, and Outlaw skins export at all: their gun mesh comes from a parent blueprint.
+- The Sheriff no longer gets its reload speed loader floating at the center of the gun.
+- Parts a chroma hides, such as the stickers of some chromas, are invisible in Blender and in the 3D preview instead of plain white or showing the stickers.
+- Sticker materials whose maps are named Decal Texture and Decal NM, or whose texture names end in a number such as _DF_2, keep their textures.
+- Textures from the engine content, used by a few skins, are found in Blender and the 3D preview.
+- The 3D preview gives each part the material it ends up with in Blender, draws glass see-through instead of white or with its normal map as color, and after a variant switch shows the same kind of map from the new variant.
+- Float textures, such as color lookup tables, show in the 3D preview and the Files tab instead of a blank thumbnail.
+- Scopes and red dots of skins that take their materials from a parent attachment get those materials, instead of the base gun's.
+- Buddies get the materials they set on their charm. Before, about 300 of them, such as the Gold versions, exported with the materials of another buddy sharing the same model, or with a grid in place of glass.
+- The VCT 2025 regional and team buddies export again: they take the charm of a parent buddy.
+- Skin levels that add a part to the gun export it with the gun, such as the rope of Sea of Stars, the tubes of Hazard, the rings of Camera and the screens of Alien. The Phantom and Judge of the Alien line exported only that part at their highest level; they now export the whole gun.
+- Effects that only play while a weapon is equipped, such as the water shell of the Kuronami melee, no longer cover the model in white in Blender and the 3D preview.
+- Melees held in both hands, such as the Golem staff and sword and the Water Blaster, export the piece held in each hand instead of an empty or wrong model, and melees with a second piece, such as the Ninja kunai, export it with the main one.
+- Chromas that recolor a gray or mask texture, such as Polaris, Street Wear, Little Nightmare and Antares, show their colors in Blender and in the 3D preview instead of the gray base.
+- Coin buddies keep their season logo.
 - **Skin levels**: weapon skins with upgrades let you choose the level to export.
 - **Player cards** tab: export the tall, wide or small art of any player card as a PNG.
 - **Keyboard shortcuts** for search, categories, browsing, quick preview (Space), inspecting, sending, queueing and favorites. Press F1 to list them; they are also on the Help page.
