@@ -14,8 +14,8 @@ changed .blend must be audited again (tests/blender/audit_blend.py) before its
 new hash is added here.
 
 The app is a .NET single-file bundle: its embedded files must match
-BUNDLED_FILES, and every PNG or JPEG inside the apphost and ValorantPorting.dll
-must be a reviewed image (KoFi.png or a frame of the app icon). Third-party
+BUNDLED_FILES, and every PNG or JPEG inside the apphost and our own assemblies
+(OWN_ASSEMBLIES) must be a reviewed image (KoFi.png or a frame of the app icon). Third-party
 assemblies are covered by THIRD-PARTY-NOTICES.md, not scanned here.
 """
 from __future__ import annotations
@@ -63,6 +63,9 @@ FORBIDDEN_SUFFIXES = {
 }
 FORBIDDEN_DIRS = {"assets", "exports", ".data", "mappings", "shootergame", "engine", "source", "local", "build", "dist"}
 FORBIDDEN_NAMES = re.compile(r"(oodle|oo2core)", re.IGNORECASE)
+# Source folders whose name is also a forbidden one: only their code files are allowed.
+SOURCE_DIRS = {"app/ValorantPorting/Features/Assets"}
+SOURCE_SUFFIXES = {".cs", ".xaml"}
 
 # Tracked binaries that were reviewed, pinned so a replaced image is reviewed again.
 REVIEWED_REPO_BINARIES = {
@@ -79,8 +82,9 @@ MAX_ZIP_BYTES = 256 * 1024 * 1024
 # Files inside the single-file app. A new dependency fails the check until it is
 # added here and to THIRD-PARTY-NOTICES.md. Oodle.NET and OodleSharp are managed
 # wrappers only; the Oodle library itself is downloaded at runtime.
-BUNDLED_FILES = {
-    "ValorantPorting.dll", "ValorantPorting.deps.json", "ValorantPorting.runtimeconfig.json",
+OWN_ASSEMBLIES = {"ValorantPorting.dll", "ValorantPorting.Core.dll", "ValorantPorting.Infrastructure.dll"}
+BUNDLED_FILES = OWN_ASSEMBLIES | {
+    "ValorantPorting.deps.json", "ValorantPorting.runtimeconfig.json",
     "CUE4Parse.dll", "CUE4Parse-Conversion.dll", "CUE4Parse-Natives.dll",
     "AdonisUI.dll", "AdonisUI.ClassicTheme.dll", "AssetRipper.TextureDecoder.dll", "Berrysoft.XXTea.dll",
     "Blake3.dll", "BouncyCastle.Cryptography.dll", "CommunityToolkit.HighPerformance.dll",
@@ -120,7 +124,8 @@ def _entry_problem(name: str) -> str | None:
         return f"forbidden file type {suffix}"
     if FORBIDDEN_NAMES.search(path.name):
         return "Oodle binary"
-    if any(part.lower() in FORBIDDEN_DIRS for part in path.parts[:-1]):
+    if any(part.lower() in FORBIDDEN_DIRS for part in path.parts[:-1]) and not (
+            str(path.parent) in SOURCE_DIRS and suffix in SOURCE_SUFFIXES):
         return "forbidden folder"
     return None
 
@@ -294,7 +299,7 @@ def check_app(path: Path, addon: Path | None = None) -> list[str]:
     elif (key := known_game_key()) is not None and not any(key in blob for name, blob in entries if name == "ValorantPorting.dll"):
         errors.append(f"{path.name}: built without the game AES key (see docs/developer/building.md)")
     allowed = reviewed_images()
-    own = [("apphost", data[:apphost_size])] + [e for e in entries if e[0] == "ValorantPorting.dll"]
+    own = [("apphost", data[:apphost_size])] + [e for e in entries if e[0] in OWN_ASSEMBLIES]
     for name, blob in own:
         # Only our own code: CUE4Parse.dll keeps the keys upstream hardcodes for other games.
         if _has_aes_key(blob):
@@ -308,6 +313,9 @@ def check_app(path: Path, addon: Path | None = None) -> list[str]:
         errors.append(f"{path.name}: does not embed {addon.name}")
     elif dll.count(b"PK\x05\x06") != package.count(b"PK\x05\x06"):
         errors.append(f"{path.name}: ValorantPorting.dll: unreviewed embedded archive")
+    for name, blob in own[1:]:
+        if name != "ValorantPorting.dll" and b"PK\x05\x06" in blob:
+            errors.append(f"{path.name}: {name}: unreviewed embedded archive")
     return errors
 
 

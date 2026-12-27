@@ -7,7 +7,7 @@ Run commands from the repository root. The checks below do not need game files u
 ```powershell
 python -m compileall -q addon
 python -m unittest discover -s tests/addon -p "test_*.py"   # add-on protocol and spray geometry
-python -m unittest discover -s tests/tools -p "test_*.py"   # packaging, leak check and pinned downloads
+python -m unittest discover -s tests/tools -p "test_*.py"   # packaging, leak check, pinned downloads, app layers
 python tools/check_package.py --repo                         # files Git would publish
 ```
 

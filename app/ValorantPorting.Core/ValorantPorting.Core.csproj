@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <!-- Models, export logic and texts shared by the app: no WPF, so it can be tested and reused headless. -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <RootNamespace>ValorantPorting.Core</RootNamespace>
+        <Product>Valorant Porting</Product>
+        <Authors>Hohigamer and contributors</Authors>
+        <Copyright>Copyright (C) Hohigamer and contributors. Licensed under GPL-3.0-or-later.</Copyright>
+        <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
+        <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\..\VERSION').Trim())</Version>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+        <PackageReference Include="Serilog" Version="4.4.2" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\..\external\CUE4Parse\CUE4Parse-Conversion\CUE4Parse-Conversion.csproj" />
+        <ProjectReference Include="..\..\external\CUE4Parse\CUE4Parse\CUE4Parse.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <EmbeddedResource Include="Localization\Languages\*.json" LogicalName="ValorantPorting.Languages.%(Filename)%(Extension)" />
+    </ItemGroup>
+</Project>

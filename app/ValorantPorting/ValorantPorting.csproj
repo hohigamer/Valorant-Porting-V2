@@ -28,10 +28,11 @@
     <ItemGroup>
         <ProjectReference Include="..\..\external\CUE4Parse\CUE4Parse-Conversion\CUE4Parse-Conversion.csproj" />
         <ProjectReference Include="..\..\external\CUE4Parse\CUE4Parse\CUE4Parse.csproj" />
+        <ProjectReference Include="..\ValorantPorting.Core\ValorantPorting.Core.csproj" />
+        <ProjectReference Include="..\ValorantPorting.Infrastructure\ValorantPorting.Infrastructure.csproj" />
     </ItemGroup>
     <ItemGroup>
         <Resource Include="Resources\KoFi.png" />
-        <EmbeddedResource Include="Resources\Languages\*.json" LogicalName="ValorantPorting.Languages.%(Filename)%(Extension)" />
     </ItemGroup>
     <!--
     tools/build.ps1 embeds the packaged Blender add-on of this version (-p:VpAddonPackage=...), so the exe can

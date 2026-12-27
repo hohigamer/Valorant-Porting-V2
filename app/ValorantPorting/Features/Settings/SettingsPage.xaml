@@ -1,0 +1,217 @@
+﻿<UserControl x:Class="ValorantPorting.Features.Settings.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:extensions="clr-namespace:ValorantPorting.Views.Extensions"
+    xmlns:motion="clr-namespace:ValorantPorting.Views.Extensions"
+    xmlns:controls="clr-namespace:ValorantPorting.Views.Controls"
+    xmlns:core="clr-namespace:ValorantPorting.Core.Models;assembly=ValorantPorting.Core"
+    xmlns:cue4Parse="clr-namespace:CUE4Parse;assembly=CUE4Parse">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24 20">
+        <StackPanel MaxWidth="860" HorizontalAlignment="Stretch" Margin="0 0 0 20">
+            <StackPanel>
+                <Grid MinHeight="44"><StackPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Tag="{DynamicResource SettingsTitle}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" Style="{StaticResource PageTitle}"/><controls:HeadingMark/></StackPanel></Grid>
+            </StackPanel>
+
+            <controls:TacticalFrame Style="{StaticResource TacticalSettingsCard}" Padding="22" Margin="0 24 0 0">
+                <StackPanel>
+                    <StackPanel Margin="0 0 0 16">
+                            <TextBlock Tag="{DynamicResource GameFiles}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" FontFamily="{StaticResource DisplayFont}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource MainTextBrush}"/>
+                        </StackPanel>
+                    <TextBlock Text="{Binding GameFilesProblem}" Style="{StaticResource InlineStatus}" Foreground="{DynamicResource AccentRedBrush}"
+                               FontSize="13" LineHeight="19" Margin="0 -4 0 16" AutomationProperties.LiveSetting="Assertive"/>
+                    <TextBlock Text="{DynamicResource GameSource}" Style="{StaticResource FieldLabel}" Margin="0 0 0 8"/>
+                    <ComboBox Style="{StaticResource TacticalSettingsComboBox}" AutomationProperties.Name="{DynamicResource GameSource}" SelectedValue="{Binding Settings.GameSource}" SelectedValuePath="Tag">
+                        <ComboBoxItem Content="{DynamicResource GameSourceInstalled}" Tag="{x:Static core:EGameSource.Installed}"/>
+                        <ComboBoxItem Content="{DynamicResource GameSourceOnline}" Tag="{x:Static core:EGameSource.Online}"/>
+                    </ComboBox>
+                    <TextBlock Margin="0 8 0 0" FontSize="12" LineHeight="18" TextWrapping="Wrap" Foreground="{StaticResource SubTextBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="{DynamicResource GameSourceInstalledHint}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Settings.GameSource}" Value="{x:Static core:EGameSource.Online}">
+                                        <Setter Property="Text" Value="{DynamicResource GameSourceOnlineHint}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <!-- Streaming needs no installation, so the folder only matters for an installed game. -->
+                    <StackPanel>
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Settings.GameSource}" Value="{x:Static core:EGameSource.Online}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Text="{DynamicResource PaksFolder}" Style="{StaticResource FieldLabel}" Margin="0 18 0 8"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBox x:Name="ArchivePathInput" Text="{Binding Settings.ArchivePath, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormInput}" MinWidth="260" AutomationProperties.Name="{DynamicResource PaksFolder}"/>
+                            <Button Grid.Column="1" Content="{DynamicResource Browse}" Click="OnBrowseInstallationClick" Style="{StaticResource SecondaryButton}" Margin="12 0 0 0"/>
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding Settings.ShowStreamingCache, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{DynamicResource StreamingCache}" Style="{StaticResource FieldLabel}" Margin="0 18 0 8"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Settings.StreamingCacheText}" VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource MainTextBrush}" Typography.NumeralAlignment="Tabular" AutomationProperties.LiveSetting="Polite"/>
+                            <Button Grid.Column="1" Content="{DynamicResource ClearStreamingCache}" Click="OnClearStreamingCacheClick" IsEnabled="{Binding Settings.CanClearStreamingCache}" Style="{StaticResource SecondaryButton}" Margin="12 0 0 0"/>
+                        </Grid>
+                    </StackPanel>
+                    <TextBlock Text="{DynamicResource GameLanguage}" Style="{StaticResource FieldLabel}" Margin="0 18 0 8"/>
+                    <ComboBox Style="{StaticResource TacticalSettingsComboBox}" AutomationProperties.Name="{DynamicResource GameLanguage}" ItemsSource="{extensions:EnumToItemsSource {x:Type cue4Parse:UE4.Versions.ELanguage}}" SelectedItem="{Binding Settings.Language, Converter={StaticResource EnumToString}}"/>
+                    <!-- With a built-in key this field is an optional override, for when a game update changes the key. -->
+                    <TextBlock x:Name="GameKeyLabel" Text="{DynamicResource GameKey}" Style="{StaticResource FieldLabel}" Margin="0 18 0 8"/>
+                    <TextBox x:Name="GameKeyInput" Text="{Binding Settings.GameKey, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormInput}" FontFamily="Consolas" FontSize="13" MaxLength="80" Tag="0x0000…0000" AutomationProperties.Name="{DynamicResource GameKey}"/>
+                    <TextBlock x:Name="GameKeyHintText" Text="{DynamicResource GameKeyHint}" Margin="0 8 0 0" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource SubTextBrush}"/>
+                </StackPanel>
+            </controls:TacticalFrame>
+
+            <controls:TacticalFrame Style="{StaticResource TacticalSettingsCard}" Padding="22" Margin="0 14 0 0">
+                <StackPanel>
+                    <StackPanel Margin="0 0 0 16">
+                            <TextBlock Tag="{DynamicResource Appearance}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" FontFamily="{StaticResource DisplayFont}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource MainTextBrush}"/>
+                        </StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource InterfaceLanguage}" Style="{StaticResource FieldLabel}" Margin="0 0 0 8"/>
+                            <ComboBox Style="{StaticResource TacticalSettingsComboBox}" AutomationProperties.Name="{DynamicResource InterfaceLanguage}" ItemsSource="{extensions:EnumToItemsSource {x:Type core:EAppLanguage}}" SelectedItem="{Binding Settings.AppLanguage, Converter={StaticResource EnumToString}}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="{DynamicResource AccentColor}" Style="{StaticResource FieldLabel}" Margin="0 0 0 8"/>
+                            <controls:AccentPicker/>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </controls:TacticalFrame>
+
+            <controls:TacticalFrame Style="{StaticResource TacticalSettingsCard}" Padding="22" Margin="0 14 0 0">
+                <StackPanel>
+                    <StackPanel Margin="0 0 0 16">
+                            <TextBlock Tag="{DynamicResource BlenderRigging}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" FontFamily="{StaticResource DisplayFont}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource MainTextBrush}"/>
+                        </StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource RigType}" Style="{StaticResource FieldLabel}" Margin="0 0 0 8"/>
+                            <ComboBox Style="{StaticResource TacticalSettingsComboBox}" AutomationProperties.Name="{DynamicResource RigType}" SelectedValue="{Binding Settings.CharacterRig}" SelectedValuePath="Tag">
+                                <ComboBoxItem Content="{DynamicResource NormalRig}" Tag="{x:Static core:ECharacterRig.Normal}"/>
+                                <ComboBoxItem Content="{DynamicResource TastyRig}" Tag="{x:Static core:ECharacterRig.Tasty}"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="{DynamicResource BoneSize}" Style="{StaticResource FieldLabel}" Margin="0 0 0 8"/>
+                            <Grid>
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Settings.CharacterRig}" Value="{x:Static core:ECharacterRig.Tasty}">
+                                                <Setter Property="IsEnabled" Value="False"/>
+                                                <Setter Property="Opacity" Value=".45"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
+                                <TextBox x:Name="BoneSizeInput" Text="{Binding Settings.BoneSize, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Style="{StaticResource FormInput}" MaxLength="3" InputScope="Number" AutomationProperties.Name="{DynamicResource BoneSize}"/>
+                                <TextBlock Text="%" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0 0 16 0" FontSize="14" Foreground="{StaticResource MutedTextBrush}" IsHitTestVisible="False"/>
+                            </Grid>
+                            <TextBlock Text="{DynamicResource BoneSizeRange}" AutomationProperties.LiveSetting="Polite" Margin="0 10 0 0" FontSize="13" LineHeight="19" TextWrapping="Wrap" Foreground="{DynamicResource AccentRedBrush}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding (Validation.HasError), ElementName=BoneSizeInput}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="{DynamicResource BoneSizeTasty}" FontSize="13" LineHeight="19" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" Margin="0 10 0 0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Settings.CharacterRig}" Value="{x:Static core:ECharacterRig.Tasty}">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </controls:TacticalFrame>
+
+            <controls:TacticalFrame Style="{StaticResource TacticalSettingsCard}" Padding="22" Margin="0 14 0 0">
+                <StackPanel>
+                    <StackPanel Margin="0 0 0 16">
+                            <TextBlock Tag="{DynamicResource ExportPreferences}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" FontFamily="{StaticResource DisplayFont}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource MainTextBrush}"/>
+                        </StackPanel>
+                    <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="0" Padding="12">
+                        <CheckBox Style="{StaticResource TacticalSettingsCheckBox}" Content="{DynamicResource ImportAgentTools}" IsChecked="{Binding Settings.ImportAgentTools}"/>
+                    </Border>
+                    <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="0" Padding="12" Margin="0 10 0 0">
+                        <CheckBox Style="{StaticResource TacticalSettingsCheckBox}" Content="{DynamicResource ImportAnimations}" IsChecked="{Binding Settings.ImportAnimations}"/>
+                    </Border>
+                    <Grid Margin="0 12 0 0" IsEnabled="{Binding Settings.ImportAnimations}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBox Text="{Binding Settings.AnimationFolder, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormInput}" AutomationProperties.Name="{DynamicResource AnimationFolder}"/>
+                        <Button Grid.Column="1" Content="{DynamicResource Browse}" Click="OnBrowseAnimationsClick" Style="{StaticResource SecondaryButton}" Margin="12 0 0 0"/>
+                    </Grid>
+                </StackPanel>
+            </controls:TacticalFrame>
+
+            <controls:TacticalFrame Style="{StaticResource TacticalSettingsCard}" Padding="18" Margin="0 14 0 0">
+                <StackPanel>
+                    <CheckBox Style="{StaticResource TacticalSettingsCheckBox}" Margin="0 0 0 12"
+                              IsChecked="{Binding Settings.AutoCheckUpdates, Mode=TwoWay}"
+                              Content="{DynamicResource AutoCheckUpdates}"/>
+                    <TextBlock AutomationProperties.LiveSetting="Polite" Text="{Binding SettingsNotice}" Style="{StaticResource InlineStatus}" Margin="0 0 0 12"/>
+                    <Button Content="{DynamicResource RestartNow}" Command="{Binding MenuCommand}" CommandParameter="File_Restart" HorizontalAlignment="Right" Margin="0 0 0 12">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding RestartRequired}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="{DynamicResource UnsavedChanges}" VerticalAlignment="Center" Foreground="{StaticResource SubTextBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Settings.IsDirty}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <Button Content="{DynamicResource Discard}" Click="OnDiscardSettingsClick" Margin="0 0 10 0">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Settings.IsDirty}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button x:Name="SaveSettingsButton" Content="{DynamicResource SaveSettings}" Click="OnSaveSettingsClick" Style="{StaticResource PrimaryButton}" MinWidth="150"/>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </controls:TacticalFrame>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

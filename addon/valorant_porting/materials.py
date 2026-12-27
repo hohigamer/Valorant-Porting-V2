@@ -457,8 +457,16 @@ def build_material(material, data, load_image):
                 colors.setdefault("Emission" if key.startswith("emiss") else "Diffuse",
                                   tuple(value.get(k, 0.) for k in "RGB") + (1.,))
         principled.build(material, textures, scalar_values, colors, create_texture_node)
-        return
+        base = material.node_tree.nodes["VP Base Material"]
+    else:
+        base = _build_layered(material, modules, textures, scalars, vectors)
+    # Both layouts take the albedo on a "Diffuse" input: features read from there are shared.
+    _chroma_recolor(material.node_tree.nodes, material.node_tree.links, base, data, textures)
+    material.node_tree.nodes.active = base
 
+
+def _build_layered(material, modules, textures, scalars, vectors):
+    """FPv4 layout: module groups chained into VP Material Build. Returns the VP Base Material node."""
     nodes, links = material.node_tree.nodes, material.node_tree.links
     output = nodes.new("ShaderNodeOutputMaterial")
     output.location = (200, 0)
@@ -535,8 +543,7 @@ def build_material(material, data, load_image):
                 target.inputs["Skin Boost"].default_value = color["A"]
         if frame is not None:
             frame_x += 400
-    _chroma_recolor(nodes, links, base, data, textures)
-    nodes.active = base
+    return base
 
 
 def _chroma_recolor(nodes, links, base, data, textures):

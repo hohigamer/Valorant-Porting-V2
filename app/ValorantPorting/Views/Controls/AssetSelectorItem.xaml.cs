@@ -15,7 +15,6 @@ using System.Threading.Tasks;
 using System.Security.Cryptography;
 using System.Text;
 using ValorantPorting.AppUtils;
-using ValorantPorting.Export;
 using ValorantPorting.Services;
 using ValorantPorting.ViewModels;
 using ValorantPorting.Views.Extensions;
@@ -25,14 +24,15 @@ namespace ValorantPorting.Views.Controls;
 
 public partial class AssetSelectorItem : IExportableAsset
 {
-    public AssetSelectorItem(UObject asset, UObject UIasset, UObject MainDataAsset, UTexture2D texture,
+    public AssetSelectorItem(MainViewModel owner, UObject asset, UObject UIasset, UObject MainDataAsset, UTexture2D texture,
         bool isRandomSelector = false, EAssetType assetType = EAssetType.Character)
     {
         InitializeComponent();
         DataContext = this;
-        _ui = new(UIasset);
-        _asset = new(asset);
-        _main = new(MainDataAsset);
+        _owner = owner;
+        _ui = new(UIasset, owner.Game);
+        _asset = new(asset, owner.Game);
+        _main = new(MainDataAsset, owner.Game);
         Description = UIasset.GetOrDefault("Description", new FText("")).Text;
         ID = UIasset.Name;
         // A few cosmetics ship without a localized name; show their asset name rather than a blank card.
@@ -44,16 +44,15 @@ public partial class AssetSelectorItem : IExportableAsset
         IsRandom = isRandomSelector;
 
         aType = assetType;
-        _texture = new(texture);
-        Loaded += (_, _) => (Window.GetWindow(this) as MainView)?.PrepareCard(this);
+        _texture = new(texture, owner.Game);
         Unloaded += (_, _) => { ReleaseIcon(); Shimmer(false); };
         Placeholder.Background = Motion.SkeletonRest;
         Star.Click += (_, e) =>
         {
-            var shelf = AppVM.MainVM.Library;
+            var shelf = _owner.Library;
             if (shelf.Stars.RemoveAll(b => b.Key == MainViewModel.Key(this)) == 0) shelf.Stars.Add(MainViewModel.Mark(this));
             shelf.Save();
-            AppVM.MainVM.NotifyLibraryChanged();
+            _owner.NotifyLibraryChanged();
             Starred = shelf.Stars.Exists(b => b.Key == MainViewModel.Key(this));
             e.Handled = true;
         };
@@ -148,7 +147,7 @@ public partial class AssetSelectorItem : IExportableAsset
             Motion.CrossFade(Placeholder, ImageHost, .2);
         }
         else Placeholder.Visibility = Visibility.Collapsed;
-        if (AppVM.MainVM.CurrentAsset == this) AppVM.MainVM.IconReady();
+        if (_owner.CurrentAsset == this) _owner.IconReady();
     }
     private void Shimmer(bool on)
     {
@@ -160,7 +159,7 @@ public partial class AssetSelectorItem : IExportableAsset
         if (on) Motion.AcquireSkeleton(); else Motion.ReleaseSkeleton();
     }
     private (GameObjectRef<UTexture2D> Color, GameObjectRef<UTexture2D>? Mask, GameObjectRef<UTexture2D>? Icon)? _spray;
-    public ExportHelpers.SprayTexture? SpraySource
+    public SprayTexture? SpraySource
     {
         get
         {
@@ -170,15 +169,15 @@ public partial class AssetSelectorItem : IExportableAsset
             return new(pixels, mask?.Value, icon?.Path == color.Path ? pixels : icon?.Value);
         }
         init => _spray = value == null ? null
-            : (new(value.Color), GameObjectRef<UTexture2D>.From(value.Mask), GameObjectRef<UTexture2D>.From(value.Icon));
+            : (new(value.Color, _owner.Game), GameObjectRef<UTexture2D>.From(value.Mask, _owner.Game), GameObjectRef<UTexture2D>.From(value.Icon, _owner.Game));
     }
     // The disk cache entry of this card's thumbnail, or null when the game build is unknown.
     private string? ThumbnailPath()
     {
-        var fingerprint = AppVM.CUE4ParseVM.ArchiveFingerprint;
+        var fingerprint = _owner.Game.ArchiveFingerprint;
         var variant = IsSpray ? "spray-rgba-v1:" + _spray?.Mask?.Path : "False";
         var key = _key ??= Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fingerprint + ":" + variant + ":" + _texture.Path)));
-        return fingerprint == null ? null : Path.Combine(App.DataFolder.FullName, "thumbnails", key + ".png");
+        return fingerprint == null ? null : Path.Combine(AppFolders.Data.FullName, "thumbnails", key + ".png");
     }
 
     /// <summary>Writes the thumbnail to the disk cache when it is missing, without keeping the
@@ -285,15 +284,15 @@ public partial class AssetSelectorItem : IExportableAsset
     private const int MaxIconSize = 384;
 
     public static BitmapImage? CreateIcon(UTexture2D texture, bool trimTransparent = false,
-        ExportHelpers.SprayTexture? source = null, int maxSize = MaxIconSize) =>
+        SprayTexture? source = null, int maxSize = MaxIconSize) =>
         CreateIconPng(texture, trimTransparent, source, maxSize) is { } png ? Decode(png) : null;
 
     /// <summary>The item's art at a larger size than the tiles, for the quick preview. Call off the UI thread.</summary>
     internal BitmapImage? CreateLarge(int maxSize) => CreateIcon(Texture, IsSpray, SpraySource, maxSize);
 
-    private static byte[]? CreateIconPng(UTexture2D texture, bool trimTransparent, ExportHelpers.SprayTexture? source, int maxSize = MaxIconSize)
+    private static byte[]? CreateIconPng(UTexture2D texture, bool trimTransparent, SprayTexture? source, int maxSize = MaxIconSize)
     {
-        using var decoded = source?.Decode(maxSize) ?? ExportHelpers.DecodeTexture(texture, maxSize)?.ToSkBitmap();
+        using var decoded = source?.Decode(maxSize) ?? TextureReader.Decode(texture, maxSize)?.ToSkBitmap();
         if (decoded is null) return null;
         using var trimmed = trimTransparent ? CropTransparentBounds(decoded) : null;
         var bitmap = trimmed ?? decoded;
@@ -388,6 +387,7 @@ public partial class AssetSelectorItem : IExportableAsset
         var brush = new SolidColorBrush(chosen); brush.Freeze(); return brush;
     }
 
+    private readonly MainViewModel _owner;
     // Cards only keep the paths of their game objects; see GameObjectRef.
     private readonly GameObjectRef<UObject> _ui, _main, _asset;
     public UObject UIAsset => _ui.Value;

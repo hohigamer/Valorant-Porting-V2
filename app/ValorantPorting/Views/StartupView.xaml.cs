@@ -11,16 +11,17 @@ namespace ValorantPorting.Views;
 public partial class StartupView
 {
     private int _step;
+    private readonly StartupViewModel _vm;
     private readonly TaskCompletionSource _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public Task Completion => _completion.Task;
-    public Task DetectInstallationAsync() => AppVM.StartupVM.CheckForInstallationAsync();
+    public Task DetectInstallationAsync() => _vm.CheckForInstallationAsync();
     public void FocusFirstAction() => ContinueButton.Focus();
 
-    public StartupView()
+    public StartupView(StartupViewModel vm)
     {
         InitializeComponent();
-        AppVM.StartupVM = new StartupViewModel();
-        DataContext = AppVM.StartupVM;
+        _vm = vm;
+        DataContext = vm;
         if (Services.GameKey.IsBundled)
         {
             SetupKeyPanel.Visibility = Visibility.Collapsed;
@@ -40,34 +41,34 @@ public partial class StartupView
 
         if (_step == 1)
         {
-            if (AppVM.StartupVM.GameSource == EGameSource.Installed && !StartupViewModel.HasArchives(AppVM.StartupVM.ArchivePath))
+            if (_vm.GameSource == EGameSource.Installed && !StartupViewModel.HasArchives(_vm.ArchivePath))
             {
-                AppVM.StartupVM.ErrorMessage = LocalizationManager.Get("SetupChoosePaksError");
+                _vm.ErrorMessage = LocalizationManager.Get("SetupChoosePaksError");
                 SetupPath.Focus();
                 return;
             }
 
-            if (!Services.GameKey.IsAcceptable(AppVM.StartupVM.GameKey))
+            if (!Services.GameKey.IsAcceptable(_vm.GameKey))
             {
-                AppVM.StartupVM.ErrorMessage = LocalizationManager.Get("GameKeyInvalid");
+                _vm.ErrorMessage = LocalizationManager.Get("GameKeyInvalid");
                 SetupKey.Focus();
                 return;
             }
 
-            AppVM.StartupVM.ErrorMessage = string.Empty;
+            _vm.ErrorMessage = string.Empty;
             ShowStep(2, forward: true);
             return;
         }
 
         try
         {
-            AppVM.StartupVM.Save();
+            _vm.Save();
             ContinueButton.IsEnabled = false;
             _completion.TrySetResult();
         }
         catch (Exception ex)
         {
-            AppVM.StartupVM.ErrorMessage = LocalizationManager.Get("SetupSaveError") + ex.Message;
+            _vm.ErrorMessage = LocalizationManager.Get("SetupSaveError") + ex.Message;
             AppLog.Error($"Could not save first-run setup: {ex.Message}");
         }
     }
@@ -81,8 +82,8 @@ public partial class StartupView
     {
         if (AppHelper.TrySelectFolder(out var path))
         {
-            AppVM.StartupVM.ArchivePath = path;
-            AppVM.StartupVM.ErrorMessage = string.Empty;
+            _vm.ArchivePath = path;
+            _vm.ErrorMessage = string.Empty;
         }
     }
 

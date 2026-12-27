@@ -24,6 +24,14 @@ public static class AppHelper
         return Application.Current.Windows.OfType<T>().First();
     }
 
+    public static void Restart()
+    {
+        Launch(System.AppDomain.CurrentDomain.FriendlyName, false);
+        Application.Current.Shutdown();
+    }
+
+    public static void Quit() => Application.Current.Shutdown();
+
     public static void Launch(string location, bool shellExecute = true)
     {
         Process.Start(new ProcessStartInfo { FileName = location, UseShellExecute = shellExecute });

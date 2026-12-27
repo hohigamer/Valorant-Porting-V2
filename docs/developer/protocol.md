@@ -7,9 +7,9 @@ The app (`app/`) and the add-on (`addon/valorant_porting/`) ship together and sh
 
 | Item | Value | App side | Add-on side |
 |---|---|---|---|
-| Host | `localhost` / `127.0.0.1` | `Services/Export/BlenderService.cs` | `server.py` |
-| Blender port | UDP `24283` | `AppSettings.BlenderPort` (default `Globals.BLENDER_PORT`) | `ui.py` `DEFAULT_PORT` (editable in the add-on preferences) |
-| Packet size | `4096` bytes | `Globals.BUFFER_SIZE` | `server.py` accepts up to 65535 bytes per datagram |
+| Host | `localhost` / `127.0.0.1` | `ValorantPorting.Infrastructure/Blender/BlenderService.cs` | `server.py` |
+| Blender port | UDP `24283` | `AppSettings.BlenderPort` (default `BlenderService.DefaultPort`) | `ui.py` `DEFAULT_PORT` (editable in the add-on preferences) |
+| Packet size | `4096` bytes | `SocketServiceBase.BufferSize` | `server.py` accepts up to 65535 bytes per datagram |
 | Encoding | UTF-8 | `Encoding.UTF8` | decoded once, after the whole message is received |
 
 Sequence:

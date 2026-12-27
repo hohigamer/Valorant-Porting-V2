@@ -44,18 +44,19 @@ class LeakCheckTests(unittest.TestCase):
         (folder / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     @staticmethod
-    def bundle(names, apphost=b"", dll=b""):
+    def bundle(names, apphost=b"", dll=b"", core=b"{}", infra=b"{}"):
         """A minimal .NET single-file bundle (v6) with the given entry names."""
         body = bytearray(b"MZ" + apphost + bytes(8) + check.BUNDLE_SIGNATURE)
+        blobs = {name: {"ValorantPorting.dll": dll, "ValorantPorting.Core.dll": core,
+                         "ValorantPorting.Infrastructure.dll": infra}.get(name, b"{}") for name in names}
         starts = {}
         for name in names:
             starts[name] = len(body)
-            body += dll if name == "ValorantPorting.dll" else b"{}"
+            body += blobs[name]
         header = len(body)
         body += struct.pack("<IIi", 6, 0, len(names)) + bytes([2]) + b"id" + bytes(40)
         for name in names:
-            size = len(dll) if name == "ValorantPorting.dll" else 2
-            body += struct.pack("<qqqB", starts[name], size, 0, 1) + bytes([len(name)]) + name.encode()
+            body += struct.pack("<qqqB", starts[name], len(blobs[name]), 0, 1) + bytes([len(name)]) + name.encode()
         marker = body.find(check.BUNDLE_SIGNATURE)
         body[marker - 8:marker] = struct.pack("<q", header)
         return bytes(body)
@@ -77,6 +78,13 @@ class LeakCheckTests(unittest.TestCase):
         })
         errors = check.check_release(self.folder)
         self.assertEqual(4, len(errors), errors)
+
+    def test_assets_page_source_is_the_only_allowed_assets_folder(self):
+        self.assertIsNone(check._entry_problem("app/ValorantPorting/Features/Assets/AssetsPage.xaml.cs"))
+        self.assertIsNone(check._entry_problem("app/ValorantPorting/Features/Assets/AssetsPage.xaml"))
+        self.assertEqual("forbidden folder", check._entry_problem("app/ValorantPorting/Features/Assets/T_Agent_DF.png"))
+        self.assertEqual("forbidden folder", check._entry_problem("app/ValorantPorting/Features/Assets/Sub/A.cs"))
+        self.assertEqual("forbidden folder", check._entry_problem("addon/Features/Assets/a.cs"))
 
     def test_rejects_aes_keys(self):
         key = "0x" + "4B" * 32
@@ -188,6 +196,11 @@ class LeakCheckTests(unittest.TestCase):
         self.assertTrue(any("unreviewed embedded image" in e for e in check.check_app(app)))
         app.write_bytes(self.bundle(["ValorantPorting.dll"], apphost=b"\xff\xd8\xff\xe0\x00\x10JFIF\x00"))
         self.assertTrue(any("unreviewed embedded image" in e for e in check.check_app(app)))
+        # Our other assemblies are scanned like the app itself.
+        app.write_bytes(self.bundle(["ValorantPorting.dll", "ValorantPorting.Core.dll"], core=foreign))
+        self.assertTrue(any("ValorantPorting.Core.dll: unreviewed embedded image" in e for e in check.check_app(app)))
+        app.write_bytes(self.bundle(["ValorantPorting.dll", "ValorantPorting.Infrastructure.dll"], infra=foreign))
+        self.assertTrue(any("ValorantPorting.Infrastructure.dll: unreviewed embedded image" in e for e in check.check_app(app)))
 
         app.write_bytes(b"MZ not a bundle")
         self.assertTrue(check.check_app(app))
@@ -206,6 +219,13 @@ class LeakCheckTests(unittest.TestCase):
         # A second archive next to the add-on.
         app.write_bytes(self.bundle(["ValorantPorting.dll"], dll=addon.read_bytes() * 2))
         self.assertTrue(any("unreviewed embedded archive" in e for e in check.check_app(app, addon)))
+        # The add-on belongs in the app assembly only.
+        app.write_bytes(self.bundle(["ValorantPorting.dll", "ValorantPorting.Core.dll"], dll=addon.read_bytes(), core=addon.read_bytes()))
+        self.assertTrue(any("ValorantPorting.Core.dll: unreviewed embedded archive" in e for e in check.check_app(app, addon)))
+        app.write_bytes(self.bundle(["ValorantPorting.dll", "ValorantPorting.Infrastructure.dll"], dll=addon.read_bytes(),
+                                    infra=addon.read_bytes()))
+        self.assertTrue(any("ValorantPorting.Infrastructure.dll: unreviewed embedded archive" in e
+                            for e in check.check_app(app, addon)))
 
     @unittest.skipUnless((ROOT / "dist" / "ValorantPorting.exe").is_file(), "no local build in dist/")
     def test_built_app_passes(self):

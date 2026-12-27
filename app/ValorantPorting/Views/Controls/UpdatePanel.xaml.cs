@@ -31,7 +31,7 @@ public partial class UpdatePanel : UserControl
         LocalizationManager.LanguageChanged += Relocalize;
         if (_started) return;
         _started = true;
-        if (AppSettings.Current.AutoCheckUpdates) await RunAsync();
+        if (DataContext is MainViewModel { Preferences.AutoCheckUpdates: true }) await RunAsync();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)

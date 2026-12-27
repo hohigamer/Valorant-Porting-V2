@@ -52,7 +52,7 @@ The GPL requires the matching source code. Publish every release from a tag of t
 
 ## Oodle
 
-The app never ships Oodle. On first use it downloads `oodle-data-shared.dll` from the OodleUE release used by CUE4Parse and only keeps it if its SHA-256 matches `OodleSha256` in `CUE4ParseViewModel.cs`. After updating the CUE4Parse submodule, if `tests/tools/test_pins.py` fails because the OodleUE release changed, download the new archive, hash `bin/oodle-data-shared.dll` and update the constant and its comment.
+The app never ships Oodle. On first use it downloads `oodle-data-shared.dll` from the OodleUE release used by CUE4Parse and only keeps it if its SHA-256 matches `OodleSha256` in `app/ValorantPorting.Infrastructure/Game/GameSession.cs`. After updating the CUE4Parse submodule, if `tests/tools/test_pins.py` fails because the OodleUE release changed, download the new archive, hash `bin/oodle-data-shared.dll` and update the constant and its comment.
 
 ## Blender files
 

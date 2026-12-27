@@ -8,6 +8,8 @@ $ErrorActionPreference = "Stop"
 $root = (Resolve-Path -LiteralPath (Split-Path -Parent $PSScriptRoot)).Path
 $projects = @(
     'app\ValorantPorting',
+    'app\ValorantPorting.Core',
+    'app\ValorantPorting.Infrastructure',
     'external\CUE4Parse\CUE4Parse',
     'external\CUE4Parse\CUE4Parse-Conversion',
     'tests\WorkspaceChecks'

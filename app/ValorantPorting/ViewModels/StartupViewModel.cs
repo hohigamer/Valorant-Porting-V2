@@ -9,12 +9,12 @@ using ValorantPorting.AppUtils;
 
 namespace ValorantPorting.ViewModels;
 
-public class StartupViewModel : ObservableObject
+public class StartupViewModel(AppSettings settings) : ObservableObject
 {
-    private EGameSource _gameSource = AppSettings.Current.GameSource;
-    private string _archivePath = AppSettings.Current.ArchivePath ?? string.Empty;
-    private ELanguage _language = AppSettings.Current.Language;
-    private string _gameKey = AppSettings.Current.AesResponse?.MainKey ?? string.Empty;
+    private EGameSource _gameSource = settings.GameSource;
+    private string _archivePath = settings.ArchivePath ?? string.Empty;
+    private ELanguage _language = settings.Language;
+    private string _gameKey = settings.AesResponse?.MainKey ?? string.Empty;
     private string _errorMessage = string.Empty;
 
     public EGameSource GameSource
@@ -49,15 +49,14 @@ public class StartupViewModel : ObservableObject
 
     public void Save()
     {
-        var settings = AppSettings.Current;
         var previous = (settings.GameSource, settings.ArchivePath, settings.Language, settings.AesResponse?.MainKey);
         try
         {
             settings.GameSource = GameSource;
             settings.ArchivePath = ArchivePath;
             settings.Language = Language;
-            Services.GameKey.Store(GameKey);
-            AppSettings.Save();
+            Services.GameKey.Store(settings, GameKey);
+            settings.Save();
         }
         catch
         {

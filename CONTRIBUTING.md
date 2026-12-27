@@ -10,6 +10,7 @@ See [Building](docs/developer/building.md) and [Architecture](docs/developer/arc
 - Keep private files in `local/` (ignored by Git).
 - `main` holds the latest published version and `dev` the next one. Work on `dev`, or on a branch made from it (`feature/...`, `fix/...`), and open pull requests against `dev`. See [Versions and branches](docs/developer/versioning.md).
 - When a change touches both the app and the add-on (protocol, JSON, exported file names), change both sides in the same commit and update [protocol.md](docs/developer/protocol.md).
+- Keep the app layers apart ([Architecture](docs/developer/architecture.md#app)): export logic in `ValorantPorting.Core`, file, network and settings access in `ValorantPorting.Infrastructure`, and neither of them references WPF. A page goes in `app/ValorantPorting/Features/<Page>/` with the controls only it uses. Pass dependencies through constructors rather than statics.
 - If you change a shipped `.blend`, audit it and update its hash ([Blender files](docs/developer/releasing.md#blender-files)).
 - Run the relevant [tests](docs/developer/testing.md).
 
@@ -26,5 +27,5 @@ Bug reports and feature requests use the issue forms, and pull requests start fr
 ## After a Valorant patch
 
 - **Mappings**: downloaded automatically. At startup the app reads the installed game version and downloads the matching `.usmap` from valorant-api.com into `%APPDATA%\ValorantPorting\Mappings`. If that fails, place `<version>.usmap` there manually (for example `release-13.11.usmap`).
-- **AES keys**: the app ships no key. Users enter the main key during setup or in Settings; it is saved in `AesResponse.MainKey`, and `CUE4ParseViewModel.InitializeKeys` stops with a message if it is missing or rejected. Never commit a key: the leak check rejects it.
-- **Engine version**: `CUE4ParseViewModel.Version` uses `EGame.GAME_Valorant`.
+- **AES keys**: the app ships no key. Users enter the main key during setup or in Settings; it is saved in `AesResponse.MainKey`, and `GameSession.InitializeKeys` stops with a message if it is missing or rejected. Never commit a key: the leak check rejects it.
+- **Engine version**: `GameSession.Version` uses `EGame.GAME_Valorant`.

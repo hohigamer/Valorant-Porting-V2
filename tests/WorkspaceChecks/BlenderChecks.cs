@@ -1,10 +1,14 @@
 using System.Diagnostics;
 using System.IO;
-using ValorantPorting.Export;
+using ValorantPorting.AppUtils;
+using ValorantPorting.Core.Export;
+using ValorantPorting.Infrastructure.Blender;
 using ValorantPorting.Services;
 
 internal static class BlenderChecks
 {
+    private static readonly BlenderAddonInstaller Addons = new(AddonPackage.Open);
+
     public static async Task Install(string path)
     {
         var temp = Directory.CreateTempSubdirectory("vp-blender-profile-");
@@ -14,14 +18,14 @@ internal static class BlenderChecks
             var version = await BlenderAddonInstaller.DetectVersionAsync(path);
             var folder = BlenderAddonInstaller.AddonDirectory(version);
             if (!folder.StartsWith(temp.FullName + Path.DirectorySeparatorChar)
-                || BlenderAddonInstaller.Status(version) != "NOT SYNCED") throw new Exception("Unexpected profile");
-            await BlenderAddonInstaller.InstallAsync(path, 24283);
+                || Addons.Status(version) != "NOT SYNCED") throw new Exception("Unexpected profile");
+            await Addons.InstallAsync(path, 24283);
             if (!File.Exists(Path.Combine(temp.FullName,"config","userpref.blend"))
-                || BlenderAddonInstaller.Status(version) != "SYNCED") throw new Exception("Enable failed");
+                || Addons.Status(version) != "SYNCED") throw new Exception("Enable failed");
             File.AppendAllText(Path.Combine(folder,"server.py"), "\n# Simulate an older build\n");
-            if (BlenderAddonInstaller.Status(version) != "UPDATE AVAILABLE") throw new Exception("Stale files missed");
-            await BlenderAddonInstaller.InstallAsync(path, 24283);
-            if (BlenderAddonInstaller.Status(version) != "SYNCED") throw new Exception("Sync failed");
+            if (Addons.Status(version) != "UPDATE AVAILABLE") throw new Exception("Stale files missed");
+            await Addons.InstallAsync(path, 24283);
+            if (Addons.Status(version) != "SYNCED") throw new Exception("Sync failed");
             Console.WriteLine($"PASS Blender {version} install, enable, stale file detection and resync in temporary profile");
         }
         finally { temp.Delete(true); }

@@ -13,9 +13,9 @@ class PinTests(unittest.TestCase):
         # The app only keeps an Oodle download whose SHA-256 it knows; a CUE4Parse
         # update that moves to another OodleUE release must update that hash too.
         release = re.search(r'RELEASE_URL\s*=\s*".*/download/([^"/]+)"', OODLE_HELPER.read_text(encoding="utf-8"))
-        viewmodel = (ROOT / "app/ValorantPorting/ViewModels/CUE4ParseViewModel.cs").read_text(encoding="utf-8")
+        session = (ROOT / "app/ValorantPorting.Infrastructure/Game/GameSession.cs").read_text(encoding="utf-8")
         self.assertIsNotNone(release)
-        self.assertIn(f"OodleUE release {release.group(1)}", viewmodel)
+        self.assertIn(f"OodleUE release {release.group(1)}", session)
 
 
 if __name__ == "__main__":

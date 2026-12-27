@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <!-- Game files, streaming, caches, Blender, updates and settings: everything the app does besides its UI. No WPF. -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <RootNamespace>ValorantPorting.Infrastructure</RootNamespace>
+        <Product>Valorant Porting</Product>
+        <Authors>Hohigamer and contributors</Authors>
+        <Copyright>Copyright (C) Hohigamer and contributors. Licensed under GPL-3.0-or-later.</Copyright>
+        <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
+        <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\..\VERSION').Trim())</Version>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="CommunityToolkit.Mvvm" Version="8.0.0" />
+        <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+        <PackageReference Include="Serilog" Version="4.4.2" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\ValorantPorting.Core\ValorantPorting.Core.csproj" />
+    </ItemGroup>
+</Project>

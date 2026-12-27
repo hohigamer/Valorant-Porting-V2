@@ -146,7 +146,7 @@ if "--" not in sys.argv:
     for kind, mode in (("Character", "Normal"), ("Character", "Tasty"), ("Prop", "Normal"), ("Weapon", "Normal")):
         payload = dict(Data=dict(Name=kind + mode, Type=kind, Parts=[dict(MeshPath="Fixture")]),
                        Settings=dict(RigType=mode), AssetsRoot="")
-        with patch.object(importer, "import_mesh", create_fixture):
+        with patch.object(importer.parts, "import_mesh", create_fixture):
             task = importer.run_import(payload, importer.options_from_scene(None))
             try:
                 while True:

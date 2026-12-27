@@ -1,0 +1,141 @@
+﻿<UserControl x:Class="ValorantPorting.Features.Files.FilesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:extensions="clr-namespace:ValorantPorting.Views.Extensions"
+    xmlns:motion="clr-namespace:ValorantPorting.Views.Extensions"
+    xmlns:controls="clr-namespace:ValorantPorting.Views.Controls"
+    xmlns:core="clr-namespace:ValorantPorting.Core.Models;assembly=ValorantPorting.Core">
+    <Grid Margin="24 20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="24"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="12"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Grid>
+            <StackPanel VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal"><TextBlock Tag="{DynamicResource TabFiles}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" Style="{StaticResource PageTitle}"/><controls:HeadingMark/></StackPanel>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button Content="{DynamicResource Refresh}" Command="{Binding RefreshFilesCommand}" Style="{StaticResource SecondaryButton}" Margin="0 0 10 0"/>
+                <Button Content="{DynamicResource OpenFolder}" Command="{Binding MenuCommand}" CommandParameter="Open_Assets" Style="{StaticResource SecondaryButton}"/>
+            </StackPanel>
+        </Grid>
+        <!-- Search and kind filters -->
+        <DockPanel Grid.Row="2" x:Name="FileTools" Visibility="{Binding HasExports, Converter={StaticResource BoolToVisibility}}">
+            <TextBox x:Name="FileSearch" DockPanel.Dock="Left" Width="300" Style="{StaticResource FormInput}" Tag="{DynamicResource FileSearch}" AutomationProperties.Name="{DynamicResource FileSearch}" Text="{Binding FileFilter,UpdateSourceTrigger=PropertyChanged,Delay=175}"/>
+            <TextBlock x:Name="FileSummaryText" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" FontSize="13" Margin="16 0 0 0"/>
+            <ListBox x:Name="FileKindChips" ItemsSource="{Binding FileKinds}" SelectedValuePath="Kind" SelectedValue="{Binding FileKind}" Margin="12 0 0 0" VerticalAlignment="Center"
+                     Background="Transparent" BorderThickness="0" AutomationProperties.Name="{DynamicResource FileKindFilter}" ItemContainerStyle="{StaticResource FileChip}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="OnFileKindChanged">
+                <ListBox.Template><ControlTemplate TargetType="ListBox"><ItemsPresenter/></ControlTemplate></ListBox.Template>
+                <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                <ListBox.ItemTemplate><DataTemplate>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding Label}"/>
+                        <TextBlock Text="{Binding Count, StringFormat={}{0:N0}}" Margin="8 0 0 0" Opacity=".62"/>
+                    </StackPanel>
+                </DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+        <Grid Grid.Row="4" x:Name="FileBrowser" Visibility="{Binding HasExports, Converter={StaticResource BoolToVisibility}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="360"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="320"/>
+            </Grid.ColumnDefinitions>
+            <controls:TacticalFrame Style="{StaticResource PanelCard}" Padding="6">
+                <Grid>
+                    <ListBox x:Name="FilesList" ItemsSource="{Binding ExportFiles}" SelectedItem="{Binding SelectedFile}" Background="Transparent" BorderThickness="0"
+                             ItemContainerStyle="{StaticResource FileRow}" MouseDoubleClick="OnFileDoubleClick" PreviewKeyDown="OnFilesKeyDown" SelectionChanged="OnFileSelected"
+                             AutomationProperties.Name="{DynamicResource ExportedFiles}" HorizontalContentAlignment="Stretch"
+                             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
+                             ScrollViewer.CanContentScroll="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Height="44">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="44"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Background="{StaticResource Surface2Brush}" ClipToBounds="True">
+                                        <Grid>
+                                            <controls:AppIcon Kind="{Binding Icon}" Width="18" Height="18" Foreground="{StaticResource MutedTextBrush}"/>
+                                            <Image motion:FileThumbs.DecodeWidth="88" motion:FileThumbs.Path="{Binding FullPath}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                        </Grid>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="14 0 12 0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}" Foreground="{StaticResource MainTextBrush}" FontSize="14" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Location}" Foreground="{StaticResource MutedTextBrush}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0 3 0 0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0 0 6 0">
+                                        <TextBlock Text="{Binding Size}" Foreground="{StaticResource SubTextBrush}" FontSize="13" HorizontalAlignment="Right"/>
+                                        <TextBlock Text="{Binding Extension}" Foreground="{StaticResource MutedTextBrush}" FontSize="11" HorizontalAlignment="Right" Margin="0 3 0 0"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel x:Name="FilesNoMatch" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed">
+                        <TextBlock Text="{DynamicResource FilesNoMatch}" Foreground="{StaticResource MainTextBrush}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                        <TextBlock Text="{DynamicResource FilesNoMatchHelp}" Foreground="{StaticResource SubTextBrush}" HorizontalAlignment="Center" Margin="0 6 0 0"/>
+                    </StackPanel>
+                </Grid>
+            </controls:TacticalFrame>
+            <!-- Details of the selected file -->
+            <controls:TacticalFrame Grid.Column="2" Style="{StaticResource PanelCard}" Padding="18">
+                <Grid>
+                    <TextBlock x:Name="FileNoSelection" Text="{DynamicResource FileNoSelection}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="220" Foreground="{StaticResource SubTextBrush}" LineHeight="21" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Grid x:Name="FileDetail" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" MinHeight="96"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Border MaxHeight="280" Background="{StaticResource Surface2Brush}" ClipToBounds="True">
+                            <Grid>
+                                <controls:AppIcon Kind="{Binding Icon}" Width="44" Height="44" Foreground="{StaticResource MutedTextBrush}"/>
+                                <Image x:Name="FilePreview" motion:FileThumbs.DecodeWidth="560" motion:FileThumbs.Path="{Binding FullPath}" Stretch="Uniform" Margin="10" RenderOptions.BitmapScalingMode="HighQuality"/>
+                            </Grid>
+                        </Border>
+                        <StackPanel Grid.Row="1" Margin="0 16 0 18">
+                            <TextBlock Text="{Binding Title}" Foreground="{StaticResource MainTextBrush}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding Location}" Foreground="{StaticResource MutedTextBrush}" FontSize="12" TextWrapping="Wrap" LineHeight="18" Margin="0 6 0 0"/>
+                            <Grid Margin="0 14 0 0" TextElement.FontSize="13">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="26"/><RowDefinition Height="26"/><RowDefinition Height="26"/><RowDefinition Height="26"/></Grid.RowDefinitions>
+                                <TextBlock Text="{DynamicResource FileType}" Foreground="{StaticResource MutedTextBrush}"/>
+                                <TextBlock Grid.Column="1" HorizontalAlignment="Right" Foreground="{StaticResource SubTextBrush}"><Run Text="{Binding KindLabel, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Extension, Mode=OneWay}"/></TextBlock>
+                                <TextBlock Grid.Row="1" Text="{DynamicResource FileSize}" Foreground="{StaticResource MutedTextBrush}"/>
+                                <TextBlock Grid.Row="1" Grid.Column="1" HorizontalAlignment="Right" Text="{Binding Size}" Foreground="{StaticResource SubTextBrush}"/>
+                                <TextBlock Grid.Row="2" Text="{DynamicResource FileModified}" Foreground="{StaticResource MutedTextBrush}"/>
+                                <TextBlock Grid.Row="2" Grid.Column="1" HorizontalAlignment="Right" Text="{Binding Date}" Foreground="{StaticResource SubTextBrush}"/>
+                                <TextBlock Grid.Row="3" x:Name="FileDimensionsLabel" Text="{DynamicResource FileResolution}" Foreground="{StaticResource MutedTextBrush}"/>
+                                <TextBlock Grid.Row="3" Grid.Column="1" x:Name="FileDimensions" HorizontalAlignment="Right" Foreground="{StaticResource SubTextBrush}"/>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Grid.Row="2">
+                            <Button x:Name="FileStudio" Content="{DynamicResource FileOpenStudio}" Click="InspectFile" Style="{StaticResource PrimaryButton}" Height="42" Margin="0 0 0 10"/>
+                            <Button Content="{DynamicResource FileReveal}" Click="RevealFile" Style="{StaticResource SecondaryButton}" Height="42"/>
+                            <Button x:Name="FileCopy" Content="{DynamicResource FileCopyPath}" Click="CopyFilePath" Style="{StaticResource GhostButton}" Height="36" Margin="0 8 0 0"/>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </controls:TacticalFrame>
+        </Grid>
+        <!-- Nothing exported yet -->
+        <StackPanel x:Name="FilesEmpty" Grid.Row="2" Grid.RowSpan="3" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0 0 0 60" MaxWidth="420">
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Style.Triggers><DataTrigger Binding="{Binding HasExports}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <controls:AppIcon Kind="Files" Width="40" Height="40" Foreground="{StaticResource MutedTextBrush}" HorizontalAlignment="Center"/>
+            <TextBlock Text="{DynamicResource FilesEmptyTitle}" Foreground="{StaticResource MainTextBrush}" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0 18 0 0"/>
+            <TextBlock Text="{DynamicResource FilesEmptyBody}" Foreground="{StaticResource SubTextBrush}" TextWrapping="Wrap" TextAlignment="Center" LineHeight="21" HorizontalAlignment="Center" Margin="0 8 0 22"/>
+            <Button Content="{DynamicResource FilesBrowse}" Tag="0" Click="OnNavigate" Style="{StaticResource PrimaryButton}" Height="42" Padding="24 0" HorizontalAlignment="Center"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

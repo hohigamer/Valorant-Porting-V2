@@ -8,7 +8,17 @@ using System.Windows.Controls;
 using System.Windows.Media.Media3D;
 using ValorantPorting;
 using ValorantPorting.AppUtils;
-using ValorantPorting.Export;
+using ValorantPorting.Features.Home;
+using ValorantPorting.Features.Studio;
+using ValorantPorting.Core.Export;
+using ValorantPorting.Core.Localization;
+using ValorantPorting.Core.Models;
+using ValorantPorting.Infrastructure;
+using ValorantPorting.Infrastructure.Blender;
+using ValorantPorting.Infrastructure.Caching;
+using ValorantPorting.Infrastructure.Catalogs;
+using ValorantPorting.Infrastructure.Game;
+using ValorantPorting.Infrastructure.Settings;
 using CUE4Parse.UE4.Assets.Exports.SkeletalMesh;
 using CUE4Parse.UE4.Objects.Engine;
 using CUE4Parse.UE4.Assets.Exports;
@@ -42,21 +52,21 @@ internal static class Program
             return;
         }
         Check(new[] { "DecalColor", "Decal_D", "Decal_Color", "Decal", "OverlayTexture", "SecondaryDiffuse", "Diffuse B" }
-            .All(name => !ExportHelpers.IsPrimaryDiffuse(name, "/Game/T_Item_D.T_Item_D")) &&
-            !ExportHelpers.IsPrimaryDiffuse("Diffuse", "T_Decal_BC") &&
-            new[] { "Diffuse", "Base Color", "Albedo" }.All(name => ExportHelpers.IsPrimaryDiffuse(name, "T_Item")) &&
-            new[] { "D", "DF", "BC" }.All(role => ExportHelpers.IsPrimaryDiffuse("TextureA", $"T_Item_{role}.png")) &&
-            ExportHelpers.IsDecalSurface("Cyberpunk_Decals_MI") && !ExportHelpers.IsDecalSurface("Carbine_Cyberpunk2_MI") &&
-            ExportHelpers.IsPrimaryDiffuse("Albedo", "Cyberpunk_Decals_DF", decalSurface: true) &&
-            ExportHelpers.IsPrimaryDiffuse("Decal Texture", "Rogue_Decals_DF", decalSurface: true) &&
-            ExportHelpers.IsPrimaryDiffuse("Decal Texture", "Buddy_AirplaneTag_Decal__DF_2", decalSurface: true) &&
-            ExportHelpers.IsPrimaryDiffuse("Decal Texture", "809_Decals", decalSurface: true) &&
-            !ExportHelpers.IsPrimaryDiffuse("Decal Texture", "Rogue_Decals_DF") &&
-            !ExportHelpers.IsPrimaryDiffuse("DecalColor", "Cyberpunk_Decals_DF", decalSurface: true),
+            .All(name => !MaterialRules.IsPrimaryDiffuse(name, "/Game/T_Item_D.T_Item_D")) &&
+            !MaterialRules.IsPrimaryDiffuse("Diffuse", "T_Decal_BC") &&
+            new[] { "Diffuse", "Base Color", "Albedo" }.All(name => MaterialRules.IsPrimaryDiffuse(name, "T_Item")) &&
+            new[] { "D", "DF", "BC" }.All(role => MaterialRules.IsPrimaryDiffuse("TextureA", $"T_Item_{role}.png")) &&
+            MaterialRules.IsDecalSurface("Cyberpunk_Decals_MI") && !MaterialRules.IsDecalSurface("Carbine_Cyberpunk2_MI") &&
+            MaterialRules.IsPrimaryDiffuse("Albedo", "Cyberpunk_Decals_DF", decalSurface: true) &&
+            MaterialRules.IsPrimaryDiffuse("Decal Texture", "Rogue_Decals_DF", decalSurface: true) &&
+            MaterialRules.IsPrimaryDiffuse("Decal Texture", "Buddy_AirplaneTag_Decal__DF_2", decalSurface: true) &&
+            MaterialRules.IsPrimaryDiffuse("Decal Texture", "809_Decals", decalSurface: true) &&
+            !MaterialRules.IsPrimaryDiffuse("Decal Texture", "Rogue_Decals_DF") &&
+            !MaterialRules.IsPrimaryDiffuse("DecalColor", "Cyberpunk_Decals_DF", decalSurface: true),
             "Exclude overlays and recognize primary material textures");
         // section 0 and 2 draw material 1, section 1 draws material 0
         var slotted = new ExportPart { SectionMaterials = [1, 0, 1], MeshMaterials = ["Body", "Glass"] };
-        ExportHelpers.OverrideMaterials([new CUE4Parse.UE4.Assets.Exports.Material.UMaterialInstanceConstant { Name = "Body_Chroma" },
+        new ModelExporter(null!, null!, () => false).OverrideMaterials([new CUE4Parse.UE4.Assets.Exports.Material.UMaterialInstanceConstant { Name = "Body_Chroma" },
             new CUE4Parse.UE4.Assets.Exports.Material.UMaterialInstanceConstant { Name = "Glass_Chroma" }], slotted, slotted.StyleMaterials);
         Check(slotted.StyleMaterials.OrderBy(m => m.SlotIndex).Select(m => $"{m.SlotIndex}:{m.MaterialName}")
             .SequenceEqual(["0:Glass_Chroma", "1:Body_Chroma", "2:Glass_Chroma"]), "Material overrides land on the sections that use each material");
@@ -70,12 +80,12 @@ internal static class Program
         }
         if (args.FirstOrDefault() is "--skeletons" or "--sprays" or "--props" or "--animations" or "--streamed" or "--flex" or "--audit")
         {
-            AppSettings.Load();
-            AppLog.Logger = new RichTextBox();
+            var settings = AppSettings.Load();
             // --streamed reads the live release from Riot's CDN instead of the installed game; it combines with the others.
             var streamed = args.Contains("--streamed");
             var startup = System.Diagnostics.Stopwatch.StartNew();
-            var game = new CUE4ParseViewModel(streamed ? EGameSource.Online : EGameSource.Installed, AppSettings.Current.ArchivePath);
+            var game = new GameSession(streamed ? EGameSource.Online : EGameSource.Installed, settings.ArchivePath,
+                GameKey.For(settings), settings.Language);
             game.Initialize().GetAwaiter().GetResult();
             if (streamed)
             {
@@ -86,14 +96,14 @@ internal static class Program
             {
                 // --audit export <folder> [skins per gun | all | extras] runs real exports for Blender; --audit material <names> lists parameters
                 var at = Array.IndexOf(args, "export");
-                if (at > 0) ImportAudit.Export(game, args[at + 1], args.ElementAtOrDefault(at + 2) is { } count ? (count switch { "all" => int.MaxValue, "extras" => 0, _ => int.Parse(count) }) : 2);
+                if (at > 0) ImportAudit.Export(game, new AssetExporter(game, AppFolders.ExportPaths, () => settings.ImportAgentTools), args[at + 1], args.ElementAtOrDefault(at + 2) is { } count ? (count switch { "all" => int.MaxValue, "extras" => 0, _ => int.Parse(count) }) : 2);
                 else if (args.Contains("attachments")) ImportAudit.Attachments(game);
                 else ImportAudit.Material(game, args.SkipWhile(a => a != "material").Skip(1));
                 return;
             }
             if (args.Contains("--animations"))
             {
-                ApplicationService.AppVM.CUE4ParseVM = game;
+                var exporter = new AssetExporter(game, AppFolders.ExportPaths, () => settings.ImportAgentTools);
                 var animations=AnimationEntry.Scan(game,new(StringComparer.OrdinalIgnoreCase)).ToList();
                 foreach(var g in animations.GroupBy(a=>a.Category)) Console.WriteLine($"{g.Key} {g.Count()} {g.First().Name}");
                 var clip=animations.First(a=>a.Path.Contains("CS_Wushu_S0_Idle_Loop.")).Load(game);
@@ -109,8 +119,8 @@ internal static class Program
                     string id=frame==null?"vp-check-full":"vp-check-pose";
                     var data=clip.Export(frame,id,default);
                     File.WriteAllText(Path.Combine(Path.GetTempPath(),id+".json"),
-                        JsonConvert.SerializeObject(new { AssetsRoot=App.AssetsFolder.FullName, Data=data }));
-                    Check(data.PoseFrame==frame && File.Exists(Path.Combine(App.AssetsFolder.FullName,data.AnimationPath!)),id);
+                        JsonConvert.SerializeObject(new { AssetsRoot=AppFolders.Assets.FullName, Data=data }));
+                    Check(data.PoseFrame==frame && File.Exists(Path.Combine(AppFolders.Assets.FullName,data.AnimationPath!)),id);
                 }
                 foreach(var sample in animations.Where(a=>a.View=="3P" && a.Category=="Abilities" && a.Path.Contains("/Wushu/")).Take(3))
                     Console.WriteLine($"{sample.Name} {sample.Load(game).Count}");
@@ -118,8 +128,8 @@ internal static class Program
                 foreach(var path in paths)
                 {
                     if (!game.Provider.TryLoadPackageObject<USkeletalMesh>(path[..^7]+"."+Path.GetFileNameWithoutExtension(path),out var rigMesh)) continue;
-                    ExportHelpers.Save(rigMesh);
-                    ExportHelpers.WaitForExports().GetAwaiter().GetResult();
+                    exporter.Files.Save(rigMesh);
+                    exporter.Files.WaitForExports().GetAwaiter().GetResult();
                     Console.WriteLine(path);
                     break;
                 }
@@ -127,7 +137,7 @@ internal static class Program
             }
             if (args.Contains("--props"))
             {
-                ValorantPorting.Services.ApplicationService.AppVM.CUE4ParseVM = game;
+                var exporter = new AssetExporter(game, AppFolders.ExportPaths, () => settings.ImportAgentTools);
                 if (args.Contains("--trees"))
                 {
                     var catalogue = PropCatalog.Read(game).ToArray();
@@ -157,7 +167,7 @@ internal static class Program
                     }
                     return;
                 }
-                var entries = ValorantPorting.Services.PropCatalog.Scan(game).ToArray();
+                var entries = PropCatalog.Scan(game).ToArray();
                 Check(entries.Length > 1000 && entries.Select(p=>p.Map).Distinct().Count() >= 14, $"Map groups and {entries.Length} props");
                 foreach (var term in new[] { "Crate_6_KingdomStackedA", "Plant_3_FernA", "Foliage_2_MapleLeafWallSmall", "Tree_2_ArborvitaeA" })
                 {
@@ -165,20 +175,20 @@ internal static class Program
                     var mesh = prop.Load(game);
                     var preview = PropPreview.Build(mesh,PropPreview.Detail.Inspector,default);
                     Check(preview.Children.Count > 0 && preview.IsFrozen, "3D preview " + prop.Name);
-                    var payload = ExportData.Create(mesh,mesh,EAssetType.Prop,null!).GetAwaiter().GetResult();
+                    var payload = exporter.Create(mesh,mesh,EAssetType.Prop,null!).GetAwaiter().GetResult();
                     payload.Name = prop.Name;
                     Check(payload.Parts.Single().Materials.Count > 0, "Materials for " + prop.Name);
                     foreach (var mat in payload.Parts.Single().Materials)
                         Console.WriteLine(mat.MaterialName + " " + mat.ParentName + " " + string.Join(", ",mat.Textures.Select(t=>t.Name)));
                     File.WriteAllText(Path.Combine(Path.GetTempPath(),"vp-test-"+term+".json"),
-                        JsonConvert.SerializeObject(new { AssetsRoot = App.AssetsFolder.FullName, Data = payload, Settings = new {} }));
+                        JsonConvert.SerializeObject(new { AssetsRoot = AppFolders.Assets.FullName, Data = payload, Settings = new {} }));
                 }
                 return;
             }
             if (args.Contains("--flex"))
             {
                 // the same path as the Flex tab: primary asset > Totem equippable > held mesh
-                ValorantPorting.Services.ApplicationService.AppVM.CUE4ParseVM = game;
+                var exporter = new AssetExporter(game, AppFolders.ExportPaths, () => settings.ImportAgentTools);
                 var flexes = new HashSet<string>();
                 foreach (var item in game.AssetDataBuffers.Where(d => d.TagsAndValues?.Values.Contains("TotemDataAsset") == true))
                 {
@@ -189,23 +199,24 @@ internal static class Program
                     if (!primary.TryGetValue(out UBlueprintGeneratedClass? totemClass, "Totem") ||
                         totemClass?.ClassDefaultObject?.Load() is not { } totem || !flexes.Add(totem.Name))
                         continue;
-                    var meshes = ExportHelpers.FlexMeshes(totem);
+                    var meshes = ModelExporter.FlexMeshes(totem);
                     // the Unequip entry is the empty slot of the flex wheel
                     if (totem.Name.Contains("UnequipTotem")) { Check(meshes.Count == 0, "No mesh for the empty slot"); continue; }
                     Check(meshes.Count > 0, $"Held mesh for {totem.Name} · {meshes.Count}");
                     if (meshes.Count < 2 && flexes.Count > 4) continue;
-                    var payload = ExportData.Create(totem, primary, EAssetType.Flex, null!).GetAwaiter().GetResult();
+                    var payload = exporter.Create(totem, primary, EAssetType.Flex, null!).GetAwaiter().GetResult();
                     payload.Name = totem.Name.Replace("Default__Equippable_", "").Replace("_C", "");
                     Check(payload.Type == nameof(EAssetType.Weapon) && payload.Parts.Count > 0 &&
                           payload.Parts.All(part => part.Materials.Count > 0), $"Export {totem.Name} · {payload.Parts.Count} parts");
                     File.WriteAllText(Path.Combine(Path.GetTempPath(), "vp-test-flex-" + flexes.Count + ".json"),
-                        JsonConvert.SerializeObject(new { AssetsRoot = App.AssetsFolder.FullName, Data = payload, Settings = new { } }));
+                        JsonConvert.SerializeObject(new { AssetsRoot = AppFolders.Assets.FullName, Data = payload, Settings = new { } }));
                 }
                 Check(flexes.Count >= 20, $"{flexes.Count} flex items");
                 return;
             }
             if (args.Contains("--sprays"))
             {
+                var exporter = new AssetExporter(game, AppFolders.ExportPaths, () => settings.ImportAgentTools);
                 var tested = new HashSet<string>();
                 foreach (var item in game.AssetDataBuffers.Where(d => d.TagsAndValues?.Values.Contains("SprayDataAsset") == true))
                 {
@@ -213,15 +224,15 @@ internal static class Program
                         bp = game.Provider.LoadPackageObject<UBlueprintGeneratedClass>(item.ObjectPath + "_C");
                     var spray = bp.ClassDefaultObject.Load()!;
                     if (!tested.Add(spray.Name)) continue;
-                    var spraySource = ExportHelpers.ResolveSprayTexture(spray);
+                    var spraySource = SprayTexture.Resolve(spray);
                     var icon = AssetSelectorItem.CreateIcon(spraySource.Color, true, spraySource)!;
                     var preview = new System.Windows.Media.Imaging.FormatConvertedBitmap(icon,
                         System.Windows.Media.PixelFormats.Bgra32, null, 0);
                     var bytes = new byte[preview.PixelWidth * preview.PixelHeight * 4];
                     preview.CopyPixels(bytes, preview.PixelWidth * 4, 0);
                     Check(bytes.Where((_, i) => i % 4 == 3).Any(a => a == 0), "Transparent preview " + spray.Name);
-                    var data = ExportData.CreateSpray(spray, spray.Name).GetAwaiter().GetResult();
-                    var sprayFile = Path.Combine(App.AssetsFolder.FullName, data.SprayPath!);
+                    var data = exporter.CreateSpray(spray, spray.Name).GetAwaiter().GetResult();
+                    var sprayFile = Path.Combine(AppFolders.Assets.FullName, data.SprayPath!);
                     using var png = SKBitmap.Decode(sprayFile);
                     var pixels = png.Pixels;
                     Check(pixels.Any(p => p.Alpha == 0) && pixels.Any(p => p.Alpha == 255),
@@ -305,20 +316,20 @@ internal static class Program
         foreach (var resource in new[]{"AdonisUI;component/colorschemes/dark.xaml",
             "ValorantPorting;component/Resources/ColorOverrides.xaml",
             "AdonisUI.ClassicTheme;component/Resources.xaml", "ValorantPorting;component/Resources/Resources.xaml",
-            "ValorantPorting;component/Resources/Theme.xaml"})
+            "ValorantPorting;component/Resources/Theme.xaml", "ValorantPorting;component/Resources/Pages.xaml"})
             app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/" + resource) });
-        AppSettings.Current = new AppSettings();
-        LocalizationManager.Apply(EAppLanguage.English);
-        AppSettings.ApplyAppearance();
-        var savedKeys = AppSettings.Current.AesResponse;
-        AppSettings.Current.AesResponse = new() { MainKey = key };
-        var overrideWins = GameKey.Effective == GameKey.Normalize(key);
-        GameKey.Store(GameKey.IsBundled ? "" : key);
-        Check(overrideWins && GameKey.Effective == (GameKey.IsBundled ? GameKey.Bundled : GameKey.Normalize(key))
+        var preferences = new AppSettings();
+        UiLanguage.Apply(EAppLanguage.English);
+        Appearance.Apply(preferences.AccentColor);
+        var savedKeys = preferences.AesResponse;
+        preferences.AesResponse = new() { MainKey = key };
+        var overrideWins = GameKey.Effective(preferences) == GameKey.Normalize(key);
+        GameKey.Store(preferences, GameKey.IsBundled ? "" : key);
+        Check(overrideWins && GameKey.Effective(preferences) == (GameKey.IsBundled ? GameKey.Bundled : GameKey.Normalize(key))
             && GameKey.IsAcceptable("") == GameKey.IsBundled && !GameKey.IsAcceptable("0x12"),
             GameKey.IsBundled ? "Built-in AES key, overridable in Settings" : "AES key from Settings (no built-in key in this build)");
-        AppSettings.Current.AesResponse = savedKeys;
-        var redacted = MainView.RedactKeys($$"""{"aesResponse":{"mainKey":"0x{{key}}","dynamicKeys":[{"name":"x","key":"0x{{key}}"}]},"archivePath":"C:/Games"}""");
+        preferences.AesResponse = savedKeys;
+        var redacted = ValorantPorting.Features.Diagnostics.DiagnosticsPage.RedactKeys($$"""{"aesResponse":{"mainKey":"0x{{key}}","dynamicKeys":[{"name":"x","key":"0x{{key}}"}]},"archivePath":"C:/Games"}""");
         Check(!redacted.Contains(key) && redacted.Contains("<set>") && redacted.Contains("C:/Games"), "Bug report hides AES keys");
         var splash = new StartupSplash();
         if (args.Contains("--setup-preview"))
@@ -328,7 +339,7 @@ internal static class Program
                 WindowStartupLocation = WindowStartupLocation.CenterScreen, Title = "Setup preview" };
             preview.ContentRendered += async (_, _) =>
             {
-                _ = splash.SetupAsync();
+                _ = splash.SetupAsync(preferences);
                 var host = (Grid)splash.FindName("SetupHost");
                 for (var i = 0; host.Children.Count == 0 && i < 100; i++) await Task.Delay(100);
                 var card = (StartupView)host.Children[0];
@@ -378,20 +389,20 @@ internal static class Program
         splash.Report(StartupStage.Ready);
         Check(percent.Text == "100%" && ((TextBlock)splash.FindName("Phase")).Text == "SYSTEM READY",
             "Startup splash shows completion");
-        var setup = new StartupView();
+        var setup = new StartupView(new StartupViewModel(preferences));
         var installation = (StartupViewModel)setup.DataContext;
-        var initialPath = AppSettings.Current.ArchivePath;
+        var initialPath = preferences.ArchivePath;
         var proceed = (Button)setup.FindName("ContinueButton");
         proceed.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         installation.ArchivePath = "missing-" + Guid.NewGuid();
         proceed.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Check(!setup.Completion.IsCompleted && installation.ErrorMessage.Length > 0 &&
-            AppSettings.Current.ArchivePath == initialPath, "Invalid setup path stays in the form and leaves settings untouched");
-        AppSettings.Current.BlenderInstallations = [
+            preferences.ArchivePath == initialPath, "Invalid setup path stays in the form and leaves settings untouched");
+        preferences.BlenderInstallations = [
             new(@"C:\Blender 4.4\blender.exe", "4.4.3", false),
             new(@"C:\Blender 5.1\blender.exe", "5.1.0", true)
         ];
-        var main = new MainView();
+        var main = new MainView(new MainViewModel(preferences, new BlenderAddonInstaller(AddonPackage.Open)));
         var vm = (MainViewModel)main.DataContext;
         Check(vm.Blender.SelectedPaths is [@"C:\Blender 5.1\blender.exe"], "Only selected Blender installations receive exports");
         Check(BlenderAddonInstaller.AddonDirectory(new Version(4,0)).EndsWith(@"4.0\scripts\addons\valorant_porting") &&
@@ -402,7 +413,7 @@ internal static class Program
         Check(vm.Settings.IsDirty, "Updater preference participates in settings changes");
         vm.Settings.Discard();
         Check(!vm.Settings.AutoCheckUpdates, "Updater preference discarded");
-        Check(vm.Settings.BoneSize == 100 && main.FindName("BoneSizeInput") is TextBox, "Bone size defaults to the importer's length");
+        Check(vm.Settings.BoneSize == 100 && ((FrameworkElement)main.FindName("SettingsView")).FindName("BoneSizeInput") is TextBox, "Bone size defaults to the importer's length");
         var rejected = new[] { 9, 501 }.All(size =>
         {
             try { vm.Settings.BoneSize = size; return false; }
@@ -416,7 +427,7 @@ internal static class Program
         Check(vm.IsThirdPersonSelected, "Detailed full body is the initial agent selection");
         Check(CharacterMeshes.Folder("/Game/Characters/Test/S0/3P/Models/TP_Test.Test") == "/Characters/Test/S0/", "Agent skin folder");
         var root = (FrameworkElement)main.Content;
-        var home = (HomeLinks)main.FindName("Links");
+        var home = (HomeLinks)((FrameworkElement)main.FindName("HomeView")).FindName("Links");
         var links = ((Panel)home.FindName("CommunityLinks")).Children.Cast<Button>().ToArray();
         Check(links.Length == 5 && links.All(b => b.IsEnabled), "Every community link is enabled");
         Check(links.Select(b => b.Tag as string).SequenceEqual(new[] {
@@ -428,12 +439,12 @@ internal static class Program
             // --page-preview renders every page in both languages at the minimum and a common window size.
             var pages = args[0] == "--home-preview" ? new[] { 6 } : new[] { 6, 0, 1, 2, 3, 4, 5, 7, 8 };
             var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "vp-pages")).FullName;
-            if (Directory.Exists(App.AssetsFolder.FullName))
+            if (Directory.Exists(AppFolders.Assets.FullName))
             {
                 // Show the Files page with the real exports, listed synchronously for the render.
-                var exports = Directory.EnumerateFiles(App.AssetsFolder.FullName, "*", SearchOption.AllDirectories)
+                var exports = Directory.EnumerateFiles(AppFolders.Assets.FullName, "*", SearchOption.AllDirectories)
                     .Select(f => new FileInfo(f)).OrderByDescending(f => f.LastWriteTime)
-                    .Select(f => new ExportFileItem(f.Name, Path.GetRelativePath(App.AssetsFolder.FullName, f.FullName).Replace('\\', '/'),
+                    .Select(f => new ExportFileItem(f.Name, Path.GetRelativePath(AppFolders.Assets.FullName, f.FullName).Replace('\\', '/'),
                         f.FullName, f.Length, f.LastWriteTime)).ToArray();
                 typeof(MainViewModel).GetField("_index", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(vm, exports);
                 foreach (var name in new[] { "IndexKinds", "FilterFiles" })
@@ -442,7 +453,7 @@ internal static class Program
             }
             foreach (var language in new[] { EAppLanguage.English, EAppLanguage.French })
             {
-                LocalizationManager.Apply(language);
+                UiLanguage.Apply(language);
                 foreach (var (w, h) in new[] { (1180, 720), (1520, 900) })
                 foreach (var page in pages)
                 {
@@ -469,7 +480,7 @@ internal static class Program
             Check(((TabControl)main.FindName("WorkspaceTabs")).SelectedIndex == page, $"Page {page}");
             if (page == 3)
             {
-                var installations = (ItemsControl)main.FindName("BlenderCards");
+                var installations = (ItemsControl)((FrameworkElement)main.FindName("BlenderView")).FindName("BlenderCards");
                 Check(installations.Items.Count == 2 && installations.ActualWidth > 500,
                     "Blender installation cards at minimum window size");
                 if (args.Contains("--blender-preview"))
@@ -483,15 +494,15 @@ internal static class Program
                 }
             }
         }
-        ((ComboBox)main.FindName("Preset")).SelectedIndex = 1;
+        ((ComboBox)((FrameworkElement)main.FindName("QueueView")).FindName("Preset")).SelectedIndex = 1;
         Check(vm.Options.Draft && vm.Options.Texture == 1024, "Lightweight preset");
         var snapshot = new SceneItem("Map:sample", null, ECharacterPerspective.FirstPerson, vm.Options);
-        ((ComboBox)main.FindName("Preset")).SelectedIndex = 2;
+        ((ComboBox)((FrameworkElement)main.FindName("QueueView")).FindName("Preset")).SelectedIndex = 2;
         Check(snapshot.Options.Draft && vm.Options.Parts.HasFlag(EMapParts.Background), "Preset isolation");
         Check(JsonConvert.DeserializeObject<SceneItem>(JsonConvert.SerializeObject(snapshot)) == snapshot, "Recipe round trip");
         var source = new CUE4Parse.UE4.Assets.Exports.UObject { Name = "Fixture" };
         var texture = new CUE4Parse.UE4.Assets.Exports.Texture.UTexture2D { Name = "Icon" };
-        var asset = new AssetSelectorItem(source, source, source, texture);
+        var asset = new AssetSelectorItem(vm, source, source, source, texture);
         vm.CurrentAsset = asset;
         var direct = vm.Snapshot(asset);
         direct.Finished = true;
@@ -502,12 +513,13 @@ internal static class Program
         Check(!vm.QueueRunning && queued.State == JobState.Waiting, "Adding does not start the queue");
         var reportZip = Path.Combine(Path.GetTempPath(), "vp-report-check.zip");
         // A fresh machine (CI) has no logs or settings yet: add fixtures only where files are missing.
-        var logsFolder = Directory.CreateDirectory(Path.Combine(App.DataFolder.FullName, "Logs"));
+        var logsFolder = Directory.CreateDirectory(Path.Combine(AppFolders.Data.FullName, "Logs"));
         var fixtures = new List<string>();
         if (!logsFolder.EnumerateFiles("*.log").Any()) fixtures.Add(Path.Combine(logsFolder.FullName, "vp-report-check.log"));
         if (!File.Exists(AppSettings.FilePath.FullName)) fixtures.Add(AppSettings.FilePath.FullName);
         foreach (var fixture in fixtures) File.WriteAllText(fixture, fixture.EndsWith(".json") ? "{}" : "fixture");
-        ((Task)typeof(MainView).GetMethod("WriteReport", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(main, [reportZip])!).GetAwaiter().GetResult();
+        var diagnosticsPage = (FrameworkElement)main.FindName("DiagnosticsView");
+        ((Task)typeof(ValorantPorting.Features.Diagnostics.DiagnosticsPage).GetMethod("WriteReport", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(diagnosticsPage, [reportZip])!).GetAwaiter().GetResult();
         fixtures.ForEach(File.Delete);
         using (var zip = System.IO.Compression.ZipFile.OpenRead(reportZip))
         {
@@ -553,7 +565,7 @@ internal static class Program
                 Header("FACE0000", 12, 1);
                 foreach (var i in new ushort[] { 0, 1, 2, 0, 0, 0 }) writer.Write(i);
             }
-            var reader = typeof(Studio).GetMethod("ReadMesh", BindingFlags.Static | BindingFlags.NonPublic)!;
+            var reader = typeof(StudioPage).GetMethod("ReadMesh", BindingFlags.Static | BindingFlags.NonPublic)!;
             var mesh = (MeshGeometry3D)reader.Invoke(null, new object[] { file })!;
             Check(mesh.IsFrozen && mesh.TriangleIndices.Count == 3, "Mesh preview");
             File.WriteAllText(file, "broken");

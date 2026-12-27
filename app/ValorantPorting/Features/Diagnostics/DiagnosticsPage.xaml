@@ -1,0 +1,70 @@
+﻿<UserControl x:Class="ValorantPorting.Features.Diagnostics.DiagnosticsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:extensions="clr-namespace:ValorantPorting.Views.Extensions"
+    xmlns:motion="clr-namespace:ValorantPorting.Views.Extensions"
+    xmlns:controls="clr-namespace:ValorantPorting.Views.Controls"
+    xmlns:core="clr-namespace:ValorantPorting.Core.Models;assembly=ValorantPorting.Core">
+    <Grid Margin="24 20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="24"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource SecondaryButton}" Click="Health" ToolTip="{DynamicResource DiagRecheckHelp}" AutomationProperties.Name="{DynamicResource DiagRecheck}">
+                    <StackPanel Orientation="Horizontal">
+                        <controls:AppIcon Kind="Retry" Width="16" Height="16" Margin="0 0 8 0" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        <TextBlock Tag="{DynamicResource DiagRecheck}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button x:Name="ReportButton" Style="{StaticResource PrimaryButton}" Margin="10 0 0 0" Click="ExportReport" ToolTip="{DynamicResource ExportReportHelp}" AutomationProperties.Name="{DynamicResource ExportReport}">
+                    <StackPanel Orientation="Horizontal">
+                        <controls:AppIcon Kind="Export" Width="16" Height="16" Margin="0 0 8 0" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        <TextBlock Tag="{DynamicResource ExportReport}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal"><TextBlock Tag="{DynamicResource TabDiagnostics}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" Style="{StaticResource PageTitle}"/><controls:HeadingMark/></StackPanel>
+            </StackPanel>
+        </DockPanel>
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="440"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
+                <StackPanel>
+                    <controls:TacticalFrame Style="{StaticResource PanelCard}" Padding="20 18">
+                        <StackPanel>
+                            <TextBlock Tag="{DynamicResource DiagStatus}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" Style="{StaticResource CardHeading}" Margin="0 0 0 8"/>
+                            <StackPanel x:Name="StatusRows"/>
+                        </StackPanel>
+                    </controls:TacticalFrame>
+                    <controls:TacticalFrame Style="{StaticResource PanelCard}" Padding="20 18" Margin="0 16 0 0">
+                        <StackPanel>
+                            <TextBlock Tag="{DynamicResource DiagMachine}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" Style="{StaticResource CardHeading}" Margin="0 0 0 8"/>
+                            <StackPanel x:Name="MachineRows"/>
+                        </StackPanel>
+                    </controls:TacticalFrame>
+                </StackPanel>
+            </ScrollViewer>
+            <controls:TacticalFrame Grid.Column="2" Style="{StaticResource PanelCard}" Padding="20 18">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0 0 0 10">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource GhostButton}" Click="CopyLog" ToolTip="{DynamicResource CopyLogHelp}" AutomationProperties.Name="{DynamicResource CopyLogHelp}">
+                                <TextBlock Text="{DynamicResource CopyLog}"/>
+                            </Button>
+                            <Button Style="{StaticResource GhostButton}" Margin="4 0 0 0" Click="OnClearLogClick" ToolTip="{DynamicResource ClearLogHelp}" AutomationProperties.Name="{DynamicResource ClearLogHelp}">
+                                <TextBlock Text="{DynamicResource ClearLog}"/>
+                            </Button>
+                        </StackPanel>
+                        <TextBlock Tag="{DynamicResource DiagLog}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" Style="{StaticResource CardHeading}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource LineBrush}" Margin="0 0 0 10"/>
+                    <RichTextBox Name="LoggerRtb" IsReadOnly="True" Background="Transparent" BorderThickness="0" Margin="-6 0 0 0" FontFamily="Consolas" FontSize="13" Foreground="{StaticResource SubTextBrush}" VerticalScrollBarVisibility="Auto"/>
+                </DockPanel>
+            </controls:TacticalFrame>
+        </Grid>
+    </Grid>
+</UserControl>

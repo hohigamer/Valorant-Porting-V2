@@ -15,7 +15,6 @@ using CUE4Parse.UE4.Assets.Exports.Texture;
 using CUE4Parse.UE4.Objects.Core.i18N;
 using CUE4Parse.UE4.Objects.Engine;
 using ValorantPorting.AppUtils;
-using ValorantPorting.Export;
 using ValorantPorting.Services;
 using ValorantPorting.Views.Controls;
 
@@ -26,7 +25,6 @@ public class AssetHandlerViewModel
     private readonly AssetHandlerData _buddyHandler = new()
     {
         AssetType = EAssetType.GunBuddy,
-        TargetCollection = AppVM.MainVM.Gunbuddies,
         ClassNames = new List<string> { "EquippableCharmDataAsset" },
         IconGetter = UI_Asset =>
         {
@@ -38,7 +36,6 @@ public class AssetHandlerViewModel
     private readonly AssetHandlerData _characterHandler = new()
     {
         AssetType = EAssetType.Character,
-        TargetCollection = AppVM.MainVM.Outfits,
         ClassNames = new List<string> { "CharacterDataAsset" },
         IconGetter = UI_Asset =>
         {
@@ -48,15 +45,14 @@ public class AssetHandlerViewModel
     };
 
     private readonly AssetHandlerData _weaponHandler =
-        CreateWeaponHandler(EAssetType.Weapon, AppVM.MainVM.Weapons);
+        CreateWeaponHandler(EAssetType.Weapon);
 
     private readonly AssetHandlerData _meleeHandler =
-        CreateWeaponHandler(EAssetType.Melee, AppVM.MainVM.Melees);
+        CreateWeaponHandler(EAssetType.Melee);
 
     private readonly AssetHandlerData _mapHandler = new()
     {
         AssetType = EAssetType.Map,
-        TargetCollection = AppVM.MainVM.Maps,
         ClassNames = new List<string> { "MapDataAsset" },
         // the 16:9 loading screen; the 456x100 list banner is too small to be readable on a card
         IconGetter = UI_Asset =>
@@ -72,15 +68,13 @@ public class AssetHandlerViewModel
     private readonly AssetHandlerData _sprayHandler = new()
     {
         AssetType = EAssetType.Spray,
-        TargetCollection = AppVM.MainVM.Sprays,
         ClassNames = new List<string> { "SprayDataAsset" },
-        IconGetter = ExportHelpers.SprayFallbackIcon
+        IconGetter = SprayTexture.FallbackIcon
     };
 
     private readonly AssetHandlerData _abilityPropHandler = new()
     {
         AssetType = EAssetType.AbilityProp,
-        TargetCollection = AppVM.MainVM.AbilityProps,
         ClassNames = new List<string> { "AbilityDataAsset" },
         IconGetter = GetDisplayIcon
     };
@@ -88,7 +82,6 @@ public class AssetHandlerViewModel
     private readonly AssetHandlerData _flexHandler = new()
     {
         AssetType = EAssetType.Flex,
-        TargetCollection = AppVM.MainVM.Flexes,
         ClassNames = new List<string> { "TotemDataAsset" },
         IconGetter = GetDisplayIcon
     };
@@ -96,18 +89,15 @@ public class AssetHandlerViewModel
     private readonly AssetHandlerData _cardHandler = new()
     {
         AssetType = EAssetType.Card,
-        TargetCollection = AppVM.MainVM.Cards,
         ClassNames = new List<string> { "PlayerCardDataAsset" },
         IconGetter = GetDisplayIcon
     };
 
     public readonly Dictionary<EAssetType, AssetHandlerData> Handlers;
 
-    private static AssetHandlerData CreateWeaponHandler(EAssetType type,
-        ObservableCollection<AssetSelectorItem> targetCollection) => new()
+    private static AssetHandlerData CreateWeaponHandler(EAssetType type) => new()
     {
         AssetType = type,
-        TargetCollection = targetCollection,
         ClassNames = new List<string> { "EquippableSkinDataAsset" },
         IconGetter = GetDisplayIcon
     };
@@ -119,8 +109,17 @@ public class AssetHandlerViewModel
     }
 
 
-    public AssetHandlerViewModel()
+    public AssetHandlerViewModel(MainViewModel main)
     {
+        _characterHandler.TargetCollection = main.Outfits;
+        _weaponHandler.TargetCollection = main.Weapons;
+        _meleeHandler.TargetCollection = main.Melees;
+        _buddyHandler.TargetCollection = main.Gunbuddies;
+        _mapHandler.TargetCollection = main.Maps;
+        _sprayHandler.TargetCollection = main.Sprays;
+        _abilityPropHandler.TargetCollection = main.AbilityProps;
+        _flexHandler.TargetCollection = main.Flexes;
+        _cardHandler.TargetCollection = main.Cards;
         Handlers = new Dictionary<EAssetType, AssetHandlerData>
         {
             { EAssetType.Character, _characterHandler },
@@ -134,6 +133,7 @@ public class AssetHandlerViewModel
             { EAssetType.Card, _cardHandler },
         };
         _abilityPropHandler.PrerequisiteHandler = _characterHandler;
+        foreach (var handler in Handlers.Values) handler.Main = main;
     }
 }
 
@@ -143,6 +143,7 @@ public class AssetHandlerData
     public List<string> ClassNames;
     public Func<UObject, UTexture2D?> IconGetter;
     public ObservableCollection<AssetSelectorItem> TargetCollection;
+    public MainViewModel Main = null!;
     public bool HasStarted { get; private set; }
     public bool IsLoaded { get; private set; }
     public Pauser PauseState { get; } = new();
@@ -164,7 +165,7 @@ public class AssetHandlerData
         }
         HasStarted = true;
 
-        var cue4ParseVm = AppVM.CUE4ParseVM;
+        var cue4ParseVm = Main.Game;
         if (cue4ParseVm is null || cue4ParseVm.AssetDataBuffers is null || cue4ParseVm.AssetDataBuffers.Count == 0)
         {
             AppLog.Warning("Asset handler could not initialize because no asset data buffers were available.");
@@ -183,8 +184,8 @@ public class AssetHandlerData
         if (AssetType == EAssetType.AbilityProp)
             await Application.Current.Dispatcher.InvokeAsync(() =>
             {
-                AppVM.MainVM.IsAbilityPropsLoading = true;
-                AppVM.MainVM.EmptyCollectionText = LocalizationManager.Get("LoadingAbilityProps");
+                Main.IsAbilityPropsLoading = true;
+                Main.EmptyCollectionText = LocalizationManager.Get("LoadingAbilityProps");
             });
 
         try
@@ -200,16 +201,16 @@ public class AssetHandlerData
             if (AssetType == EAssetType.AbilityProp)
                 await Application.Current.Dispatcher.InvokeAsync(() =>
                 {
-                    AppVM.MainVM.IsAbilityPropsLoading = false;
-                    AppVM.MainVM.RefreshAbilityPropAgentFilters();
-                    AppVM.MainVM.EmptyCollectionText = string.IsNullOrWhiteSpace(AppVM.MainVM.SearchText)
+                    Main.IsAbilityPropsLoading = false;
+                    Main.RefreshAbilityPropAgentFilters();
+                    Main.EmptyCollectionText = string.IsNullOrWhiteSpace(Main.SearchText)
                         ? LocalizationManager.Get("EmptyCollection")
                         : LocalizationManager.Get("NoSearchResults");
                 });
         }
     }
 
-    private async Task LoadAll(CUE4ParseViewModel cue4ParseVm)
+    private async Task LoadAll(GameSession cue4ParseVm)
     {
         var abilityAgents = AssetType == EAssetType.AbilityProp ? BuildAbilityAgentLookup() : null;
         var items = new List<FAssetData>();
@@ -281,7 +282,7 @@ public class AssetHandlerData
 
     private Dictionary<string, AssetSelectorItem> BuildAbilityAgentLookup()
     {
-        var agents = AppVM.MainVM.Outfits
+        var agents = Main.Outfits
             .Select(agent => (Agent: agent, Codename: GetAgentCodename(agent.MainAssetPath)))
             .Where(item => !string.IsNullOrEmpty(item.Codename))
             .GroupBy(item => item.Codename!, StringComparer.OrdinalIgnoreCase)
@@ -312,13 +313,13 @@ public class AssetHandlerData
 
         try
         {
-            actualAsset = AppVM.CUE4ParseVM.Provider.LoadPackageObject(firstTag);
+            actualAsset = Main.Game.Provider.LoadPackageObject(firstTag);
         }
         catch
         {
             try
             {
-                actualAsset = AppVM.CUE4ParseVM.Provider.LoadPackageObject(firstTag + "_C");
+                actualAsset = Main.Game.Provider.LoadPackageObject(firstTag + "_C");
             }
             catch (Exception ex2)
             {
@@ -407,7 +408,7 @@ public class AssetHandlerData
                     return;
 
                 actualAsset = equippable;
-                if (ExportHelpers.AbilityMeshComponents(actualAsset).Count == 0) return;
+                if (ModelExporter.AbilityMeshComponents(actualAsset).Count == 0) return;
                 loadable = "None";
                 break;
             }
@@ -419,7 +420,7 @@ public class AssetHandlerData
                     return;
 
                 actualAsset = totem;
-                if (ExportHelpers.FlexMeshes(actualAsset).Count == 0) return;
+                if (ModelExporter.FlexMeshes(actualAsset).Count == 0) return;
                 loadable = "None";
                 break;
             }
@@ -478,18 +479,18 @@ public class AssetHandlerData
         if (!string.IsNullOrEmpty(dedupeKey) && _seenDisplayIds.ContainsKey(dedupeKey)) return;
 
         UTexture2D? previewImage;
-        ExportHelpers.SprayTexture? sprayTexture = null;
+        SprayTexture? sprayTexture = null;
         if (AssetType == EAssetType.Spray)
         {
             try
             {
-                sprayTexture = ExportHelpers.ResolveSprayTexture(mainA);
+                sprayTexture = SprayTexture.Resolve(mainA);
                 previewImage = sprayTexture.Color;
             }
             catch (Exception ex)
             {
                 AppLog.Warning($"[Spray] Could not resolve its local full-resolution texture for {firstTag}; using the icon fallback: {ex.Message}");
-                previewImage = ExportHelpers.SprayFallbackIcon(uiAsset);
+                previewImage = SprayTexture.FallbackIcon(uiAsset);
             }
         }
         else
@@ -515,7 +516,7 @@ public class AssetHandlerData
         await Application.Current.Dispatcher.InvokeAsync(
             () =>
             {
-                TargetCollection.Add(new AssetSelectorItem(actualAsset, uiAsset, mainA, source, random, itemAssetType)
+                TargetCollection.Add(new AssetSelectorItem(Main, actualAsset, uiAsset, mainA, source, random, itemAssetType)
                 {
                     Minimap = minimap,
                     SpraySource = sprayTexture,
@@ -523,7 +524,7 @@ public class AssetHandlerData
                     AgentCodename = abilityCodename
                 });
                 if (AssetType == EAssetType.AbilityProp)
-                    AppVM.MainVM.AddAbilityPropAgentFilter(abilityCodename, abilityAgent?.DisplayName ?? string.Empty);
+                    Main.AddAbilityPropAgentFilter(abilityCodename, abilityAgent?.DisplayName ?? string.Empty);
             },
             DispatcherPriority.Background);
     }

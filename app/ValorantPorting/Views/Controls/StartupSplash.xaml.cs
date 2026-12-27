@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using ValorantPorting.AppUtils;
 using ValorantPorting.Services;
+using ValorantPorting.ViewModels;
 
 namespace ValorantPorting.Views.Controls;
 
@@ -96,9 +97,9 @@ public partial class StartupSplash
         else ProgressClip.Rect = next;
     }
 
-    public async Task SetupAsync()
+    public async Task SetupAsync(AppSettings settings)
     {
-        var setup = new StartupView();
+        var setup = new StartupView(new StartupViewModel(settings));
         await setup.DetectInstallationAsync();
         if (_animate)
         {

@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using ValorantPorting.AppUtils;
-using ValorantPorting.Services.Endpoints.Models;
 
 namespace ValorantPorting.Services;
 
@@ -22,10 +21,13 @@ public static class GameKey
     public static bool IsBundled => Bundled is not null;
 
     /// <summary>The key saved in the settings, if any.</summary>
-    public static string? Override => Normalize(AppSettings.Current.AesResponse?.MainKey);
+    public static string? Override(AppSettings settings) => Normalize(settings.AesResponse?.MainKey);
 
     /// <summary>The key used to open the game: the saved override, otherwise the built-in key.</summary>
-    public static string? Effective => Override ?? Bundled;
+    public static string? Effective(AppSettings settings) => Override(settings) ?? Bundled;
+
+    /// <summary>The keys the game files are opened with.</summary>
+    public static GameKeys For(AppSettings settings) => new(Override(settings), Bundled, settings.AesResponse?.DynamicKeys);
 
     /// <returns>The key as "0x" + 64 uppercase hex digits, or null if the text is not a 256-bit key.</returns>
     public static string? Normalize(string? text)
@@ -39,20 +41,14 @@ public static class GameKey
     public static bool IsAcceptable(string? text) => Normalize(text) is not null || (IsBundled && string.IsNullOrWhiteSpace(text));
 
     /// <summary>Saves the key as the override; an empty text clears it when a built-in key exists.</summary>
-    public static void Store(string? key)
+    public static void Store(AppSettings settings, string? key)
     {
-        AppSettings.Current.AesResponse ??= new AesResponse();
+        settings.AesResponse ??= new AesResponse();
         if (IsBundled && string.IsNullOrWhiteSpace(key))
         {
-            AppSettings.Current.AesResponse.MainKey = null!;
+            settings.AesResponse.MainKey = null!;
             return;
         }
-        AppSettings.Current.AesResponse.MainKey = Normalize(key) ?? throw new ArgumentException("Not an AES-256 key", nameof(key));
+        settings.AesResponse.MainKey = Normalize(key) ?? throw new ArgumentException("Not an AES-256 key", nameof(key));
     }
 }
-
-/// <summary>The key does not decrypt the installed game archives.</summary>
-public sealed class GameKeyException(string message) : Exception(message);
-
-/// <summary>The game source chosen in Settings cannot be used; the message says what to change there.</summary>
-public sealed class GameSourceException(string message, Exception? inner = null) : Exception(message, inner);

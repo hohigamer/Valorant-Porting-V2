@@ -4,7 +4,9 @@
 Valorant-Porting-V2/
 ├── app/                      Windows app (C# WPF, .NET 10)
 │   ├── ValorantPorting.sln
-│   └── ValorantPorting/
+│   ├── ValorantPorting.Core/            Export logic and models, no WPF
+│   ├── ValorantPorting.Infrastructure/  Game files, streaming, caches, Blender sockets, settings, updates, no WPF
+│   └── ValorantPorting/                 WPF app: composition root, pages, view models, theme
 ├── addon/
 │   ├── valorant_porting/     Blender add-on that receives exports
 │   └── valorant_rig/         Rig add-on (bundled in the main add-on zip, also packaged alone)
@@ -29,33 +31,99 @@ Valorant-Porting-V2/
 
 ## App
 
+Three projects, referenced in one direction only:
+
+```
+ValorantPorting (WPF)  ->  ValorantPorting.Infrastructure  ->  ValorantPorting.Core  ->  CUE4Parse
+```
+
+`Core` and `Infrastructure` target `net10.0` without WPF, so nothing in them can touch the UI. The three assemblies are embedded in the single-file app; `tools/check_package.py` lists them in `OWN_ASSEMBLIES`.
+
+### ValorantPorting.Core
+
 | Area | Location |
 |---|---|
-| Views and pages | `Views/MainView.xaml` and its `MainView.*.cs` partials, `Views/Controls/` |
-| Theme and resources | `Resources/Theme.xaml`, `Resources/ColorOverrides.xaml` |
-| Game file access | `ViewModels/CUE4ParseViewModel.cs` (provider, keys, game version) |
-| Mappings download | `Services/MappingsService.cs` |
-| Export data | `Export/ExportData.cs`, `Export/ExportHelpers.cs` (maps in `ExportHelpers.Map.cs`) |
-| Sending to Blender | `Services/Export/BlenderService.cs`, `SocketServiceBase.cs` |
-| Add-on installer | `Services/BlenderAddonInstaller.cs` |
-| Updates | `Services/GitHubUpdater.cs` |
-| Settings | `AppUtils/AppSettings.cs` (stored in `%APPDATA%\ValorantPorting`) |
-| Strings (EN/FR) | `AppUtils/LocalizationManager.cs` |
+| Export facade | `Export/AssetExporter.cs` (one instance per game session) |
+| Meshes, characters, weapons | `Export/Models/ModelExporter*.cs`, `CharacterMeshes.cs` |
+| Maps | `Export/Maps/MapExporter.cs` |
+| Textures and images | `Export/TextureReader.cs`, `ImageExporter.cs`, `SprayTexture.cs`, `CardArt.cs`, `MaterialRules.cs` |
+| Written files and their cache | `Export/ExportFiles.cs`, `PersistentExportCache.cs`, `ExportPaths.cs` |
+| Payload sent to Blender | `Export/ExportData.cs`, `ExportModels.cs`, `Export/Blender/` |
+| Game files seen by the exporters | `Contracts/IGameFiles.cs` |
+| Strings (6 languages, embedded JSON) | `Localization/LocalizationManager.cs`, `Localization/Languages/` |
+| Log | `Diagnostics/AppLog.cs` (Serilog plus a `Written` event the app shows in Diagnostics) |
+| Enums, startup stages | `Models/` |
+
+### ValorantPorting.Infrastructure
+
+| Area | Location |
+|---|---|
+| Game files (provider, keys, game version, Oodle) | `Game/GameSession.cs`, `GameKeys.cs`, file providers |
+| Mappings download | `Game/MappingsService.cs` |
+| Online source (Riot release streaming) | `Streaming/` |
+| Prop, animation and audio indexes | `Catalogs/` |
+| Index and thumbnail caches | `Caching/IndexCache.cs`, `Storage.cs` |
+| Sending to Blender | `Blender/BlenderService.cs`, `BlenderSessions.cs`, `SocketServiceBase.cs` |
+| Add-on installer | `Blender/BlenderAddonInstaller.cs` |
+| Settings (stored in `%APPDATA%\ValorantPorting`) | `Settings/AppSettings.cs` |
+| Updates | `Updates/GitHubUpdater.cs` |
+| Folders, product name | `AppFolders.cs`, `ProductInfo.cs` |
+
+### ValorantPorting (WPF)
+
+| Area | Location |
+|---|---|
+| Composition root | `App.xaml.cs` |
+| Window shell | `Views/MainView.xaml` and its partials |
+| Pages | `Features/<Page>/` |
+| Window view model | `ViewModels/MainViewModel.cs` and its partials |
+| Collection loaders | `ViewModels/AssetHandlerViewModel.cs`, `Services/AssetPreloader.cs` |
+| Shared controls | `Views/Controls/` |
+| Theme and shared page styles | `Resources/Theme.xaml`, `Resources/Pages.xaml`, `Resources/ColorOverrides.xaml` |
+| Built-in AES key | `Services/GameKey.cs` (kept in `ValorantPorting.dll`, see [Building](building.md)) |
+
+**Composition.** `App.OnStartup` loads `AppSettings`, then builds the window by hand: `new MainView(new MainViewModel(settings, new BlenderAddonInstaller(...)))`. Every dependency arrives through a constructor; there is no container, no service locator and no static app state. `MainViewModel.UseGame` creates the `GameSession`'s `AssetExporter` when the game files open. Logging and localization stay static because they are stateless lookups, like Serilog's `Log`.
+
+**Shell and pages.** `MainView` keeps what belongs to the whole window: chrome, navigation rail, page transitions (`MainView.Transitions.cs`), window placement and the exports folder watcher (`MainView.Workspace.cs`), the window-wide keys and the two overlays that dim the whole window, QuickLook and the shortcut sheet (`MainView.Shortcuts.cs`). Each page is a `UserControl` in `Features/`: Home, Help, Assets, Studio, Files, Queue, Blender, Settings, Diagnostics. A page inherits `MainViewModel` as its `DataContext` and wires itself up the first time it receives it. Controls used by a single page live next to it (for example `Features/Assets/PropBrowser`, `Features/Home/HomeLinks`).
+
+Large pages are split into partial files by responsibility:
+
+- `AssetsPage`: Categories, Filters, Search, Sort, Virtualization, Preview, Selection, Keyboard.
+- `StudioPage`: Variants, Parts, Mesh, Textures, Render, Camera, Toolbar.
+
+**View models.** `SettingsViewModel` and `BlenderViewModel` sit with their pages and do not reference `MainViewModel`. `MainViewModel` is split the same way:
+
+| Partial | Concern |
+|---|---|
+| `MainViewModel.cs` | Game session, page view models, startup |
+| `.Navigation.cs` | Open page, and requests between pages (reload, Diagnostics, inspect in Studio) |
+| `.Collection.cs` | Category lists, ability prop filter, search |
+| `.Preview.cs` | Selected asset, chromas, levels, card artworks, PNG export |
+| `.Files.cs` | Index of exported files |
+| `.Library.cs` | Starred and recent assets, presets (`Library.cs` persists them in `workspace.json`) |
+| `.Jobs.cs` | Turning an asset, a prop or an animation into a `WorkItem` |
+| `.Queue.cs` | Export queue and direct exports |
+| `.Delivery.cs` | Sending a job to each Blender target and following the import |
+
+Pages never call each other. When one needs another (Assets opens an asset in Studio, the Queue opens Diagnostics), it raises a request on `MainViewModel` (`InspectAsset`, `RequestDiagnostics`, `InspectTexture`, `RequestReloadCollection`) that the target page subscribes to.
+
+### Startup and memory
 
 At startup the app reads the installed game version, downloads the matching mappings from valorant-api.com, loads the AES key (the override from Settings if set, otherwise the key compiled into the app; see `Services/GameKey.cs`) and mounts the `Paks` folder with CUE4Parse. Oodle is downloaded at runtime into the data folder.
 
-While the splash is still shown, `Services/AssetPreloader.cs` loads every asset category, then the prop and animation indexes, then writes the missing card thumbnails, within a 75 s budget. Each step reports a fraction so the bar keeps moving (`StartupProgress` in `Services/StartupStage.cs`).
+While the splash is still shown, `Services/AssetPreloader.cs` loads every asset category, then the prop and animation indexes, then writes the missing card thumbnails, within a 75 s budget. Each step reports a fraction so the bar keeps moving (`StartupProgress` in `Core/Models/StartupStage.cs`).
 
 - Indexes are scanned in parallel (`IndexCache.Ordered`, half the cores) and cached as `.data/props-v1.json.gz` and `.data/animations-v1.json.gz`, keyed by the archive fingerprint. Change the file name when the entry format changes.
 - Thumbnails go to `.data/thumbnails` and are decoded from the smallest mip that covers the icon size, not from the full texture.
 - Cards keep only the paths of their game objects (`Services/GameObjectRef.cs`). A loaded `UObject` keeps its whole package alive, raw bytes and imported packages included; holding them directly made the app keep about 2 GB after startup. Do not store `UObject`s in long-lived lists: store a path and load on demand.
+- Only the cards on screen and about one screen ahead hold their art (`AssetsPage.Virtualization.cs`); hidden categories release it.
 
 ## Add-on
 
 | Area | Location |
 |---|---|
 | UDP server and job tracking | `server.py` |
-| Scene building | `importer.py` |
+| Scene building | `importer/` (`pipeline.py` runs an import; `assets`, `parts`, `part_materials`, `rig`, `maps`, `spray`, `scene`, `links`, `options`) |
 | Materials | `materials.py`, `principled.py`, `prop_material.py`, `VP_Materials.blend` |
 | Animations | `animation.py` |
 | Panel and preferences | `ui.py` |
@@ -69,10 +137,16 @@ The protocol between both sides is described in [protocol.md](protocol.md).
 
 | Change | Files |
 |---|---|
-| App UI | `app/ValorantPorting/Views/`, `ViewModels/`, `Resources/Theme.xaml` |
-| What gets exported | `app/ValorantPorting/Export/ExportData.cs`, `ExportHelpers.cs`, `ExportHelpers.Map.cs` |
-| Game version or keys after a patch | `app/ValorantPorting/ViewModels/CUE4ParseViewModel.cs`, `Services/MappingsService.cs` |
-| Scene building in Blender | `addon/valorant_porting/importer.py` |
+| A page | `app/ValorantPorting/Features/<Page>/` |
+| Window chrome, navigation, overlays | `app/ValorantPorting/Views/MainView*` |
+| Colors, fonts, shared styles | `app/ValorantPorting/Resources/Theme.xaml`, `Pages.xaml` |
+| What gets exported | `app/ValorantPorting.Core/Export/` |
+| Game version or keys after a patch | `app/ValorantPorting.Infrastructure/Game/GameSession.cs`, `MappingsService.cs` |
+| A setting | `app/ValorantPorting.Infrastructure/Settings/AppSettings.cs`, `Features/Settings/` |
+| UI strings | `app/ValorantPorting.Core/Localization/Languages/*.json` |
+| Scene building in Blender | `addon/valorant_porting/importer/` |
 | Blender panel or preferences | `addon/valorant_porting/ui.py` |
-| Network messages | `addon/valorant_porting/server.py`, `app/.../Services/Export/BlenderService.cs`, `docs/developer/protocol.md` |
+| Network messages | `addon/valorant_porting/server.py`, `app/ValorantPorting.Infrastructure/Blender/BlenderService.cs`, `docs/developer/protocol.md` |
 | Shader node groups | `addon/valorant_porting/VP_Materials.blend` (then see [Releasing](releasing.md#blender-files)) |
+
+A folder named `Assets` is normally rejected by the leak check and ignored by Git, because the app creates one for extracted files. `app/ValorantPorting/Features/Assets/` is the only exception, and only for `.cs` and `.xaml` files.

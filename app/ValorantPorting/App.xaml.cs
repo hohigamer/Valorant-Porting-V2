@@ -7,6 +7,8 @@ using System.Windows.Threading;
 using AdonisUI.Controls;
 using ValorantPorting.AppUtils;
 using ValorantPorting.Services;
+using ValorantPorting.ViewModels;
+using ValorantPorting.Views;
 using MessageBox = AdonisUI.Controls.MessageBox;
 using MessageBoxImage = AdonisUI.Controls.MessageBoxImage;
 
@@ -14,13 +16,10 @@ namespace ValorantPorting;
 
 public partial class App
 {
-    public static readonly DirectoryInfo AssetsFolder = new(Path.Combine(AppSettings.DirectoryPath.FullName, "Assets"));
-    public static readonly DirectoryInfo ExportsFolder = new(Path.Combine(AppSettings.DirectoryPath.FullName, "Exports"));
-    public static readonly DirectoryInfo DataFolder = new(Path.Combine(AppSettings.DirectoryPath.FullName, ".data"));
-
     public static readonly Random RandomGenerator = new();
 
     private System.Threading.Mutex? _instance;
+    private AppSettings? _settings;
     private bool _primary;
 
     private static void LoadPreviewLibrary(string name)
@@ -54,12 +53,12 @@ public partial class App
         _primary = true;
         base.OnStartup(e);
 
-        AppSettings.DirectoryPath.Create();
-        DataFolder.Create();
+        AppFolders.Root.Create();
+        AppFolders.Data.Create();
 
         // Also log to .data/Logs so users can send the file when something goes wrong.
         Log.Logger = new LoggerConfiguration()
-            .WriteTo.File(Path.Combine(DataFolder.FullName, "Logs", "ValorantPorting-.log"),
+            .WriteTo.File(Path.Combine(AppFolders.Data.FullName, "Logs", "ValorantPorting-.log"),
                 rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7,
                 fileSizeLimitBytes: 16L << 20, rollOnFileSizeLimit: true)
             .CreateLogger();
@@ -77,24 +76,27 @@ public partial class App
 
         GitHubUpdater.RemoveReplacedApp();
         MigrateLegacyData();
-        AssetsFolder.Create();
-        ExportsFolder.Create();
-        AppSettings.Load();
-        LocalizationManager.Apply(AppSettings.Current.AppLanguage);
-        AppSettings.ApplyAppearance();
+        AppFolders.Assets.Create();
+        AppFolders.Exports.Create();
+        _settings = AppSettings.Load();
+        UiLanguage.Apply(_settings.AppLanguage);
+        Appearance.Apply(_settings.AccentColor);
         FrameTrace.Start();
+
+        MainWindow = new MainView(new MainViewModel(_settings, new BlenderAddonInstaller(AddonPackage.Open)));
+        MainWindow.Show();
     }
 
     private static void MigrateLegacyData()
     {
-        var marker = Path.Combine(AppSettings.DirectoryPath.FullName, ".legacy-data-migrated");
+        var marker = Path.Combine(AppFolders.Root.FullName, ".legacy-data-migrated");
         if (File.Exists(marker)) return;
 
         var migrated = true;
         foreach (var folderName in new[] { "Assets", "Exports", ".data", "Mappings" })
         {
             var source = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, folderName);
-            var destination = Path.Combine(AppSettings.DirectoryPath.FullName, folderName);
+            var destination = Path.Combine(AppFolders.Root.FullName, folderName);
             if (string.Equals(Path.GetFullPath(source), Path.GetFullPath(destination),
                     StringComparison.OrdinalIgnoreCase) || !Directory.Exists(source))
                 continue;
@@ -152,7 +154,7 @@ public partial class App
     {
         base.OnExit(e);
         if (!_primary) return;
-        AppSettings.Save();
+        _settings?.Save();
         _instance?.ReleaseMutex();
         _instance?.Dispose();
         Log.CloseAndFlush();

@@ -34,6 +34,8 @@ Source/
 
 # Runtime folders created by the app when run from the repo
 Assets/
+# ...except the Assets page source (tools/check_package.py allows only its code files)
+!app/ValorantPorting/Features/Assets/
 Exports/
 Mappings/
 .data/

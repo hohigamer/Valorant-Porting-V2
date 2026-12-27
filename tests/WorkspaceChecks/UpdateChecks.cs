@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
+using ValorantPorting.Infrastructure.Updates;
 using ValorantPorting.Services;
 
 internal static class UpdateChecks

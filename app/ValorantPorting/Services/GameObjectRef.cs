@@ -1,6 +1,5 @@
 using System;
 using CUE4Parse.UE4.Assets.Exports;
-using ValorantPorting.ViewModels;
 
 namespace ValorantPorting.Services;
 
@@ -14,9 +13,11 @@ public sealed class GameObjectRef<T> where T : UObject
     private readonly WeakReference<T> _weak;
     // Objects built in memory have no package to reload them from: those stay referenced.
     private readonly T? _pinned;
+    private readonly GameSession? _game;
 
-    public GameObjectRef(T value)
+    public GameObjectRef(T value, GameSession? game)
     {
+        _game = game;
         Path = value.Owner == null ? string.Empty : value.GetPathName();
         _weak = new WeakReference<T>(value);
         if (Path.Length == 0) _pinned = value;
@@ -30,11 +31,11 @@ public sealed class GameObjectRef<T> where T : UObject
         {
             if (_pinned != null) return _pinned;
             if (_weak.TryGetTarget(out var value)) return value;
-            value = AppVM.CUE4ParseVM.Provider.LoadPackageObject<T>(Path);
+            value = _game!.Provider.LoadPackageObject<T>(Path);
             _weak.SetTarget(value);
             return value;
         }
     }
 
-    public static GameObjectRef<T>? From(T? value) => value == null ? null : new GameObjectRef<T>(value);
+    public static GameObjectRef<T>? From(T? value, GameSession? game) => value == null ? null : new GameObjectRef<T>(value, game);
 }

@@ -11,7 +11,10 @@ using CUE4Parse_Conversion.Meshes;
 using CUE4Parse_Conversion.Options;
 using CUE4Parse_Conversion.Textures;
 using ValorantPorting;
-using ValorantPorting.Export;
+using ValorantPorting.Core.Export;
+using ValorantPorting.Core.Models;
+using ValorantPorting.Infrastructure;
+using ValorantPorting.Infrastructure.Game;
 using ValorantPorting.ViewModels;
 
 // Game-backed audit of real exports: WorkspaceChecks --audit export <folder> [skins per gun | all | extras] writes the
@@ -40,7 +43,7 @@ internal static class ImportAudit
         return slots;
     }
 
-    public static void Material(CUE4ParseViewModel game, IEnumerable<string> names)
+    public static void Material(GameSession game, IEnumerable<string> names)
     {
         foreach (var name in names)
             foreach (var file in game.Provider.Files.Keys.Where(k => k.EndsWith("/" + name + ".uasset", StringComparison.OrdinalIgnoreCase)))
@@ -55,7 +58,7 @@ internal static class ImportAudit
     }
 
     // Skin attachment overrides that the gun does not always carry, so the export leaves them out.
-    public static void Attachments(CUE4ParseViewModel game)
+    public static void Attachments(GameSession game)
     {
         var report = new Dictionary<string, List<string>>();
         foreach (var skin in Primary(game, "EquippableSkinDataAsset"))
@@ -81,11 +84,11 @@ internal static class ImportAudit
     }
 
     // ------------------------------------------------------------------ real exports
-    private static UObject? Cdo(CUE4ParseViewModel game, string path) =>
+    private static UObject? Cdo(GameSession game, string path) =>
         (game.Provider.TryLoadPackageObject<UBlueprintGeneratedClass>(path, out var bp) ||
          game.Provider.TryLoadPackageObject(path + "_C", out bp!)) ? bp.ClassDefaultObject.Load() : null;
 
-    private static IEnumerable<UObject> Primary(CUE4ParseViewModel game, string type)
+    private static IEnumerable<UObject> Primary(GameSession game, string type)
     {
         var seen = new HashSet<string>();
         foreach (var data in game.AssetDataBuffers.Where(d => d.TagsAndValues?.Values.Contains(type) == true)
@@ -102,7 +105,7 @@ internal static class ImportAudit
     private static string? SaveIcon(UObject? ui, string file)
     {
         foreach (var name in new[] { "FullRender", "DisplayIcon" })
-            if (ui != null && ui.TryGetValue(out UTexture2D icon, name) && ExportHelpers.DecodeTexture(icon, 512)?.ToSkBitmap() is { } bitmap)
+            if (ui != null && ui.TryGetValue(out UTexture2D icon, name) && TextureReader.Decode(icon, 512)?.ToSkBitmap() is { } bitmap)
             {
                 using (bitmap)
                 using (var png = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 90))
@@ -112,15 +115,14 @@ internal static class ImportAudit
         return null;
     }
 
-    private static string ExportPath(UObject asset, string extension) =>
-        (string)typeof(ExportHelpers).GetMethod("GetExportPath", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static,
-            [typeof(UObject), typeof(string)])!.Invoke(null, [asset, extension])!;
+    private static AssetExporter Exporter = null!;
+    private static string ExportPath(UObject asset, string extension) => Exporter.Files.GetExportPath(asset, extension);
 
     private static int Failures;
     private static void Fail(string item, string text) { Failures++; Console.WriteLine($"FAIL {item} · {text}"); }
 
     // Every exported material must land on a section that uses it, and every section must get one.
-    private static Dictionary<int, string> Verify(string item, ExportPart part, CUE4ParseViewModel game)
+    private static Dictionary<int, string> Verify(string item, ExportPart part, GameSession game)
     {
         var slots = new Dictionary<int, string>();
         if (!game.Provider.TryLoadPackageObject(part.MeshPath, out UObject mesh) || Read(mesh) is not { } shape)
@@ -149,7 +151,7 @@ internal static class ImportAudit
         ECharacterPerspective View = ECharacterPerspective.ThirdPerson);
 
     // weapons: per gun, the skins with the most levels and chromas and a plain one, at the highest level and level 1
-    private static List<Job> Cosmetics(CUE4ParseViewModel game, int perWeapon)
+    private static List<Job> Cosmetics(GameSession game, int perWeapon)
     {
         var jobs = new List<Job>();
         var byGun = Primary(game, "EquippableSkinDataAsset")
@@ -191,17 +193,17 @@ internal static class ImportAudit
     }
 
     // ability props, flexes and first-person agents
-    private static List<Job> Extras(CUE4ParseViewModel game)
+    private static List<Job> Extras(GameSession game)
     {
         static string Id(UObject o) => o.Name.Replace("Default__", "").Replace("_PrimaryAsset_C", "").Replace("_C", "");
         var jobs = new List<Job>();
         foreach (var ability in Primary(game, "AbilityDataAsset"))
             if (ability.TryGetValue(out UBlueprintGeneratedClass equippable, "Equippable") && equippable?.ClassDefaultObject.Load() is { } asset &&
-                ExportHelpers.AbilityMeshComponents(asset).Count > 0)
+                ModelExporter.AbilityMeshComponents(asset).Count > 0)
                 jobs.Add(new($"AbilityProp-{Id(ability)}", asset, ability, EAssetType.AbilityProp, null, 0, Ui(ability)));
         foreach (var flex in Primary(game, "TotemDataAsset"))
             if (flex.TryGetValue(out UBlueprintGeneratedClass totem, "Totem") && totem?.ClassDefaultObject.Load() is { } asset &&
-                ExportHelpers.FlexMeshes(asset).Count > 0)
+                ModelExporter.FlexMeshes(asset).Count > 0)
                 jobs.Add(new($"Flex-{Id(flex)}", asset, flex, EAssetType.Flex, null, 0, Ui(flex)));
         foreach (var agent in Primary(game, "CharacterDataAsset"))
             if (agent.TryGetValue(out UBlueprintGeneratedClass cls, "Character") && cls.ClassDefaultObject.Load() is { } character)
@@ -212,9 +214,9 @@ internal static class ImportAudit
         return jobs;
     }
 
-    public static void Export(CUE4ParseViewModel game, string folder, int perWeapon)
+    public static void Export(GameSession game, AssetExporter exporter, string folder, int perWeapon)
     {
-        ValorantPorting.Services.ApplicationService.AppVM.CUE4ParseVM = game;
+        Exporter = exporter;
         Directory.CreateDirectory(folder);
         foreach (var old in Directory.GetFiles(folder, "*.json").Concat(Directory.GetFiles(folder, "*.png"))) File.Delete(old);
         var jobs = perWeapon == 0 ? Extras(game) : Cosmetics(game, perWeapon);
@@ -227,7 +229,7 @@ internal static class ImportAudit
         {
             try
             {
-                var data = ExportData.Create(job.Asset, job.Main, job.Type, job.Style!, job.View, default, job.Level)
+                var data = Exporter.Create(job.Asset, job.Main, job.Type, job.Style!, job.View, default, job.Level)
                     .GetAwaiter().GetResult();
                 data.Name = job.Id;
                 if (data.Parts.Count == 0) { Fail(job.Id, "no part"); continue; }
@@ -241,14 +243,14 @@ internal static class ImportAudit
                             Fail(job.Id, $"texture file missing {texture.Value}");
                 }
                 if (job.Type is EAssetType.Weapon or EAssetType.Melee && job.Style is { } style &&
-                    ExportHelpers.HandleStyle(style) is { } chroma &&
+                    ModelExporter.HandleStyle(style) is { } chroma &&
                     // a chroma that only hides the main mesh dresses the hands' meshes instead
                     chroma.GetOrDefault("MaterialOverrides", Array.Empty<UMaterialInstanceConstant>())
                         .Where(m => m != null && !m.Name.Contains("Cheap_Transparent")).Select(m => m.Name).ToHashSet() is { Count: > 0 } wanted &&
                     !data.Parts[0].StyleMaterials.Any(m => wanted.Contains(m.MaterialName)))
                     Fail(job.Id, "the chroma's materials are not applied to the gun");
                 var file = Path.Combine(folder, job.Id + ".json");
-                File.WriteAllText(file, Newtonsoft.Json.JsonConvert.SerializeObject(new { AssetsRoot = App.AssetsFolder.FullName, Data = data, Settings = new { } }));
+                File.WriteAllText(file, Newtonsoft.Json.JsonConvert.SerializeObject(new { AssetsRoot = AppFolders.Assets.FullName, Data = data, Settings = new { } }));
                 index.Add(new { job.Id, Type = data.Type, Payload = file, Icon = SaveIcon(job.Ui, Path.Combine(folder, job.Id + ".icon.png")), Expected = expected });
                 Console.WriteLine($"OK {job.Id} · {data.Parts.Count} parts · {clock.Elapsed.TotalSeconds:F0} s");
             }
