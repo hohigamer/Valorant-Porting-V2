@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
@@ -28,6 +28,7 @@ namespace ValorantPorting.Features.Queue;
 public partial class QueuePage : UserControl
 {
     private MainViewModel VM = null!;
+    private ExportQueueViewModel Queue => VM.Queue;
     private Library Shelf => VM.Library;
     private static string L(string key) => LocalizationManager.Get("VP" + key);
     private bool _ready, _applying, _initialized;
@@ -61,11 +62,11 @@ public partial class QueuePage : UserControl
         };
         PopulatePresets(0);
 
-        VM.Jobs.CollectionChanged += OnJobsChanged;
-        foreach (var job in VM.Jobs) job.PropertyChanged += OnJobChanged;
-        VM.PropertyChanged += (_, e) =>
+        Queue.Jobs.CollectionChanged += OnJobsChanged;
+        foreach (var job in Queue.Jobs) job.PropertyChanged += OnJobChanged;
+        Queue.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(VM.QueueRunning)) Dispatcher.BeginInvoke(new Action(UpdateStartButton));
+            if (e.PropertyName == nameof(Queue.QueueRunning)) Dispatcher.BeginInvoke(new Action(UpdateStartButton));
         };
         LocalizationManager.LanguageChanged += () => { UpdateQueueCounts(); ShowPresetHelp(); };
         UpdateQueueCounts();
@@ -93,7 +94,7 @@ public partial class QueuePage : UserControl
                 }));
             }
         }
-        if (e.Action == NotifyCollectionChangedAction.Reset || e.OldItems != null && VM.Jobs.Count == 0)
+        if (e.Action == NotifyCollectionChangedAction.Reset || e.OldItems != null && Queue.Jobs.Count == 0)
             Motion.Show(QueueEmpty, MotionVariant.Rise);
         UpdateQueueCounts();
     }
@@ -120,7 +121,7 @@ public partial class QueuePage : UserControl
 
     private void UpdateQueueCounts()
     {
-        var jobs = VM.Jobs;
+        var jobs = Queue.Jobs;
         var text = jobs.Count == 0 ? LocalizationManager.Get("QueueIdle") : string.Format(LocalizationManager.Get("QueueCounts"),
             jobs.Count(j => j.State == JobState.Running), jobs.Count(j => j.State == JobState.Waiting),
             jobs.Count(j => j.State is JobState.Done or JobState.Failed or JobState.Cancelled));
@@ -133,7 +134,7 @@ public partial class QueuePage : UserControl
     /// <summary>One line for the whole batch, shown only while something is left to do.</summary>
     private void UpdateQueueTotal()
     {
-        var jobs = VM.Jobs;
+        var jobs = Queue.Jobs;
         var active = jobs.Any(j => j.State is JobState.Waiting or JobState.Running);
         QueueTotal.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
         if (!active) return;
@@ -144,9 +145,9 @@ public partial class QueuePage : UserControl
     /// <summary>Start shows how many exports it will launch; Stop cancels the one in progress.</summary>
     private void UpdateStartButton()
     {
-        var running = VM.QueueRunning;
-        var waiting = VM.WaitingCount;
-        var total = VM.Jobs.Count;
+        var running = Queue.QueueRunning;
+        var waiting = Queue.WaitingCount;
+        var total = Queue.Jobs.Count;
         // Nothing left waiting: Start sends the whole list again.
         var again = !running && waiting == 0 && total > 0;
         StartIcon.Kind = running ? IconKind.Stop : again ? IconKind.Retry : IconKind.Play;
@@ -155,7 +156,7 @@ public partial class QueuePage : UserControl
             : waiting > 1 ? string.Format(LocalizationManager.Get("QueueStartMany"), waiting) : LocalizationManager.Get("QueueStart");
         StartButton.IsEnabled = running || total > 0;
         StartButton.ToolTip = LocalizationManager.Get(running ? "QueueStopHelp" : again ? "QueueRestartHelp" : "QueueStartHelp");
-        QueueClear.IsEnabled = !running && !VM.Jobs.Any(j => j.State == JobState.Running);
+        QueueClear.IsEnabled = !running && !Queue.Jobs.Any(j => j.State == JobState.Running);
     }
 
     private void QueueMenu(object sender, RoutedEventArgs e)
@@ -168,7 +169,7 @@ public partial class QueuePage : UserControl
             menu.Items.Add(item);
         }
         Add("VPLoad", "OpenListHelp", LoadScene);
-        Add("VPSave", "SaveListHelp", SaveScene, VM.Jobs.Count > 0);
+        Add("VPSave", "SaveListHelp", SaveScene, Queue.Jobs.Count > 0);
         menu.IsOpen = true;
     }
 
@@ -205,7 +206,7 @@ public partial class QueuePage : UserControl
             4 => new(EMapParts.Background),
             _ => Shelf.Presets[(string)Preset.SelectedItem]
         };
-        VM.Options = o;
+        Queue.Options = o;
         Scenery.IsChecked = o.Parts.HasFlag(EMapParts.Background);
         Effects.IsChecked = o.Parts.HasFlag(EMapParts.Effects);
         Helpers.IsChecked = o.Parts.HasFlag(EMapParts.KeepHelpers);
@@ -228,7 +229,7 @@ public partial class QueuePage : UserControl
             Link.IsChecked = true;
         }
         else if (Resolution.SelectedIndex > 0 || Geometry.IsChecked == true) Link.IsChecked = false;
-        VM.Options = VM.Options with
+        Queue.Options = Queue.Options with
         {
             Parts = (Scenery.IsChecked == true ? EMapParts.Background : 0) | (Effects.IsChecked == true ? EMapParts.Effects : 0) |
                 (Lights.IsChecked == false ? EMapParts.NoLights : 0) | (Plants.IsChecked == false ? EMapParts.NoFoliage : 0) |
@@ -244,7 +245,7 @@ public partial class QueuePage : UserControl
     {
         var name = PresetName.Text.Trim();
         if (name.Length == 0) return;
-        Shelf.Presets[name] = VM.Options;
+        Shelf.Presets[name] = Queue.Options;
         Shelf.Save(); PopulatePresets(5 + Array.IndexOf(Shelf.Presets.Keys.ToArray(), name));
     }
 
@@ -253,8 +254,8 @@ public partial class QueuePage : UserControl
     private void SaveScene(object sender, RoutedEventArgs e)
     {
         var dialog = new SaveFileDialog { Filter = RecipeFilter, DefaultExt = ".vport" };
-        if (VM.Jobs.Count == 0 || dialog.ShowDialog(Window.GetWindow(this)) != true) return;
-        try { File.WriteAllText(dialog.FileName, JsonConvert.SerializeObject(VM.Jobs.Select(j => j.Recipe), Formatting.Indented)); }
+        if (Queue.Jobs.Count == 0 || dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        try { File.WriteAllText(dialog.FileName, JsonConvert.SerializeObject(Queue.Jobs.Select(j => j.Recipe), Formatting.Indented)); }
         catch (Exception ex) { MessageBox.Show(Window.GetWindow(this), ex.Message); }
     }
 
@@ -277,7 +278,7 @@ public partial class QueuePage : UserControl
             if (missing.Length > 0)
                 throw new InvalidDataException(LocalizationManager.Get("SceneMissing") + "\n" + string.Join("\n", missing.Take(12)));
             var batch = recipes.Select(r => VM.Snapshot(assets[r.Key], r)).ToArray();
-            VM.Enqueue(batch);
+            Queue.Enqueue(batch);
         }
         catch (Exception ex)
         {

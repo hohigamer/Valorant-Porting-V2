@@ -26,18 +26,18 @@ public partial class AssetsPage
         if (AssetControls is null || VM is null || tabControl.SelectedIndex < 0) return;
         await ClosePreview(animate: false);
         FrameTrace.Mark($"category {tabControl.SelectedIndex}");
-        if (VM.AssetHandler is null) return;
+        if (VM.Loaders is null) return;
 
         var assetType = (EAssetType)((TabItem)tabControl.SelectedItem).Tag;
         ReleaseHiddenBrowsers();
-        var handlers = VM.AssetHandler.Handlers;
+        var handlers = VM.Loaders.Handlers;
         handlers.TryGetValue(assetType, out var activeHandler);
         if (assetType is EAssetType.Animation or EAssetType.Audio) activeHandler = handlers[EAssetType.Character];
         foreach (var handlerData in handlers.Values.Distinct())
-            if (VM.LoadingIndex || ReferenceEquals(handlerData, activeHandler) || ReferenceEquals(handlerData, activeHandler?.PrerequisiteHandler))
-                handlerData.PauseState.Unpause();
+            if (VM.LoadingIndex || ReferenceEquals(handlerData, activeHandler) || ReferenceEquals(handlerData, activeHandler?.Prerequisite))
+                handlerData.Gate.Unpause();
             else
-                handlerData.PauseState.Pause();
+                handlerData.Gate.Pause();
 
         VM.CurrentAssetType = assetType;
         ShowFilters(assetType);

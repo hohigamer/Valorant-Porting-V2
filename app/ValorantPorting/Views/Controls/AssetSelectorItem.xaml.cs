@@ -36,9 +36,7 @@ public partial class AssetSelectorItem : IExportableAsset
         Description = UIasset.GetOrDefault("Description", new FText("")).Text;
         ID = UIasset.Name;
         // A few cosmetics ship without a localized name; show their asset name rather than a blank card.
-        DisplayName = UIasset.GetOrDefault("DisplayName", new FText("")).Text is { } name && !string.IsNullOrWhiteSpace(name)
-            ? name.Trim()
-            : Regex.Replace(ID, "_?(UIData|PrimaryAsset)$", "", RegexOptions.IgnoreCase).Replace('_', ' ').Trim();
+        DisplayName = Cosmetic.DisplayName(UIasset);
 
         TooltipName = $"{DisplayName} ({ID})";
         IsRandom = isRandomSelector;

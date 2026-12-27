@@ -33,7 +33,7 @@ public static class AssetPreloader
     private static int _settling;
     private static bool _preloading;
 
-    public static async Task Run(AssetHandlerViewModel handlers, GameSession game, IProgress<StartupProgress>? progress)
+    public static async Task Run(CollectionLoaders handlers, GameSession game, IProgress<StartupProgress>? progress)
     {
         // The preload releases its memory once at the end, not after every category.
         _preloading = true;
@@ -41,13 +41,13 @@ public static class AssetPreloader
         finally { _preloading = false; }
     }
 
-    private static async Task Preload(AssetHandlerViewModel handlers, GameSession game, IProgress<StartupProgress>? progress)
+    private static async Task Preload(CollectionLoaders handlers, GameSession game, IProgress<StartupProgress>? progress)
     {
         var clock = Stopwatch.StartNew();
         using var deadline = new CancellationTokenSource(Budget);
         var token = deadline.Token;
 
-        var characters = handlers.Handlers[EAssetType.Character];
+        var characters = handlers.Characters;
         var complete = await Track(characters.Execute(), StartupStage.Agents, () => characters.Progress.Fraction, progress, token);
 
         if (game.Source == EGameSource.Online)
@@ -76,7 +76,7 @@ public static class AssetPreloader
 
         if (complete)
         {
-            var agents = Application.Current.Dispatcher.Invoke(() => AnimationEntry.AgentNames(handlers.Handlers[EAssetType.Character].TargetCollection.Select(a => (a.MainAssetPath, a.DisplayName))));
+            var agents = AnimationEntry.AgentNames(characters.Scanner.Agents.Select(a => (a.MainPath, a.Name)));
             var animations = new WorkCounter();
             complete = await Track(AnimationEntry.LoadAsync(game, agents, animations), StartupStage.Animations,
                 () => animations.Fraction, progress, token);

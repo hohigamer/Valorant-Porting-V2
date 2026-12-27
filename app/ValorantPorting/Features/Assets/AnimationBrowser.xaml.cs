@@ -76,15 +76,15 @@ public partial class AnimationBrowser : UserControl
     private async void Open(object sender,RoutedEventArgs e)
     {
         if (_started) { if (_clip == null && Clips.SelectedItem != null) LoadSelected(); return; }
-        if (_vm.AssetHandler == null) return;
+        if (_vm.Loaders == null) return;
         _started=true;
         try
         {
             Count.Text=L("AnimIndexing");
-            var characters=_vm.AssetHandler.Handlers[EAssetType.Character];
-            characters.PauseState.Unpause();
+            var characters=_vm.Loaders.Characters;
+            characters.Gate.Unpause();
             await characters.Execute();
-            var agents=AnimationEntry.AgentNames(_vm.Outfits.Select(a => (a.MainAssetPath, a.DisplayName)));
+            var agents=AnimationEntry.AgentNames(characters.Scanner.Agents.Select(a => (a.MainPath, a.Name)));
             AgentsReady?.Invoke(agents.Values.Distinct().OrderBy(n=>n).ToArray());
             // Usually already indexed by the startup preload; otherwise show the count while it runs.
             var counter=new WorkCounter();

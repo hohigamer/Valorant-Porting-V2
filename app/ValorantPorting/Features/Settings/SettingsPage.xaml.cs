@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -76,7 +76,7 @@ public partial class SettingsPage : UserControl
             GameKeyInput.Focus();
             return;
         }
-        if (vm.Initializing || vm.IsBusy)
+        if (vm.Initializing || vm.Queue.IsBusy)
         {
             vm.SettingsNotice = LocalizationManager.Get("WaitForOperation");
             return;

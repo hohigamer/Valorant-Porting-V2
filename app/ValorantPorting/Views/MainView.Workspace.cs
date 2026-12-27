@@ -8,12 +8,11 @@ using ValorantPorting.ViewModels;
 
 namespace ValorantPorting.Views;
 
-/// <summary>Window bounds, the export-folder watcher and the periodic refresh of the live pages.</summary>
+/// <summary>Window bounds and the periodic refresh of the live pages.</summary>
 public partial class MainView
 {
     private MainViewModel VM { get; }
     private Library Shelf => VM.Library;
-    private FileSystemWatcher? _files;
     private bool _ready;
     private readonly Stopwatch _startup = Stopwatch.StartNew();
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(12) };
@@ -31,35 +30,18 @@ public partial class MainView
         Closed += (_, _) =>
         {
             _refresh.Stop();
-            _files?.Dispose();
+            VM.Files.Dispose();
             var r = RestoreBounds;
             if (!r.IsEmpty) { Shelf.Left = r.Left; Shelf.Top = r.Top; Shelf.Width = r.Width; Shelf.Height = r.Height; }
             Shelf.Maximized = WindowState == WindowState.Maximized;
             Shelf.Save();
         };
         _ready = true;
-        try
-        {
-            if (Directory.Exists(AppFolders.Assets.FullName))
-            {
-                _files = new FileSystemWatcher(AppFolders.Assets.FullName) { IncludeSubdirectories = true };
-                _files.Changed += (_, _) => VM.FilesDirty = true;
-                _files.Created += (_, _) => VM.FilesDirty = true;
-                _files.Deleted += (_, _) => VM.FilesDirty = true;
-                _files.Renamed += (_, _) => VM.FilesDirty = true;
-                _files.Error += (_, _) => VM.FilesDirty = true;
-                _files.EnableRaisingEvents = true;
-            }
-        }
-        catch (IOException ex) { Log.Warning(ex, "File monitoring unavailable"); }
+        VM.Files.Watch();
         _refresh.Tick += async (_, _) =>
         {
             if (VM.ActivePage == 2) VM.RequestDiagnostics();
-            if (VM.ActivePage == 1 && VM.FilesDirty && !VM.RefreshFilesCommand.IsRunning)
-            {
-                VM.FilesDirty = false;
-                await VM.RefreshFilesCommand.ExecuteAsync(null);
-            }
+            if (VM.ActivePage == 1) await VM.Files.RefreshIfChanged();
         };
         _refresh.Start();
     }

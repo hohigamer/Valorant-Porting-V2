@@ -7,23 +7,6 @@ namespace ValorantPorting.AppUtils;
 
 public static class AppHelper
 {
-    public static void OpenWindow<T>() where T : Window, new()
-    {
-        var window = IsWindowOpen<T>() ? GetWindow<T>() : new T();
-        window.Show();
-        window.Focus();
-    }
-    
-    private static bool IsWindowOpen<T>() where T : Window
-    {
-        return Application.Current.Windows.OfType<T>().Any();
-    }
-
-    private static T GetWindow<T>() where T : Window
-    {
-        return Application.Current.Windows.OfType<T>().First();
-    }
-
     public static void Restart()
     {
         Launch(System.AppDomain.CurrentDomain.FriendlyName, false);

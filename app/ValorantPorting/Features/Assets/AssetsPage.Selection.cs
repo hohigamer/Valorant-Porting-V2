@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -72,7 +72,7 @@ public partial class AssetsPage
     internal void SendSelection()
     {
         var added = VM.QueueSelection();
-        if (added > 0) VM.ExportStatus = string.Format(LocalizationManager.Get("QueueAddedStatus"), added, VM.WaitingCount);
+        if (added > 0) VM.ExportStatus = string.Format(LocalizationManager.Get("QueueAddedStatus"), added, VM.Queue.WaitingCount);
     }
 
     private void Inspect(object sender, RoutedEventArgs e) => Inspect();

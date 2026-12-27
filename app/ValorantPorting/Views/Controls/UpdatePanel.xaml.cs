@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -121,7 +121,7 @@ public partial class UpdatePanel : UserControl
         if (DataContext is not MainViewModel vm) return false;
         if (vm.Blender.IsInstallingAddon)
             Present("UpdateAddonBusy", "UpdateNow", true);
-        else if (vm.IsBusy || vm.QueueRunning)
+        else if (vm.Queue.IsBusy || vm.Queue.QueueRunning)
             Present("UpdateFinishExports", "UpdateNow", true);
         else if (vm.Settings.IsDirty || vm.Blender.IsDirty)
             Present("UpdateSaveFirst", "UpdateNow", true);

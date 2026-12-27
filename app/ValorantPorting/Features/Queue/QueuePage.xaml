@@ -29,13 +29,13 @@
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <StackPanel x:Name="QueueHeader" Margin="0 0 0 14">
                         <DockPanel MinHeight="32">
-                            <Button x:Name="QueueClear" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="{DynamicResource VPClear}" ToolTip="{DynamicResource QueueClearHelp}" ToolTipService.ShowOnDisabled="True" Command="{Binding ClearJobsCommand}" VerticalAlignment="Center"/>
+                            <Button x:Name="QueueClear" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="{DynamicResource VPClear}" ToolTip="{DynamicResource QueueClearHelp}" ToolTipService.ShowOnDisabled="True" Command="{Binding Queue.ClearJobsCommand}" VerticalAlignment="Center"/>
                             <TextBlock x:Name="QueueCountsText" VerticalAlignment="Center" Foreground="{StaticResource SubTextBrush}" FontSize="13" TextTrimming="CharacterEllipsis"/>
                         </DockPanel>
                         <ProgressBar x:Name="QueueTotal" Margin="0 10 0 0" Minimum="0" Maximum="1" Height="2" BorderThickness="0" Background="{StaticResource Surface3Brush}" Foreground="{DynamicResource AccentRedBrush}" Visibility="Collapsed"/>
                     </StackPanel>
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
-                        <ItemsControl x:Name="JobList" ItemsSource="{Binding Jobs}" Focusable="False">
+                        <ItemsControl x:Name="JobList" ItemsSource="{Binding Queue.Jobs}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border x:Name="Row" Background="{StaticResource Surface2Brush}" Padding="12 12 8 12" Margin="0 0 0 6">
@@ -53,8 +53,8 @@
                                                 <TextBlock x:Name="ChipText" Text="{Binding StateLabel}" FontSize="12" Foreground="{StaticResource MutedTextBrush}"/>
                                             </Border>
                                             <Grid Grid.Column="3" Margin="6 0 0 0" VerticalAlignment="Center">
-                                                <Button x:Name="Cancel" ToolTip="{DynamicResource VPSafety}" AutomationProperties.Name="{DynamicResource VPCancel}" Style="{StaticResource IconGhostButton}" Command="{Binding DataContext.CancelJobCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"><controls:AppIcon Kind="Close" Width="14" Height="14"/></Button>
-                                                <Button x:Name="Retry" Visibility="Collapsed" ToolTip="{DynamicResource QueueRetry}" AutomationProperties.Name="{DynamicResource QueueRetry}" Style="{StaticResource IconGhostButton}" Command="{Binding DataContext.RetryJobCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"><controls:AppIcon Kind="Retry" Width="15" Height="15"/></Button>
+                                                <Button x:Name="Cancel" ToolTip="{DynamicResource VPSafety}" AutomationProperties.Name="{DynamicResource VPCancel}" Style="{StaticResource IconGhostButton}" Command="{Binding DataContext.Queue.CancelJobCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"><controls:AppIcon Kind="Close" Width="14" Height="14"/></Button>
+                                                <Button x:Name="Retry" Visibility="Collapsed" ToolTip="{DynamicResource QueueRetry}" AutomationProperties.Name="{DynamicResource QueueRetry}" Style="{StaticResource IconGhostButton}" Command="{Binding DataContext.Queue.RetryJobCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"><controls:AppIcon Kind="Retry" Width="15" Height="15"/></Button>
                                             </Grid>
                                             <ProgressBar x:Name="Bar" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="14 10 12 0" Minimum="0" Maximum="1" motion:Motion.SmoothValue="{Binding Progress}" Height="3" BorderThickness="0" Background="{StaticResource Surface3Brush}" Foreground="{DynamicResource AccentRedBrush}" Visibility="Collapsed"/>
                                         </Grid>
@@ -92,7 +92,7 @@
                         <StackPanel.Style>
                             <Style TargetType="StackPanel">
                                 <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers><DataTrigger Binding="{Binding Jobs.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                <Style.Triggers><DataTrigger Binding="{Binding Queue.Jobs.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
                             </Style>
                         </StackPanel.Style>
                         <controls:AppIcon Kind="Queue" Width="36" Height="36" Foreground="{StaticResource MutedTextBrush}" HorizontalAlignment="Center"/>
@@ -140,7 +140,7 @@
                         </StackPanel>
                     </ScrollViewer>
                     <StackPanel Grid.Row="1" Margin="20 8 20 20">
-                        <Button x:Name="StartButton" Style="{StaticResource PrimaryButton}" Command="{Binding ToggleQueueCommand}" AutomationProperties.Name="{Binding Tag, ElementName=StartLabel}">
+                        <Button x:Name="StartButton" Style="{StaticResource PrimaryButton}" Command="{Binding Queue.ToggleQueueCommand}" AutomationProperties.Name="{Binding Tag, ElementName=StartLabel}">
                             <StackPanel Orientation="Horizontal">
                                 <controls:AppIcon x:Name="StartIcon" Kind="Play" Width="16" Height="16" Margin="0 0 10 0" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                 <TextBlock x:Name="StartLabel" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" VerticalAlignment="Center"/>

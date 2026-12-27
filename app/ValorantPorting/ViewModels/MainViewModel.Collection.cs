@@ -77,15 +77,15 @@ public partial class MainViewModel
     /// <summary>Unpauses and runs the loaders for the given kinds; used when restoring a saved list.</summary>
     public async Task LoadKinds(IEnumerable<EAssetType> kinds)
     {
-        if (!IsReady || AssetHandler is not { } handler) throw new InvalidOperationException(LocalizationManager.Get("VPStatus"));
+        if (!IsReady || Loaders is not { } loaders) throw new InvalidOperationException(LocalizationManager.Get("VPStatus"));
         LoadingIndex = true;
         try
         {
             foreach (var kind in kinds.Distinct())
             {
-                if (!handler.Handlers.TryGetValue(kind, out var h)) throw new InvalidDataException();
-                if (h.PrerequisiteHandler is { } p) p.PauseState.Unpause();
-                h.PauseState.Unpause();
+                if (!loaders.Handlers.TryGetValue(kind, out var h)) throw new InvalidDataException();
+                h.Prerequisite?.Gate.Unpause();
+                h.Gate.Unpause();
                 await h.Execute();
             }
         }

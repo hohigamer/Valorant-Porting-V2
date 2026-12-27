@@ -143,15 +143,26 @@ public sealed class GitHubUpdater
                 throw new InvalidDataException(LocalizationManager.Get("ErrUpdateCorrupted"));
 
             output.Position = 0;
-            using var pe = new PEReader(output, PEStreamOptions.LeaveOpen);
-            if (pe.PEHeaders.PEHeader == null || pe.PEHeaders.IsDll || !pe.PEHeaders.IsExe)
-                throw new InvalidDataException(LocalizationManager.Get("ErrUpdateExecutable"));
+            if (!IsExecutable(output)) throw new InvalidDataException(LocalizationManager.Get("ErrUpdateExecutable"));
             return path;
         }
         catch
         {
             Discard(path);
             throw;
+        }
+    }
+
+    private static bool IsExecutable(Stream stream)
+    {
+        try
+        {
+            using var pe = new PEReader(stream, PEStreamOptions.LeaveOpen);
+            return pe.PEHeaders.PEHeader != null && !pe.PEHeaders.IsDll && pe.PEHeaders.IsExe;
+        }
+        catch (BadImageFormatException)
+        {
+            return false;
         }
     }
 

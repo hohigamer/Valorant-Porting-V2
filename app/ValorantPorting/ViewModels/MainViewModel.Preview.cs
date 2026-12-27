@@ -70,8 +70,8 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(StyleImage))]
     private ImageSource? cardPreview;
 
-    public ImageSource StyleImage => CardPreview ?? currentAsset?.FullSource;
-    public Visibility StyleVisibility => currentAsset is null ? Visibility.Collapsed : Visibility.Visible;
+    public ImageSource StyleImage => CardPreview ?? CurrentAsset?.FullSource;
+    public Visibility StyleVisibility => CurrentAsset is null ? Visibility.Collapsed : Visibility.Visible;
 
     public UObject GetSelectedStyles()
     {

@@ -36,6 +36,9 @@ jobs:
       - name: Leak check (repository)
         run: python tools/check_package.py --repo
 
+      - name: Unit tests (Core and Infrastructure)
+        run: dotnet test tests/ValorantPorting.Tests -c Release
+
       - name: Workspace checks
         run: dotnet run --project tests/WorkspaceChecks -c Release -r win-x64
 

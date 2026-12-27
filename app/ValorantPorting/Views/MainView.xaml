@@ -75,7 +75,7 @@
                 </Button>
                 <Button x:Name="NavQueue" Tag="7" Click="OnNavigate" AutomationProperties.Name="{DynamicResource VPQueue}">
                     <Button.Style><Style TargetType="Button" BasedOn="{StaticResource SidebarButton}"><Style.Triggers><DataTrigger Binding="{Binding ActivePage}" Value="7"><Setter Property="AutomationProperties.ItemStatus" Value="Selected"/></DataTrigger></Style.Triggers></Style></Button.Style>
-                    <StackPanel Orientation="Horizontal"><controls:AppIcon Kind="Queue" Width="20" Height="20" Margin="0 0 12 0" VerticalAlignment="Center"/><TextBlock Text="{DynamicResource VPQueue}" VerticalAlignment="Center"/><TextBlock Text="{Binding Jobs.Count}" Foreground="{DynamicResource AccentRedBrush}" Margin="10 0" VerticalAlignment="Center"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Jobs.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></StackPanel>
+                    <StackPanel Orientation="Horizontal"><controls:AppIcon Kind="Queue" Width="20" Height="20" Margin="0 0 12 0" VerticalAlignment="Center"/><TextBlock Text="{DynamicResource VPQueue}" VerticalAlignment="Center"/><TextBlock Text="{Binding Queue.Jobs.Count}" Foreground="{DynamicResource AccentRedBrush}" Margin="10 0" VerticalAlignment="Center"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Queue.Jobs.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></StackPanel>
                 </Button>
                 <Border Style="{StaticResource SidebarDivider}"/>
                 <Button x:Name="NavBlender" Tag="3" Click="OnNavigate" AutomationProperties.Name="{DynamicResource NavBlender}">
@@ -135,12 +135,12 @@
             <Button.Style><Style TargetType="Button" BasedOn="{StaticResource TitleQueuePill}">
                 <Setter Property="Visibility" Value="Collapsed"/>
                 <Style.Triggers>
-                    <DataTrigger Binding="{Binding IsBusy}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                    <DataTrigger Binding="{Binding Queue.IsBusy}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
                     <!-- A direct export has no row in the queue: the pill only reports it. -->
-                    <DataTrigger Binding="{Binding RunningDirect}" Value="True"><Setter Property="IsHitTestVisible" Value="False"/><Setter Property="Focusable" Value="False"/></DataTrigger>
+                    <DataTrigger Binding="{Binding Queue.RunningDirect}" Value="True"><Setter Property="IsHitTestVisible" Value="False"/><Setter Property="Focusable" Value="False"/></DataTrigger>
                 </Style.Triggers>
             </Style></Button.Style>
-            <TextBlock Text="{Binding QueueSummary}" MaxWidth="520" TextTrimming="CharacterEllipsis" FontSize="12"/>
+            <TextBlock Text="{Binding Queue.QueueSummary}" MaxWidth="520" TextTrimming="CharacterEllipsis" FontSize="12"/>
         </Button>
         <!-- the quick preview (Space) and the shortcut sheet (F1): one dimmed layer above the shell -->
         <Grid Grid.ColumnSpan="2" Grid.RowSpan="2" x:Name="Overlay" Visibility="Collapsed" MouseLeftButtonDown="OnOverlayClick">

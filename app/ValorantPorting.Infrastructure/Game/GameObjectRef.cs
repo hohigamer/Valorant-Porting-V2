@@ -1,7 +1,7 @@
 using System;
 using CUE4Parse.UE4.Assets.Exports;
 
-namespace ValorantPorting.Services;
+namespace ValorantPorting.Infrastructure.Game;
 
 /// <summary>
 /// A game object that is reloaded from its path once the garbage collector has released it.

@@ -90,8 +90,16 @@ public sealed class RiotManifest
         var body = new byte[bodySize];
         using (var zstd = new Decompressor())
         {
-            if (!zstd.TryUnwrap(data.Slice(bodyOffset, bodyLength), body, out var written) || written != bodySize)
-                throw new InvalidDataException(LocalizationManager.Get("ErrManifestCorrupted"));
+            bool complete;
+            try
+            {
+                complete = zstd.TryUnwrap(data.Slice(bodyOffset, bodyLength), body, out var written) && written == bodySize;
+            }
+            catch (ZstdException e)
+            {
+                throw new InvalidDataException(LocalizationManager.Get("ErrManifestCorrupted"), e);
+            }
+            if (!complete) throw new InvalidDataException(LocalizationManager.Get("ErrManifestCorrupted"));
         }
 
         try

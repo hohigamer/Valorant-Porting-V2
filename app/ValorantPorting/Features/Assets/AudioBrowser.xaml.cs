@@ -68,16 +68,16 @@ public partial class AudioBrowser : UserControl
 
     private async void Open(object sender, RoutedEventArgs e)
     {
-        if (_started || _vm.AssetHandler == null) return;
+        if (_started || _vm.Loaders == null) return;
         _started = true;
         try
         {
             Count.Text = L("AudioIndexing");
-            var characters = _vm.AssetHandler.Handlers[EAssetType.Character];
-            characters.PauseState.Unpause();
+            var characters = _vm.Loaders.Characters;
+            characters.Gate.Unpause();
             await characters.Execute();
             var counter = new WorkCounter();
-            var index = AudioLibrary.LoadAsync(_vm.Game, AudioLibrary.Names(_vm.Outfits.Select(a => (a.MainAssetPath, a.DisplayName))), counter);
+            var index = AudioLibrary.LoadAsync(_vm.Game, AudioLibrary.Names(characters.Scanner.Agents.Select(a => (a.MainPath, a.Name))), counter);
             var scanned = !index.IsCompleted;
             while (!index.IsCompleted)
             {

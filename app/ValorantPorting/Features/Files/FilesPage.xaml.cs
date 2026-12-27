@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -15,7 +15,8 @@ namespace ValorantPorting.Features.Files;
 /// <summary>The Files page: browse everything exported, preview it and reuse it.</summary>
 public partial class FilesPage : UserControl
 {
-    private MainViewModel VM = null!;
+    private MainViewModel _main = null!;
+    private FilesViewModel VM = null!;
     private bool _initialized;
 
     public FilesPage()
@@ -28,7 +29,9 @@ public partial class FilesPage : UserControl
     {
         if (_initialized || DataContext is not MainViewModel vm) return;
         _initialized = true;
-        VM = vm;
+        _main = vm;
+        VM = vm.Files;
+        Root.DataContext = VM;
         Init();
     }
 
@@ -43,19 +46,19 @@ public partial class FilesPage : UserControl
     {
         switch (e.PropertyName)
         {
-            case nameof(MainViewModel.FileSummary):
+            case nameof(FilesViewModel.FileSummary):
                 Motion.SwapText(FileSummaryText, VM.FileSummary);
                 break;
-            case nameof(MainViewModel.ExportFiles):
+            case nameof(FilesViewModel.ExportFiles):
                 var none = VM.HasExports && VM.ExportFiles.Count == 0;
                 if (none && FilesNoMatch.Visibility != Visibility.Visible) Motion.Show(FilesNoMatch, MotionVariant.Rise);
                 FilesNoMatch.Visibility = none ? Visibility.Visible : Visibility.Collapsed;
                 break;
-            case nameof(MainViewModel.HasExports) when VM.HasExports:
+            case nameof(FilesViewModel.HasExports) when VM.HasExports:
                 Motion.Show(FileTools, MotionVariant.Drop);
                 Motion.Show(FileBrowser, MotionVariant.Rise, .05);
                 break;
-            case nameof(MainViewModel.HasExports):
+            case nameof(FilesViewModel.HasExports):
                 Motion.Show(FilesEmpty, MotionVariant.Rise);
                 break;
         }
@@ -63,7 +66,7 @@ public partial class FilesPage : UserControl
 
     private void OnNavigate(object sender, RoutedEventArgs e)
     {
-        if (sender is Button button && int.TryParse(button.Tag?.ToString(), out var page)) VM.ActivePage = page;
+        if (sender is Button button && int.TryParse(button.Tag?.ToString(), out var page)) _main.ActivePage = page;
     }
 
     private void OnFileKindChanged(object sender, SelectionChangedEventArgs e)
@@ -118,8 +121,7 @@ public partial class FilesPage : UserControl
             else
             {
                 AppLog.Warning($"{file.Name} no longer exists.");
-                VM.FilesDirty = true;
-                _ = VM.RefreshFilesCommand.ExecuteAsync(null);
+                _ = VM.RefreshCommand.ExecuteAsync(null);
             }
         }
         catch (Exception ex) { AppLog.Warning(ex.Message); }
@@ -140,6 +142,6 @@ public partial class FilesPage : UserControl
     private void InspectFile(object sender, RoutedEventArgs e)
     {
         if (VM.SelectedFile is not { IsImage: true } file || !File.Exists(file.FullPath)) return;
-        VM.InspectTexture(file.FullPath);
+        _main.InspectTexture(file.FullPath);
     }
 }

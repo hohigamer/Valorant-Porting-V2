@@ -1,10 +1,11 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CUE4Parse_Conversion;
 using CUE4Parse.UE4.Assets.Exports;
+using CommunityToolkit.Mvvm.Input;
 using ValorantPorting.AppUtils;
 using ValorantPorting.Services;
 using ValorantPorting.Views.Controls;
@@ -14,13 +15,31 @@ namespace ValorantPorting.ViewModels;
 /// <summary>Turning an asset, a prop or an animation into a job, and preparing what a job sends.</summary>
 public partial class MainViewModel
 {
+    /// <summary>Send to Blender: exports the selection right away, outside the queue.</summary>
+    [RelayCommand]
+    public void ExportBlender()
+    {
+        if (CurrentAsset is not AssetSelectorItem a) return;
+        // player cards are images: they are exported as PNG, never sent to Blender
+        Queue.Send(Selection.DefaultIfEmpty(a).Where(item => !item.IsCard).Select(item => Snapshot(item)).ToArray());
+    }
+
+    /// <summary>Adds the selection to the queue without exporting anything yet. Returns how many were added.</summary>
+    public int QueueSelection()
+    {
+        if (CurrentAsset is not AssetSelectorItem a) return 0;
+        var jobs = Selection.DefaultIfEmpty(a).Where(item => !item.IsCard).Select(item => Snapshot(item)).ToArray();
+        Queue.Enqueue(jobs);
+        return jobs.Length;
+    }
+
     public WorkItem Snapshot(AssetSelectorItem a, SceneItem? recipe = null)
     {
         var style = recipe == null && CurrentAsset == a ? GetSelectedStyles() : null;
         if (recipe?.Style != null)
             style = a.MainAsset.GetOrDefault("Chromas", Array.Empty<UObject>()).FirstOrDefault(c => c?.GetPathName() == recipe.Style)
                 ?? throw new InvalidDataException(LocalizationManager.Format("ErrVariantUnavailable", a.DisplayName));
-        var opt = recipe?.Options ?? Options;
+        var opt = recipe?.Options ?? Queue.Options;
         var perspective = recipe?.Perspective ?? CharacterPerspective;
         var level = recipe?.Options.Level ?? (CurrentAsset == a ? SelectedLevel : 0);
         return new WorkItem
@@ -55,7 +74,7 @@ public partial class MainViewModel
             Recipe=new SceneItem("Animation:"+entry.Path,null,CharacterPerspective,new RenderOptions()),
             Settings=new BlenderExportSettings()
         };
-        Send(job);
+        Queue.Send(job);
         return job;
     }
 
@@ -68,7 +87,7 @@ public partial class MainViewModel
             Recipe = new SceneItem(key, null, CharacterPerspective, new RenderOptions()),
             Settings = new BlenderExportSettings { LinkKey = key, BoneSize = Settings.BoneSize }
         };
-        Send(job);
+        Queue.Send(job);
         return job;
     }
 

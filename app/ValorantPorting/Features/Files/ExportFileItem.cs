@@ -3,7 +3,7 @@ using System.IO;
 using ValorantPorting.AppUtils;
 using ValorantPorting.Views.Controls;
 
-namespace ValorantPorting.ViewModels;
+namespace ValorantPorting.Features.Files;
 
 public enum FileKind { All, Texture, Mesh, Scene, Animation, Other }
 

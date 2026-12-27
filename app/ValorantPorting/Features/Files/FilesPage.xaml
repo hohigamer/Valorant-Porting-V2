@@ -5,7 +5,7 @@
     xmlns:motion="clr-namespace:ValorantPorting.Views.Extensions"
     xmlns:controls="clr-namespace:ValorantPorting.Views.Controls"
     xmlns:core="clr-namespace:ValorantPorting.Core.Models;assembly=ValorantPorting.Core">
-    <Grid Margin="24 20">
+    <Grid x:Name="Root" Margin="24 20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="24"/>
@@ -18,8 +18,8 @@
                 <StackPanel Orientation="Horizontal"><TextBlock Tag="{DynamicResource TabFiles}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" Style="{StaticResource PageTitle}"/><controls:HeadingMark/></StackPanel>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <Button Content="{DynamicResource Refresh}" Command="{Binding RefreshFilesCommand}" Style="{StaticResource SecondaryButton}" Margin="0 0 10 0"/>
-                <Button Content="{DynamicResource OpenFolder}" Command="{Binding MenuCommand}" CommandParameter="Open_Assets" Style="{StaticResource SecondaryButton}"/>
+                <Button Content="{DynamicResource Refresh}" Command="{Binding RefreshCommand}" Style="{StaticResource SecondaryButton}" Margin="0 0 10 0"/>
+                <Button Content="{DynamicResource OpenFolder}" Command="{Binding OpenFolderCommand}" Style="{StaticResource SecondaryButton}"/>
             </StackPanel>
         </Grid>
         <!-- Search and kind filters -->

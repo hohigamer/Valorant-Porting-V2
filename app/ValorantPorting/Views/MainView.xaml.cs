@@ -70,11 +70,7 @@ public partial class MainView
             if (index == 0) AssetsView.ScheduleIcons();
             if (index == 2) VM.RequestDiagnostics();
         }
-        if (index == 1 && !VM.RefreshFilesCommand.IsRunning)
-        {
-            VM.FilesDirty = false;
-            await VM.RefreshFilesCommand.ExecuteAsync(null);
-        }
+        if (index == 1 && !VM.Files.RefreshCommand.IsRunning) await VM.Files.RefreshCommand.ExecuteAsync(null);
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)

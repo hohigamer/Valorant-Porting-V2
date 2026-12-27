@@ -15,6 +15,8 @@ using CUE4Parse_Conversion;
 using CUE4Parse.UE4.Assets.Exports;
 using ValorantPorting.AppUtils;
 using ValorantPorting.Features.Blender;
+using ValorantPorting.Features.Files;
+using ValorantPorting.Features.Queue;
 using ValorantPorting.Features.Settings;
 using ValorantPorting.Services;
 using ValorantPorting.Views;
@@ -25,7 +27,7 @@ namespace ValorantPorting.ViewModels;
 
 /// <summary>
 /// The window's view model: the game session, the page view models and the lifecycle. Each concern lives in its
-/// own partial file (Navigation, Collection, Preview, Files, Library, Jobs, Queue, Delivery).
+/// own partial file (Navigation, Collection, Preview, Library, Jobs); the Files page and the export queue have their own view models.
 /// </summary>
 public partial class MainViewModel : ObservableObject
 {
@@ -62,6 +64,8 @@ public partial class MainViewModel : ObservableObject
     }
     public SettingsViewModel Settings { get; }
     public BlenderViewModel Blender { get; }
+    public FilesViewModel Files { get; }
+    public ExportQueueViewModel Queue { get; }
 
     /// <summary>The saved preferences, edited by Settings and read by every export.</summary>
     public AppSettings Preferences { get; }
@@ -72,7 +76,7 @@ public partial class MainViewModel : ObservableObject
     public AssetExporter Exporter { get; private set; } = null!;
 
     /// <summary>The collection loaders, created when the game files are open.</summary>
-    public AssetHandlerViewModel? AssetHandler { get; private set; }
+    public CollectionLoaders? Loaders { get; private set; }
 
     public MainViewModel(AppSettings preferences, BlenderAddonInstaller addons)
     {
@@ -82,7 +86,11 @@ public partial class MainViewModel : ObservableObject
             : ECharacterPerspective.ThirdPerson;
         Settings = new SettingsViewModel(preferences);
         Blender = new BlenderViewModel(preferences, addons);
-        LocalizationManager.LanguageChanged += RelabelFiles;
+        Files = new FilesViewModel(AppFolders.Assets.FullName);
+        Queue = new ExportQueueViewModel(preferences, Blender, Prepare);
+        // The status lives in the preview, so it only follows the job of the asset shown there.
+        Queue.Reported += (job, summary) => { if (CurrentAsset == job.Asset) ExportStatus = summary; };
+        Queue.Delivered += Remember;
         Blender.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(Blender.Port)) ConnectionStatus = string.Empty;
@@ -138,10 +146,10 @@ public partial class MainViewModel : ObservableObject
             // create the handlers before showing the UI as ready, otherwise a tab clicked in
             // between was ignored and never loaded
             progress?.Report(StartupStage.Agents);
-            AssetHandler = new AssetHandlerViewModel(this);
+            Loaders = new CollectionLoaders(this);
             IsReady = true;
             // Load every category behind the splash; it keeps the default tab first.
-            await AssetPreloader.Run(AssetHandler, Game, progress);
+            await AssetPreloader.Run(Loaders, Game, progress);
         });
     }
 }

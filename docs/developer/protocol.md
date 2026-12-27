@@ -14,7 +14,7 @@ The app (`app/`) and the add-on (`addon/valorant_porting/`) ship together and sh
 
 Sequence:
 
-1. The app serializes a `BlenderExport` to JSON, splits it into 4096-byte packets and sends them.
+1. The app serializes the payload below to JSON (`BlenderService.Send`), splits it into 4096-byte packets and sends them.
 2. The app sends `MessageFinished:<sha256>` (lowercase hex digest of the JSON bytes).
 3. The add-on checks the digest, decodes strict UTF-8, validates the JSON and queues it for import.
 4. It replies `Received:<sha256>` if the message is accepted, otherwise `Rejected`. The app waits at most 15 seconds. This reply confirms queuing, not a successful Blender import.
@@ -39,7 +39,9 @@ The top-level `JobId` field holds 32 lowercase hex digits. An id that is already
 
 `Settings` accepts `DraftGeometry`, `TextureLimit` (0, 512, 1024 or 2048), `GeometryOnly`, `RefreshLinked` and `LinkKey`. Extra `MapParts` options are `NoLights`, `NoMaterials`, `NoFoliage` and `KeepHelpers`.
 
-## JSON payload (`BlenderExport`)
+## JSON payload
+
+Top-level fields: `JobId`, `TargetSession` (null for a manual connection), `Data` (`ExportData`), `Settings` (`BlenderExportSettings`) and `AssetsRoot`. `ValorantPorting.Tests` checks this list.
 
 ```jsonc
 {

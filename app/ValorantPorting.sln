@@ -15,6 +15,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ValorantPorting.Core", "Val
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ValorantPorting.Infrastructure", "ValorantPorting.Infrastructure\ValorantPorting.Infrastructure.csproj", "{B6FA9053-0A44-4BB9-B3C7-E2F5CC8B816C}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ValorantPorting.Tests", "..\tests\ValorantPorting.Tests\ValorantPorting.Tests.csproj", "{DA79332A-4489-4A07-9435-4C729BDA7F4D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -85,11 +89,24 @@ Global
 		{B6FA9053-0A44-4BB9-B3C7-E2F5CC8B816C}.Release|x64.Build.0 = Release|Any CPU
 		{B6FA9053-0A44-4BB9-B3C7-E2F5CC8B816C}.Release|x86.ActiveCfg = Release|Any CPU
 		{B6FA9053-0A44-4BB9-B3C7-E2F5CC8B816C}.Release|x86.Build.0 = Release|Any CPU
+		{DA79332A-4489-4A07-9435-4C729BDA7F4D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DA79332A-4489-4A07-9435-4C729BDA7F4D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DA79332A-4489-4A07-9435-4C729BDA7F4D}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{DA79332A-4489-4A07-9435-4C729BDA7F4D}.Debug|x64.Build.0 = Debug|Any CPU
+		{DA79332A-4489-4A07-9435-4C729BDA7F4D}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{DA79332A-4489-4A07-9435-4C729BDA7F4D}.Debug|x86.Build.0 = Debug|Any CPU
+		{DA79332A-4489-4A07-9435-4C729BDA7F4D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DA79332A-4489-4A07-9435-4C729BDA7F4D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DA79332A-4489-4A07-9435-4C729BDA7F4D}.Release|x64.ActiveCfg = Release|Any CPU
+		{DA79332A-4489-4A07-9435-4C729BDA7F4D}.Release|x64.Build.0 = Release|Any CPU
+		{DA79332A-4489-4A07-9435-4C729BDA7F4D}.Release|x86.ActiveCfg = Release|Any CPU
+		{DA79332A-4489-4A07-9435-4C729BDA7F4D}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{F4D151E7-BBCF-4A8A-9917-00B8F617B003} = {A288BEE0-695A-BEEA-455C-649571D89326}
+		{DA79332A-4489-4A07-9435-4C729BDA7F4D} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

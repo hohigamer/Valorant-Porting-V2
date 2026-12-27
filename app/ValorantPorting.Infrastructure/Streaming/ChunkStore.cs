@@ -87,6 +87,8 @@ internal sealed class ChunkStore : IDisposable
 
         var downloads = Schedule(chunks, first, last);
         RunAll(downloads);
+        // A failed download is reported, not started again below: it already went through its retries.
+        foreach (var download in downloads) download.ThrowIfFailed();
 
         var readAhead = file.ReadAheadAfter(position, count);
         var end = last;
@@ -114,7 +116,7 @@ internal sealed class ChunkStore : IDisposable
         return copied;
     }
 
-    /// <summary>Makes sure the whole file is cached, fetching what is missing in parallel.</summary>
+    /// <summary>Fetches the missing chunks of a whole file in parallel. Best effort: what fails is read again on demand.</summary>
     public void Fetch(ManifestFile file) => RunAll(Schedule(file.Chunks, 0, file.Chunks.Length - 1));
 
     private byte[] Get(ManifestChunk chunk)
@@ -314,6 +316,11 @@ internal sealed class ChunkStore : IDisposable
         public bool TryStart() => Interlocked.Exchange(ref _started, 1) == 0;
         public void Complete(byte[][] results) => _done.TrySetResult(results);
         public void Fail(Exception exception) => _done.TrySetException(exception);
+
+        public void ThrowIfFailed()
+        {
+            if (_done.Task.IsFaulted) _done.Task.GetAwaiter().GetResult();
+        }
 
         /// <summary>Blocks until the download ends, then returns the chunk.</summary>
         public byte[] Result(ulong id)

@@ -129,7 +129,8 @@ internal sealed class PersistentExportCache(IGameFiles game, ExportPaths paths)
 
                 foreach (var (path, entry) in entries)
                 {
-                    if (entry is null || !entry.Fingerprint.Equals(fingerprint, StringComparison.OrdinalIgnoreCase) ||
+                    // A hand-edited or damaged entry is dropped, never trusted.
+                    if (entry?.Fingerprint is null || !entry.Fingerprint.Equals(fingerprint, StringComparison.OrdinalIgnoreCase) ||
                         entry.OutputLengths is null)
                         continue;
                     PersistentExports[path] = entry;

@@ -39,7 +39,7 @@ Settings › Appearance › Interface language offers English, French, German, S
 
 Select an asset and a variant, then send it to Blender or press **Add** to queue it. **Send to Blender** exports right away and does not add anything to the queue.
 
-The queue is a list of exports to run one after another. Open **Queue** to review waiting exports and press **Start export**. Exports are sent one at a time. **Stop** cancels the export in progress; waiting exports stay queued and can be started again. Exporting does not empty the list: once everything has run, **Export all again** sends the whole list again. **Clear queue** removes every export from the list (stop the queue first).
+The queue is a list of exports to run one after another. Open **Queue** to review waiting exports and press **Start export**. Exports are sent one at a time. **Stop** cancels the export in progress; waiting exports stay queued and can be started again. Exporting does not empty the list: once everything has run, **Export all N again** (N being the number of exports) sends the whole list again. **Clear queue** removes every export from the list (stop the queue first).
 
 - Pick a preset before adding work. Settings and the active variant are captured when a job is added, so presets only affect the jobs you add next.
   - **Draft** applies a lighter viewport and 1024 px textures. Files written to disk keep full resolution.

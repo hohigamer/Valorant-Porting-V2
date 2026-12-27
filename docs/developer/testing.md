@@ -14,12 +14,15 @@ python tools/check_package.py --repo                         # files Git would p
 ## App
 
 ```powershell
+dotnet test tests/ValorantPorting.Tests -c Release
 dotnet run --project tests/WorkspaceChecks -c Release -r win-x64
 ```
 
+`ValorantPorting.Tests` (xUnit) covers `Core` and `Infrastructure` without game files or network: the Riot manifest reader (including random damage), the chunk store against a fake CDN (retries, `Retry-After`, 404, wrong ranges, corrupt or cut downloads, cancellation, a single download for concurrent readers, read-ahead), the chunk, index and thumbnail caches and their trimming, settings migration and damaged files, the update download checks (checksum, size, redirects, executable, cleanup), the Blender UDP transport against a fake add-on, add-on compatibility, the export cache, material rules, translations and the assembly references between layers. The tests set `VALORANT_PORTING_HOME` to a temporary folder, so they never read or change the user's `%APPDATA%\ValorantPorting`; tests that use that folder share the `App folders` collection and do not run in parallel.
+
 This checks that every interface language translates every text with the same placeholders as English, and exercises WPF resources and page layouts, queue snapshots, cancellation, recipe serialization, pagination and synthetic mesh fixtures.
 
-Options that read a local Valorant installation: `--skeletons`, `--sprays`, `--props`, `--animations`, `--flex`, `--audit` (see Import audit below). Options that drive Blender: `--addon-install`, `--multi-blender`.
+Options that read a local Valorant installation: `--skeletons`, `--sprays`, `--props`, `--animations`, `--flex`, `--audit` (see Import audit below). Adding `--streamed` reads the live release from Riot's CDN instead (Online mode) and prints the traffic. Options that drive Blender: `--addon-install`, `--multi-blender`.
 
 ## Blender
 
@@ -57,7 +60,7 @@ For 1.0.0, the four smoke scripts passed on the official Windows x64 builds of B
 
 ## Continuous integration
 
-`.github/workflows/build.yml` only verifies: it needs no secret and publishes nothing. It runs the Python tests, the leak check, the workspace checks and the build (without a built-in AES key) on every push to `main`, `dev` and `hotfix/**` and on every pull request. A second job then downloads Blender 4.2.23, 4.5.18 LTS, 5.2.6 LTS and 5.3.1 from download.blender.org, verifies them against pinned checksums, and runs the four smoke scripts and `check_extension.py` with the packaged add-on. On 5.3.1 it also audits the shipped `.blend` files. To move CI to a newer Blender, update the version and the SHA-256 from the matching `blender-<version>.sha256` file.
+`.github/workflows/build.yml` only verifies: it needs no secret and publishes nothing. It runs the Python tests, the leak check, the unit tests, the workspace checks and the build (without a built-in AES key) on every push to `main`, `dev` and `hotfix/**` and on every pull request. A second job then downloads Blender 4.2.23, 4.5.18 LTS, 5.2.6 LTS and 5.3.1 from download.blender.org, verifies them against pinned checksums, and runs the four smoke scripts and `check_extension.py` with the packaged add-on. On 5.3.1 it also audits the shipped `.blend` files. To move CI to a newer Blender, update the version and the SHA-256 from the matching `blender-<version>.sha256` file.
 
 ## UI captures
 

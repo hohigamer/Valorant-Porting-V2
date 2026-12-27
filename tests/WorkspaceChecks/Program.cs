@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Media.Media3D;
 using ValorantPorting;
 using ValorantPorting.AppUtils;
+using ValorantPorting.Features.Files;
 using ValorantPorting.Features.Home;
 using ValorantPorting.Features.Studio;
 using ValorantPorting.Core.Export;
@@ -446,10 +447,8 @@ internal static class Program
                     .Select(f => new FileInfo(f)).OrderByDescending(f => f.LastWriteTime)
                     .Select(f => new ExportFileItem(f.Name, Path.GetRelativePath(AppFolders.Assets.FullName, f.FullName).Replace('\\', '/'),
                         f.FullName, f.Length, f.LastWriteTime)).ToArray();
-                typeof(MainViewModel).GetField("_index", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(vm, exports);
-                foreach (var name in new[] { "IndexKinds", "FilterFiles" })
-                    typeof(MainViewModel).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(vm, null);
-                vm.SelectedFile = vm.ExportFiles.FirstOrDefault();
+                vm.Files.Show(exports);
+                vm.Files.SelectedFile = vm.Files.ExportFiles.FirstOrDefault();
             }
             foreach (var language in new[] { EAppLanguage.English, EAppLanguage.French })
             {
@@ -495,10 +494,10 @@ internal static class Program
             }
         }
         ((ComboBox)((FrameworkElement)main.FindName("QueueView")).FindName("Preset")).SelectedIndex = 1;
-        Check(vm.Options.Draft && vm.Options.Texture == 1024, "Lightweight preset");
-        var snapshot = new SceneItem("Map:sample", null, ECharacterPerspective.FirstPerson, vm.Options);
+        Check(vm.Queue.Options.Draft && vm.Queue.Options.Texture == 1024, "Lightweight preset");
+        var snapshot = new SceneItem("Map:sample", null, ECharacterPerspective.FirstPerson, vm.Queue.Options);
         ((ComboBox)((FrameworkElement)main.FindName("QueueView")).FindName("Preset")).SelectedIndex = 2;
-        Check(snapshot.Options.Draft && vm.Options.Parts.HasFlag(EMapParts.Background), "Preset isolation");
+        Check(snapshot.Options.Draft && vm.Queue.Options.Parts.HasFlag(EMapParts.Background), "Preset isolation");
         Check(JsonConvert.DeserializeObject<SceneItem>(JsonConvert.SerializeObject(snapshot)) == snapshot, "Recipe round trip");
         var source = new CUE4Parse.UE4.Assets.Exports.UObject { Name = "Fixture" };
         var texture = new CUE4Parse.UE4.Assets.Exports.Texture.UTexture2D { Name = "Icon" };
@@ -506,11 +505,11 @@ internal static class Program
         vm.CurrentAsset = asset;
         var direct = vm.Snapshot(asset);
         direct.Finished = true;
-        vm.Send(direct);
-        Check(vm.Jobs.Count == 0 && !vm.QueueRunning, "Direct exports stay out of the queue");
+        vm.Queue.Send(direct);
+        Check(vm.Queue.Jobs.Count == 0 && !vm.Queue.QueueRunning, "Direct exports stay out of the queue");
         vm.QueueSelection();
-        var queued = vm.Jobs.Single();
-        Check(!vm.QueueRunning && queued.State == JobState.Waiting, "Adding does not start the queue");
+        var queued = vm.Queue.Jobs.Single();
+        Check(!vm.Queue.QueueRunning && queued.State == JobState.Waiting, "Adding does not start the queue");
         var reportZip = Path.Combine(Path.GetTempPath(), "vp-report-check.zip");
         // A fresh machine (CI) has no logs or settings yet: add fixtures only where files are missing.
         var logsFolder = Directory.CreateDirectory(Path.Combine(AppFolders.Data.FullName, "Logs"));
@@ -529,25 +528,25 @@ internal static class Program
                 && report.Contains("[Machine]") && report.Contains(queued.Name), "Bug report zip holds logs, settings and queue");
         }
         vm.CurrentAsset = null;
-        vm.Options = new();
+        vm.Queue.Options = new();
         Check(queued.Asset == asset && queued.Recipe.Options.Parts.HasFlag(EMapParts.Background), "Selection isolated before connection");
-        vm.CancelJobCommand.Execute(queued);
-        Check(queued.State == JobState.Cancelled && vm.Jobs.Count == 1, "Cancel pending job");
+        vm.Queue.CancelJobCommand.Execute(queued);
+        Check(queued.State == JobState.Cancelled && vm.Queue.Jobs.Count == 1, "Cancel pending job");
         vm.CurrentAsset = asset;
         vm.QueueSelection();
         vm.CurrentAsset = null;
-        vm.ClearJobsCommand.Execute(null);
-        Check(!vm.IsBusy && vm.Jobs.Count == 0, "Clear empties the whole queue, waiting jobs included");
+        vm.Queue.ClearJobsCommand.Execute(null);
+        Check(!vm.Queue.IsBusy && vm.Queue.Jobs.Count == 0, "Clear empties the whole queue, waiting jobs included");
         var index = Enumerable.Range(1, 1205).Select(i => new ExportFileItem(i % 2 == 0 ? $"{i}.png" : $"{i}.psk",
             $"ShooterGame/Content/folder/{i}" + (i % 2 == 0 ? ".png" : ".psk"), "", i, DateTime.Now)).ToArray();
-        typeof(MainViewModel).GetField("_index", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(vm, index);
-        vm.FileFilter = "folder/";
-        Check(vm.ExportFiles.Count == 1205, "Every file listed without paging");
-        vm.FileKind = FileKind.Texture;
-        Check(vm.ExportFiles.Count == 602 && vm.ExportFiles.All(f => f.Kind == FileKind.Texture), "Kind filter");
-        vm.FileKind = FileKind.All;
-        vm.FileFilter = "1205";
-        Check(vm.ExportFiles.Single().Name == "1205.psk" && index[0].Location == "folder", "File search");
+        vm.Files.Show(index);
+        vm.Files.FileFilter = "folder/";
+        Check(vm.Files.ExportFiles.Count == 1205, "Every file listed without paging");
+        vm.Files.FileKind = FileKind.Texture;
+        Check(vm.Files.ExportFiles.Count == 602 && vm.Files.ExportFiles.All(f => f.Kind == FileKind.Texture), "Kind filter");
+        vm.Files.FileKind = FileKind.All;
+        vm.Files.FileFilter = "1205";
+        Check(vm.Files.ExportFiles.Single().Name == "1205.psk" && index[0].Location == "folder", "File search");
         var file = Path.GetTempFileName();
         try
         {

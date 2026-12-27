@@ -13,7 +13,8 @@ Valorant-Porting-V2/
 ├── external/CUE4Parse/       Git submodule: Unreal Engine file reader
 ├── external/Directory.Build.targets  Build settings applied to CUE4Parse
 ├── tests/
-│   ├── WorkspaceChecks/      .NET checks for the app
+│   ├── ValorantPorting.Tests/  xUnit tests for Core and Infrastructure
+│   ├── WorkspaceChecks/      .NET checks for the app, the UI and real game files
 │   ├── addon/                Python unit tests for the add-on
 │   ├── blender/              Scripts run inside Blender
 │   └── tools/                Tests for packaging and the leak check
@@ -59,13 +60,14 @@ ValorantPorting (WPF)  ->  ValorantPorting.Infrastructure  ->  ValorantPorting.C
 | Area | Location |
 |---|---|
 | Game files (provider, keys, game version, Oodle) | `Game/GameSession.cs`, `GameKeys.cs`, file providers |
+| Paths to game objects kept by long-lived lists | `Game/GameObjectRef.cs` |
 | Mappings download | `Game/MappingsService.cs` |
 | Online source (Riot release streaming) | `Streaming/` |
-| Prop, animation and audio indexes | `Catalogs/` |
+| Card category scans, prop, animation and audio indexes | `Catalogs/` (`CosmeticScanner.cs` reads each category off the UI thread; `ScanGate.cs` pauses scans while an export needs the game files) |
 | Index and thumbnail caches | `Caching/IndexCache.cs`, `Storage.cs` |
 | Sending to Blender | `Blender/BlenderService.cs`, `BlenderSessions.cs`, `SocketServiceBase.cs` |
 | Add-on installer | `Blender/BlenderAddonInstaller.cs` |
-| Settings (stored in `%APPDATA%\ValorantPorting`) | `Settings/AppSettings.cs` |
+| Settings (stored in `%APPDATA%\ValorantPorting`, or in the folder named by `VALORANT_PORTING_HOME`) | `Settings/AppSettings.cs` |
 | Updates | `Updates/GitHubUpdater.cs` |
 | Folders, product name | `AppFolders.cs`, `ProductInfo.cs` |
 
@@ -77,7 +79,7 @@ ValorantPorting (WPF)  ->  ValorantPorting.Infrastructure  ->  ValorantPorting.C
 | Window shell | `Views/MainView.xaml` and its partials |
 | Pages | `Features/<Page>/` |
 | Window view model | `ViewModels/MainViewModel.cs` and its partials |
-| Collection loaders | `ViewModels/AssetHandlerViewModel.cs`, `Services/AssetPreloader.cs` |
+| Collection loaders | `ViewModels/CollectionLoaders.cs` (fills each card list from its `CosmeticScanner`), `Services/AssetPreloader.cs` |
 | Shared controls | `Views/Controls/` |
 | Theme and shared page styles | `Resources/Theme.xaml`, `Resources/Pages.xaml`, `Resources/ColorOverrides.xaml` |
 | Built-in AES key | `Services/GameKey.cs` (kept in `ValorantPorting.dll`, see [Building](building.md)) |
@@ -91,7 +93,7 @@ Large pages are split into partial files by responsibility:
 - `AssetsPage`: Categories, Filters, Search, Sort, Virtualization, Preview, Selection, Keyboard.
 - `StudioPage`: Variants, Parts, Mesh, Textures, Render, Camera, Toolbar.
 
-**View models.** `SettingsViewModel` and `BlenderViewModel` sit with their pages and do not reference `MainViewModel`. `MainViewModel` is split the same way:
+**View models.** `SettingsViewModel`, `BlenderViewModel`, `FilesViewModel` (index of exported files) and `ExportQueueViewModel` (queue, direct exports, delivery to each Blender target and import tracking) sit with their pages and do not reference `MainViewModel`, which exposes them as `Settings`, `Blender`, `Files` and `Queue`. The queue receives the job preparation as a delegate, since only the window owns the game files. `MainViewModel` keeps the state shared by the Assets and Studio pages, split by concern:
 
 | Partial | Concern |
 |---|---|
@@ -99,11 +101,8 @@ Large pages are split into partial files by responsibility:
 | `.Navigation.cs` | Open page, and requests between pages (reload, Diagnostics, inspect in Studio) |
 | `.Collection.cs` | Category lists, ability prop filter, search |
 | `.Preview.cs` | Selected asset, chromas, levels, card artworks, PNG export |
-| `.Files.cs` | Index of exported files |
 | `.Library.cs` | Starred and recent assets, presets (`Library.cs` persists them in `workspace.json`) |
 | `.Jobs.cs` | Turning an asset, a prop or an animation into a `WorkItem` |
-| `.Queue.cs` | Export queue and direct exports |
-| `.Delivery.cs` | Sending a job to each Blender target and following the import |
 
 Pages never call each other. When one needs another (Assets opens an asset in Studio, the Queue opens Diagnostics), it raises a request on `MainViewModel` (`InspectAsset`, `RequestDiagnostics`, `InspectTexture`, `RequestReloadCollection`) that the target page subscribes to.
 
@@ -115,7 +114,7 @@ While the splash is still shown, `Services/AssetPreloader.cs` loads every asset 
 
 - Indexes are scanned in parallel (`IndexCache.Ordered`, half the cores) and cached as `.data/props-v1.json.gz` and `.data/animations-v1.json.gz`, keyed by the archive fingerprint. Change the file name when the entry format changes.
 - Thumbnails go to `.data/thumbnails` and are decoded from the smallest mip that covers the icon size, not from the full texture.
-- Cards keep only the paths of their game objects (`Services/GameObjectRef.cs`). A loaded `UObject` keeps its whole package alive, raw bytes and imported packages included; holding them directly made the app keep about 2 GB after startup. Do not store `UObject`s in long-lived lists: store a path and load on demand.
+- Cards keep only the paths of their game objects (`Infrastructure/Game/GameObjectRef.cs`). A loaded `UObject` keeps its whole package alive, raw bytes and imported packages included; holding them directly made the app keep about 2 GB after startup. Do not store `UObject`s in long-lived lists: store a path and load on demand.
 - Only the cards on screen and about one screen ahead hold their art (`AssetsPage.Virtualization.cs`); hidden categories release it.
 
 ## Add-on

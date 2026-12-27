@@ -7,8 +7,12 @@ namespace ValorantPorting.Infrastructure;
 /// <summary>Where the app keeps its files, under %AppData%\ValorantPorting.</summary>
 public static class AppFolders
 {
-    public static readonly DirectoryInfo Root =
-        new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ValorantPorting"));
+    /// <summary>Replaces the root folder when set, so tests never read or write the user's files.</summary>
+    public const string RootVariable = "VALORANT_PORTING_HOME";
+
+    public static readonly DirectoryInfo Root = new(Environment.GetEnvironmentVariable(RootVariable) is { Length: > 0 } root
+        ? Path.GetFullPath(root)
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ValorantPorting"));
 
     /// <summary>Exported game files, referenced by the Blender scenes that imported them.</summary>
     public static readonly DirectoryInfo Assets = new(Path.Combine(Root.FullName, "Assets"));

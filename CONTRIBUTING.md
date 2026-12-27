@@ -26,6 +26,6 @@ Bug reports and feature requests use the issue forms, and pull requests start fr
 
 ## After a Valorant patch
 
-- **Mappings**: downloaded automatically. At startup the app reads the installed game version and downloads the matching `.usmap` from valorant-api.com into `%APPDATA%\ValorantPorting\Mappings`. If that fails, place `<version>.usmap` there manually (for example `release-13.11.usmap`).
-- **AES keys**: the app ships no key. Users enter the main key during setup or in Settings; it is saved in `AesResponse.MainKey`, and `GameSession.InitializeKeys` stops with a message if it is missing or rejected. Never commit a key: the leak check rejects it.
+- **Mappings**: downloaded automatically. At startup the app reads the installed game version (in Online mode, the live release) and downloads the matching `.usmap` from valorant-api.com into `%APPDATA%\ValorantPorting\Mappings`. If that fails, place `<version>.usmap` there manually (for example `release-13.11.usmap`).
+- **AES keys**: release builds compile the main key in ([Game AES key](docs/developer/building.md#game-aes-key)); builds without it ask for it during setup. A key entered in Settings is saved in `AesResponse.MainKey` and overrides the built-in one (`Services/GameKey.cs`), and `GameSession.InitializeKeys` stops with a message if no key opens the files. When the game changes its key, update `valorant-aes.key` and publish a new build. Never commit a key: the leak check rejects it.
 - **Engine version**: `GameSession.Version` uses `EGame.GAME_Valorant`.

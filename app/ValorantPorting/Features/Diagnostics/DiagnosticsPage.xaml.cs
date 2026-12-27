@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -226,9 +226,9 @@ public partial class DiagnosticsPage : UserControl
             text.AppendLine($"Streamed release: {streamed.Release.ManifestId:X16}  ·  {streamed.Statistics}");
         text.AppendLine($"Blender installations: {VM.Blender.Installations.Count}");
         text.AppendLine();
-        text.AppendLine($"[Queue] running={VM.QueueRunning} busy={VM.IsBusy}");
-        foreach (var job in VM.Jobs) text.AppendLine($"{job.State,-9}  {job.Name}  ·  {job.Status}");
-        foreach (var job in VM.DirectExports) text.AppendLine($"{job.State,-9}  {job.Name}  ·  {job.Status}  (direct)");
+        text.AppendLine($"[Queue] running={VM.Queue.QueueRunning} busy={VM.Queue.IsBusy}");
+        foreach (var job in VM.Queue.Jobs) text.AppendLine($"{job.State,-9}  {job.Name}  ·  {job.Status}");
+        foreach (var job in VM.Queue.DirectExports) text.AppendLine($"{job.State,-9}  {job.Name}  ·  {job.Status}  (direct)");
         return text.ToString();
     }
 
