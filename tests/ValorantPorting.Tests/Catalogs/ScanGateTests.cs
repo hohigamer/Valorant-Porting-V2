@@ -60,18 +60,20 @@ public sealed class ScanGateTests
     {
         var gate = new ScanGate();
         gate.Pause();
-        var caller = Environment.CurrentManagedThreadId;
         var worker = Task.Run(async () =>
         {
             await gate.WaitAsync();
             return Environment.CurrentManagedThreadId;
         });
-        while (!gate.IsPaused) await Task.Yield();
         await Task.Delay(50);
 
+        // The unpausing thread stays busy until the worker resumes, so the pool cannot hand it the worker by chance:
+        // the worker only runs on it if Unpause ran the continuation inline.
+        var unpauser = Environment.CurrentManagedThreadId;
         gate.Unpause();
+        Assert.True(worker.Wait(TimeSpan.FromSeconds(5)));
 
-        Assert.NotEqual(caller, await worker.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.NotEqual(unpauser, worker.Result);
     }
 
     [Fact]
