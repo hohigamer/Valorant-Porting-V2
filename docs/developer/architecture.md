@@ -84,7 +84,7 @@ ValorantPorting (WPF)  ->  ValorantPorting.Infrastructure  ->  ValorantPorting.C
 | Theme and shared page styles | `Resources/Theme.xaml`, `Resources/Pages.xaml`, `Resources/ColorOverrides.xaml` |
 | Built-in AES key | `Services/GameKey.cs` (kept in `ValorantPorting.dll`, see [Building](building.md)) |
 
-**Composition.** `App.OnStartup` loads `AppSettings`, then builds the window by hand: `new MainView(new MainViewModel(settings, new BlenderAddonInstaller(...)))`. Every dependency arrives through a constructor; there is no container, no service locator and no static app state. `MainViewModel.UseGame` creates the `GameSession`'s `AssetExporter` when the game files open. Logging and localization stay static because they are stateless lookups, like Serilog's `Log`.
+**Composition.** `App.OnStartup` loads `AppSettings`, then builds the window by hand: `new MainView(new MainViewModel(settings, new BlenderAddonInstaller(...)))`. Every dependency arrives through a constructor; there is no container and no service locator. `MainViewModel.UseGame` creates the `GameSession`'s `AssetExporter` when the game files open. Logging and localization are the two static exceptions, used from everywhere like Serilog's `Log`. `LocalizationManager` is not stateless: it holds the active language (`ActiveLanguage`, set only by `Apply`), sets the thread culture, and raises the static `LanguageChanged` event so text set from code can be refreshed; its translation tables are read-only and loaded on first use. `AppUtils/UiLanguage.cs` is the only caller of `Apply` in the app, and also copies every text into the application resources bound by XAML. Subscribers to `LanguageChanged` live as long as the window, except `FilesViewModel`, which unsubscribes when disposed. Tests that switch the language must restore English.
 
 **Shell and pages.** `MainView` keeps what belongs to the whole window: chrome, navigation rail, page transitions (`MainView.Transitions.cs`), window placement and the exports folder watcher (`MainView.Workspace.cs`), the window-wide keys and the two overlays that dim the whole window, QuickLook and the shortcut sheet (`MainView.Shortcuts.cs`). Each page is a `UserControl` in `Features/`: Home, Help, Assets, Studio, Files, Queue, Blender, Settings, Diagnostics. A page inherits `MainViewModel` as its `DataContext` and wires itself up the first time it receives it. Controls used by a single page live next to it (for example `Features/Assets/PropBrowser`, `Features/Home/HomeLinks`).
 
@@ -93,7 +93,7 @@ Large pages are split into partial files by responsibility:
 - `AssetsPage`: Categories, Filters, Search, Sort, Virtualization, Preview, Selection, Keyboard.
 - `StudioPage`: Variants, Parts, Mesh, Textures, Render, Camera, Toolbar.
 
-**View models.** `SettingsViewModel`, `BlenderViewModel`, `FilesViewModel` (index of exported files) and `ExportQueueViewModel` (queue, direct exports, delivery to each Blender target and import tracking) sit with their pages and do not reference `MainViewModel`, which exposes them as `Settings`, `Blender`, `Files` and `Queue`. The queue receives the job preparation as a delegate, since only the window owns the game files. `MainViewModel` keeps the state shared by the Assets and Studio pages, split by concern:
+**View models.** `SettingsViewModel`, `BlenderViewModel`, `FilesViewModel` (index of exported files, see below) and `ExportQueueViewModel` (queue, direct exports, delivery to each Blender target and import tracking) sit with their pages and do not reference `MainViewModel`, which exposes them as `Settings`, `Blender`, `Files` and `Queue`. The queue receives the job preparation as a delegate, since only the window owns the game files. `MainViewModel` keeps the state shared by the Assets and Studio pages, split by concern:
 
 | Partial | Concern |
 |---|---|
@@ -103,6 +103,8 @@ Large pages are split into partial files by responsibility:
 | `.Preview.cs` | Selected asset, chromas, levels, card artworks, PNG export |
 | `.Library.cs` | Starred and recent assets, presets (`Library.cs` persists them in `workspace.json`) |
 | `.Jobs.cs` | Turning an asset, a prop or an animation into a `WorkItem` |
+
+**Files page.** `FilesViewModel` lists the exports folder and keeps the list current without reading the disk on every tick. A `FileSystemWatcher` only marks the index stale (`_dirty`); `MainView.Workspace.cs` starts watching once the window is ready and runs a 12 s timer that calls `RefreshIfChanged` while the Files page is open, so a hidden page costs nothing. The folder may not exist yet: watching starts after the first read that finds it. A failed read keeps the index stale so the next tick retries, and logs the error once until a read succeeds. An unreadable root fails the read instead of showing an empty list (subfolders that cannot be read are skipped). If the watcher reports an error other than a buffer overflow, it is rebuilt on the next tick. The window disposes the view model when it closes.
 
 Pages never call each other. When one needs another (Assets opens an asset in Studio, the Queue opens Diagnostics), it raises a request on `MainViewModel` (`InspectAsset`, `RequestDiagnostics`, `InspectTexture`, `RequestReloadCollection`) that the target page subscribes to.
 
@@ -116,6 +118,21 @@ While the splash is still shown, `Services/AssetPreloader.cs` loads every asset 
 - Thumbnails go to `.data/thumbnails` and are decoded from the smallest mip that covers the icon size, not from the full texture.
 - Cards keep only the paths of their game objects (`Infrastructure/Game/GameObjectRef.cs`). A loaded `UObject` keeps its whole package alive, raw bytes and imported packages included; holding them directly made the app keep about 2 GB after startup. Do not store `UObject`s in long-lived lists: store a path and load on demand.
 - Only the cards on screen and about one screen ahead hold their art (`AssetsPage.Virtualization.cs`); hidden categories release it.
+
+### Integrity and recovery
+
+What the app does when something goes wrong on disk or on the network:
+
+| Area | Mechanism | Code |
+|---|---|---|
+| Preferences | Saved to a `.tmp` file flushed to disk, then swapped in with `File.Replace`, which keeps the previous save as `.bak`. Loading falls back to `.bak`. A file that cannot be read or parsed is copied aside (`.<id>.unread`, `.<id>.invalid`) before a save replaces it, so nothing is lost silently. Sharing errors (another process holding the file) are retried for about a second. | `Infrastructure/Settings/AppSettings.cs` |
+| Streamed game chunks | Each cached chunk ends with an XXH3 checksum, verified on every read. A damaged, truncated or older-format chunk is deleted and downloaded again, with one warning per session. | `Infrastructure/Streaming/ChunkCache.cs`, `ChunkStore.cs` |
+| Exports | Written to `staging/<id>` in the data folder and moved into the exports folder only once the export finished, so a cancelled or failed export publishes nothing and a published file is never half written. A target held by another reader (Blender, another export) is retried. The staging folder is deleted afterwards, and `AutoTrim` removes any that could not be. | `Core/Export/ExportFiles.cs` |
+| Category scans and collection loads | `RunOnce` shares one load between callers but does not keep a failed or cancelled one: the next call starts it again. | `Infrastructure/Catalogs/RunOnce.cs` |
+| Files page | Retries a failed read on the next tick and rebuilds a lost watcher (see above). | `Features/Files/FilesViewModel.cs` |
+| Blender import tracking | After a short silence the queue only keeps waiting while the receiver's own process is still alive, checked by the registered PID. A crashed Blender is given up on at once, even when another Blender stays open, instead of holding the queue for up to half an hour. | `Infrastructure/Blender/BlenderService.cs` (`IsRunning`), `Features/Queue/ExportQueueViewModel.cs` |
+
+The tests for each are listed in [Testing](testing.md).
 
 ## Add-on
 

@@ -46,7 +46,7 @@ public static class GameKey
         settings.AesResponse ??= new AesResponse();
         if (IsBundled && string.IsNullOrWhiteSpace(key))
         {
-            settings.AesResponse.MainKey = null!;
+            settings.AesResponse.MainKey = null;
             return;
         }
         settings.AesResponse.MainKey = Normalize(key) ?? throw new ArgumentException("Not an AES-256 key", nameof(key));

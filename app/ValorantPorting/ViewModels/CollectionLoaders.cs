@@ -43,8 +43,7 @@ public sealed class CollectionLoaders
 /// <summary>Fills one category list with the cards of its scan, on the UI thread and at background priority.</summary>
 public sealed class CollectionLoader(MainViewModel main, CosmeticScanner scanner, ObservableCollection<AssetSelectorItem> target)
 {
-    private readonly object _lock = new();
-    private Task? _load;
+    private readonly RunOnce _load = new();
 
     public CosmeticScanner Scanner { get; } = scanner;
     public ObservableCollection<AssetSelectorItem> TargetCollection { get; } = target;
@@ -53,15 +52,16 @@ public sealed class CollectionLoader(MainViewModel main, CosmeticScanner scanner
     public WorkCounter Progress => Scanner.Progress;
     public bool IsLoaded => Scanner.IsLoaded;
 
-    /// <summary>Loads the category once; later calls wait for the same load.</summary>
+    /// <summary>Loads the category once; later calls wait for the same load, or start it again if it failed.</summary>
     public Task Execute()
     {
-        lock (_lock) return _load ??= Load();
+        // Not remembered: the category loads once the game files are.
+        if (main.Game is not { } game) { AppLog.Warning("Asset handler could not initialize because no game files are loaded."); return Task.CompletedTask; }
+        return _load.Run(() => Load(game));
     }
 
-    private async Task Load()
+    private async Task Load(GameSession game)
     {
-        if (main.Game is not { } game) { AppLog.Warning("Asset handler could not initialize because no game files are loaded."); return; }
         if (Prerequisite is not null) await Prerequisite.Execute();
 
         var props = Scanner.Type == EAssetType.AbilityProp;

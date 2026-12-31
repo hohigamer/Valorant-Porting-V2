@@ -128,6 +128,27 @@ public sealed class ChunkStoreTests : IDisposable
     }
 
     [Fact]
+    public void A_damaged_cached_chunk_is_downloaded_again_and_replaced()
+    {
+        ReadAll(NewStore().Store, Pak);
+        // Chunk 2 keeps its size but one byte changes, like a bad sector would.
+        var file = Path.Combine(_folder.Path, "00", 2UL.ToString("X16"));
+        var bytes = System.IO.File.ReadAllBytes(file);
+        bytes[1234] ^= 0x40;
+        System.IO.File.WriteAllBytes(file, bytes);
+
+        var (store, http) = NewStore();
+
+        Assert.Equal(_pak, ReadAll(store, Pak));
+        Assert.Equal(1, http.Requests);
+        Assert.Equal(1, store.Statistics.DownloadedChunkCount);
+        Assert.Equal(2, store.Statistics.DiskChunkCount);
+        var (later, laterHttp) = NewStore();
+        Assert.Equal(_pak, ReadAll(later, Pak));
+        Assert.Equal(0, laterHttp.Requests);
+    }
+
+    [Fact]
     public void Fetch_caches_a_whole_file()
     {
         var (store, http) = NewStore();

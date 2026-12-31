@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Windows.Controls;
 using ValorantPorting.AppUtils;
@@ -45,7 +46,9 @@ public partial class AssetsPage
         VM.IsCategoryLoading = activeHandler is { IsLoaded: false };
         if (activeHandler is { IsLoaded: false })
         {
-            await activeHandler.Execute();
+            // A failed scan is logged and runs again the next time the tab opens.
+            try { await activeHandler.Execute(); }
+            catch (Exception ex) { AppLog.Error($"Could not load {assetType}: {ex.Message}"); }
             if (VM.CurrentAssetType == assetType) VM.IsCategoryLoading = false;
         }
         ScheduleIcons();

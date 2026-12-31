@@ -26,7 +26,7 @@ public sealed class ChunkCacheTests : IDisposable
 
         var cache = NewCache();
 
-        Assert.True(cache.Contains(0xAB00000000000001));
+        Assert.True(cache.Contains(0xAB00000000000001, data.Length));
         Assert.Equal(data, cache.TryRead(0xAB00000000000001, data.Length));
         var file = Assert.Single(Files());
         Assert.Equal(Path.Combine(_folder.Path, "AB", "AB00000000000001"), file);
@@ -37,7 +37,7 @@ public sealed class ChunkCacheTests : IDisposable
     {
         var cache = NewCache();
 
-        Assert.False(cache.Contains(42));
+        Assert.False(cache.Contains(42, 10));
         Assert.Null(cache.TryRead(42, 10));
     }
 
@@ -49,7 +49,55 @@ public sealed class ChunkCacheTests : IDisposable
 
         Assert.Null(cache.TryRead(7, 101));
         Assert.Empty(Files());
-        Assert.False(cache.Contains(7));
+        Assert.False(cache.Contains(7, 100));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(500)]
+    [InlineData(999)]
+    [InlineData(1003)]
+    public void A_damaged_chunk_of_the_right_size_is_discarded(int position)
+    {
+        NewCache().Write(9, Data(1000));
+        var file = Assert.Single(Files());
+        var bytes = File.ReadAllBytes(file);
+        bytes[position] ^= 0x01;
+        File.WriteAllBytes(file, bytes);
+        var cache = NewCache();
+
+        Assert.True(cache.Contains(9, 1000));
+        Assert.Null(cache.TryRead(9, 1000));
+        Assert.Empty(Files());
+        Assert.Equal(1, cache.DamagedCount);
+
+        cache.Write(9, Data(1000));
+        Assert.Equal(Data(1000), cache.TryRead(9, 1000));
+    }
+
+    [Fact]
+    public void A_zeroed_chunk_left_by_a_power_loss_is_discarded()
+    {
+        NewCache().Write(9, Data(1000));
+        var file = Assert.Single(Files());
+        File.WriteAllBytes(file, new byte[new FileInfo(file).Length]);
+
+        Assert.Null(NewCache().TryRead(9, 1000));
+        Assert.Empty(Files());
+    }
+
+    [Fact]
+    public void A_chunk_cached_without_checksum_by_an_earlier_build_is_downloaded_again()
+    {
+        var file = Path.Combine(_folder.Path, "00", 9UL.ToString("X16"));
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllBytes(file, Data(1000));
+        var cache = NewCache();
+
+        Assert.False(cache.Contains(9, 1000));
+        Assert.Null(cache.TryRead(9, 1000));
+        Assert.Empty(Files());
+        Assert.Equal(0, cache.DamagedCount);
     }
 
     [Fact]
@@ -76,7 +124,7 @@ public sealed class ChunkCacheTests : IDisposable
     }
 
     [Fact]
-    public void Reads_while_writing_only_see_complete_chunks()
+    public async Task Reads_while_writing_only_see_complete_chunks()
     {
         var data = Data(1 << 20);
         var writer = Task.Run(() =>
@@ -92,7 +140,7 @@ public sealed class ChunkCacheTests : IDisposable
                         Assert.Equal(data, read);
         });
 
-        Task.WaitAll(writer, reader);
+        await Task.WhenAll(writer, reader);
         Assert.Equal(40, Files().Length);
     }
 
@@ -113,7 +161,7 @@ public sealed class ChunkCacheTests : IDisposable
         var (files, bytes) = cache.Trim();
 
         Assert.Equal(2, files);
-        Assert.Equal(150, bytes);
+        Assert.Equal(50 + 100 + sizeof(ulong), bytes);
         Assert.False(File.Exists(expired));
         Assert.False(File.Exists(abandoned));
         Assert.True(File.Exists(writing));
@@ -141,11 +189,11 @@ public sealed class ChunkCacheTests : IDisposable
         cache.Write(1, Data(100));
         cache.Write(0xFF00000000000000, Data(300));
 
-        Assert.Equal(400, cache.MeasureBytes());
+        Assert.Equal(400 + 2 * sizeof(ulong), cache.MeasureBytes());
         cache.Clear();
 
         Assert.Equal(0, cache.MeasureBytes());
-        Assert.False(cache.Contains(1));
+        Assert.False(cache.Contains(1, 100));
         Assert.Null(cache.TryRead(1, 100));
     }
 }

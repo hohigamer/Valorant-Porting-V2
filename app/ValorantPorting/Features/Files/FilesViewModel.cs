@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.IO.Enumeration;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -17,6 +19,10 @@ public sealed partial class FilesViewModel : ObservableObject, IDisposable
     private FileSystemWatcher? _watcher;
     // Set by the watcher and cleared once the list has been read again from disk.
     private volatile bool _dirty = true;
+    // Logged once per failure streak: a folder that stays unreadable is retried on every tick.
+    private bool _failing;
+    // Set when the watcher stopped for good (the folder was deleted, the drive went away): it is rebuilt on the next tick.
+    private volatile bool _watcherLost;
 
     public FilesViewModel(string root)
     {
@@ -50,15 +56,30 @@ public sealed partial class FilesViewModel : ObservableObject, IDisposable
             watcher.Created += changed;
             watcher.Deleted += changed;
             watcher.Renamed += (_, _) => _dirty = true;
-            watcher.Error += (_, _) => _dirty = true;
+            watcher.Error += (_, e) =>
+            {
+                _dirty = true;
+                // An overflow only drops events; the watcher keeps running.
+                if (e.GetException() is not InternalBufferOverflowException) _watcherLost = true;
+            };
             watcher.EnableRaisingEvents = true;
             _watcher = watcher;
         }
         catch (Exception ex) when (ex is IOException or ArgumentException) { Log.Warning(ex, "File monitoring unavailable"); }
     }
 
-    /// <summary>Reads the folder again if it changed since the last read.</summary>
-    public Task RefreshIfChanged() => _dirty && !RefreshCommand.IsRunning ? RefreshCommand.ExecuteAsync(null) : Task.CompletedTask;
+    /// <summary>Reads the folder again if it changed since the last read, or if it appeared since and is not watched yet.</summary>
+    public Task RefreshIfChanged()
+    {
+        if (_watcherLost)
+        {
+            _watcherLost = false;
+            _watcher?.Dispose();
+            _watcher = null;
+        }
+        if (_watcher == null && Directory.Exists(_root)) _dirty = true;
+        return _dirty && !RefreshCommand.IsRunning ? RefreshCommand.ExecuteAsync(null) : Task.CompletedTask;
+    }
 
     [RelayCommand]
     private async Task Refresh()
@@ -67,17 +88,37 @@ public sealed partial class FilesViewModel : ObservableObject, IDisposable
         try
         {
             Show(await Task.Run(() => Directory.Exists(_root)
-                ? Directory.EnumerateFiles(_root, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
-                    .Select(path => new FileInfo(path)).OrderByDescending(file => file.LastWriteTimeUtc)
-                    .Select(file => new ExportFileItem(file.Name, Path.GetRelativePath(_root, file.FullName).Replace('\\', '/'),
-                        file.FullName, file.Length, file.LastWriteTime)).ToArray()
+                ? List().OrderByDescending(file => file.Modified).ToArray()
                 : Array.Empty<ExportFileItem>()));
             Watch();
+            _failing = false;
         }
         catch (Exception ex)
         {
-            AppLog.Error($"Could not list exported files: {ex.Message}");
+            // Read again on the next tick instead of waiting for another change on disk.
+            _dirty = true;
+            if (!_failing) AppLog.Error($"Could not list exported files: {ex.Message}");
+            _failing = true;
         }
+    }
+
+    // Name, size and date come from the directory listing itself, so a file deleted meanwhile (an export
+    // replacing it) cannot make the read fail halfway. Inaccessible subfolders are skipped, but an unreadable
+    // root must fail the read rather than look like an empty folder.
+    private IEnumerable<ExportFileItem> List()
+    {
+        _ = Directory.EnumerateFileSystemEntries(_root).Any();
+        return new FileSystemEnumerable<ExportFileItem>(_root,
+            (ref FileSystemEntry entry) =>
+            {
+                var path = entry.ToFullPath();
+                return new ExportFileItem(entry.FileName.ToString(), Path.GetRelativePath(_root, path).Replace('\\', '/'),
+                    path, entry.Length, entry.LastWriteTimeUtc.LocalDateTime);
+            },
+            new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
+        {
+            ShouldIncludePredicate = (ref FileSystemEntry entry) => !entry.IsDirectory
+        };
     }
 
     /// <summary>Replaces the index, keeping the filters and the selected file when it is still listed.</summary>

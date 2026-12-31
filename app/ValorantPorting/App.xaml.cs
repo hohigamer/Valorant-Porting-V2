@@ -154,7 +154,9 @@ public partial class App
     {
         base.OnExit(e);
         if (!_primary) return;
-        _settings?.Save();
+        // A failed save keeps the previous file; the app must still release its instance and flush the log.
+        try { _settings?.Save(); }
+        catch (Exception ex) { Log.Error(ex, "Preferences could not be saved on exit"); }
         _instance?.ReleaseMutex();
         _instance?.Dispose();
         Log.CloseAndFlush();

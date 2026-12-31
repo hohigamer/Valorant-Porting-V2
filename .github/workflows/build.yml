@@ -17,11 +17,11 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
 
@@ -47,7 +47,7 @@ jobs:
         shell: pwsh
         run: ./tools/build.ps1
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ValorantPorting
           if-no-files-found: error
@@ -67,6 +67,9 @@ jobs:
       matrix:
         # Checksums from https://download.blender.org/release/BlenderX.Y/blender-<version>.sha256
         include:
+          # The oldest supported version, and the only one that installs the add-on the legacy way.
+          - version: "4.0.2"
+            sha256: "bddb7ab6880bbb80297b93731506a48bbebdce214ee5edd17dbef8380daecded"
           - version: "4.2.23"
             sha256: "82e791475779a7342424a480bdde9a20b43710da9264c60346125aa16cd910cb"
           - version: "4.5.18"
@@ -79,14 +82,14 @@ jobs:
             audit: true
     name: blender (${{ matrix.version }})
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ValorantPorting
           path: dist
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/blender-${{ matrix.version }}.zip
           key: blender-${{ matrix.version }}-${{ matrix.sha256 }}
@@ -123,8 +126,8 @@ jobs:
               Write-Host "::endgroup::"
           }
 
-      - name: Install the packaged add-on as an extension
-        run: python tests/blender/check_extension.py "$env:BLENDER"
+      - name: Install the packaged add-on and rig
+        run: python tests/blender/check_install.py "$env:BLENDER"
 
       - name: Audit shipped .blend files
         if: matrix.audit

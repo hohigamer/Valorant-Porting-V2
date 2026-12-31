@@ -84,22 +84,31 @@ public sealed class ExportFiles(IGameFiles game, ExportPaths paths)
         }
     }
 
-    // Publish complete files only. A cancelled session never exposes its partial writes.
-    internal async Task<IReadOnlyList<ExportResult>> RunStaged(ExportSession session, ExportOptions options,
-        IProgress<ExportProgress>? progress, CancellationToken token)
+    internal Task<IReadOnlyList<ExportResult>> RunStaged(ExportSession session, ExportOptions options,
+        IProgress<ExportProgress>? progress, CancellationToken token) =>
+        RunStaged((staging, ct) => session.RunAsync(staging, options, progress, ct), options.Equals(ExportOptions), token);
+
+    /// <summary>
+    ///     Runs <paramref name="export" /> in a private staging folder, then moves its files into the assets folder.
+    ///     Files are published complete or not at all: a cancelled or failed export leaves the assets as they were,
+    ///     and each published file replaces the previous one in a single step. With <paramref name="requireSuccess" />,
+    ///     one failed object fails the whole export.
+    /// </summary>
+    internal async Task<IReadOnlyList<ExportResult>> RunStaged(
+        Func<string, CancellationToken, Task<IReadOnlyList<ExportResult>>> export, bool requireSuccess, CancellationToken token)
     {
         var staging = Directory.CreateDirectory(Path.Combine(paths.DataFolder.FullName, "staging", Guid.NewGuid().ToString("N")));
         try
         {
-            var results = await session.RunAsync(staging.FullName, options, progress, token);
+            var results = await export(staging.FullName, token);
             token.ThrowIfCancellationRequested();
-            if (options.Equals(ExportOptions) && results.Any(r => !r.Success))
+            if (requireSuccess && results.Any(r => !r.Success))
                 throw new IOException(results.First(r => !r.Success).Error?.Message ?? "Export failed");
             foreach (var file in staging.EnumerateFiles("*", SearchOption.AllDirectories))
             {
                 var target = Path.Combine(paths.AssetsFolder.FullName, Path.GetRelativePath(staging.FullName, file.FullName));
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                file.MoveTo(target, true);
+                Publish(file, target);
             }
             return results.Select(result => result with
             {
@@ -109,10 +118,32 @@ public sealed class ExportFiles(IGameFiles game, ExportPaths paths)
         }
         finally
         {
+            // A cleanup failure must not hide the export's own error; AutoTrim removes what remains later.
             try { staging.Delete(true); }
-            catch (IOException ex) { AppLog.Warning(ex.Message); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Warning(ex.Message); }
         }
     }
+
+    // Blender reading an earlier export, or another export publishing the same texture, holds the target briefly.
+    private static void Publish(FileInfo file, string target)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                file.MoveTo(target, true);
+                return;
+            }
+            // Replacing a file another program opened without delete sharing is refused as access denied.
+            catch (Exception ex) when (attempt < 20 && File.Exists(target)
+                                       && ex is IOException { HResult: SharingViolation or LockViolation } or UnauthorizedAccessException)
+            {
+                Thread.Sleep(50);
+            }
+        }
+    }
+
+    private const int SharingViolation = unchecked((int) 0x80070020), LockViolation = unchecked((int) 0x80070021);
 
     private void Export(UObject obj, string[] extensions)
     {

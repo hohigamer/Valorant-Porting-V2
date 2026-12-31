@@ -153,7 +153,7 @@ internal sealed class ChunkStore : IDisposable
         for (var i = first; i <= last; i++)
         {
             var chunk = chunks[i];
-            if (_memory.Contains(chunk.Id) || _pending.ContainsKey(chunk.Id) || _disk.Contains(chunk.Id)
+            if (_memory.Contains(chunk.Id) || _pending.ContainsKey(chunk.Id) || _disk.Contains(chunk.Id, chunk.UncompressedSize)
                 || run.Exists(other => other.Id == chunk.Id))
                 continue;
             if (run.Count > 0 && !Extends(run, chunk)) Flush();

@@ -11,7 +11,7 @@ namespace ValorantPorting.Views.Controls;
 
 public partial class StyleSelector
 {
-    public UObject OptionUsed;
+
 
     public StyleSelector(UObject[] options, UObject[] actualObjects)
     {

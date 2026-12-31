@@ -5,7 +5,7 @@
 - Windows 10 or 11, x64
 - [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64)
 - [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) (x64)
-- [Blender](https://www.blender.org/download/) 4.0 to 5.3 (4.1 or newer for maps). Newer versions may work but have not been tested.
+- [Blender](https://www.blender.org/download/) 4.0 to 5.3. Newer versions may work but have not been tested.
 - Valorant installed through the Riot Client, or an internet connection to use the Online game source
 
 ## Game files

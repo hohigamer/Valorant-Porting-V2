@@ -201,9 +201,10 @@ public class SettingsViewModel(AppSettings settings) : ObservableObject
         var previousAppLanguage = settings.AppLanguage;
         var previousAccentColor = settings.AccentColor;
         var previousAutoCheck = settings.AutoCheckUpdates;
+        var previousRig = (settings.CharacterRig, settings.BoneSize, settings.ImportAgentTools, settings.ImportAnimations, settings.AnimationFolder);
         var previousKey = settings.AesResponse?.MainKey;
         Services.GameKey.Store(settings, GameKey);
-        GameKey = settings.AesResponse!.MainKey ?? string.Empty;
+        GameKey = settings.AesResponse?.MainKey ?? string.Empty;
         settings.GameSource = GameSource;
         settings.ArchivePath = ArchivePath;
         settings.Language = Language;
@@ -224,14 +225,15 @@ public class SettingsViewModel(AppSettings settings) : ObservableObject
             settings.AppLanguage = previousAppLanguage;
             settings.AccentColor = previousAccentColor;
             settings.AutoCheckUpdates = previousAutoCheck;
-            settings.AesResponse!.MainKey = previousKey;
-            UiLanguage.Apply(previousAppLanguage);
+            (settings.CharacterRig, settings.BoneSize, settings.ImportAgentTools, settings.ImportAnimations, settings.AnimationFolder) = previousRig;
+            if (settings.AesResponse is not null) settings.AesResponse.MainKey = previousKey;
             throw;
         }
         finally
         {
+            // The page still shows the edited values after a failed save, so their preview stays applied.
             UiLanguage.Apply(AppLanguage);
-            Appearance.Apply(settings.AccentColor);
+            Appearance.Apply(AccentColor);
             NotifyState();
         }
     }

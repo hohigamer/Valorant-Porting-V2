@@ -54,7 +54,7 @@ public static class PropPreview
             foreach (var t in m.TextureParameterValues)
             {
                 if (textures.ContainsKey(t.Name)) continue;
-                if (t.ParameterValue?.TryLoad(out UTexture2D image) == true) textures[t.Name] = image;
+                if (t.ParameterValue is { } value && value.TryLoad<UTexture2D>(out var image)) textures[t.Name] = image;
             }
             foreach (var v in m.VectorParameterValues)
                 if (v.Name is "DiffuseColor" or "BaseColor" or "Base Color" or "Layer A Tint" or "Tint")
@@ -115,7 +115,7 @@ public static class PropPreview
 
     public static Model3DGroup Build(UStaticMesh mesh, Detail detail, CancellationToken token)
     {
-        if (!mesh.TryConvert(out var model, EMeshQuality.Highest) || model.LODs.Count == 0)
+        if (!MeshDtos.TryConvert(mesh, EMeshQuality.Highest, out var model) || model.LODs.Count == 0)
             throw new InvalidDataException(LocalizationManager.Get("ErrNoLod"));
         var lod = model.LODs[0];
         var result = new Model3DGroup();

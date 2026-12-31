@@ -27,7 +27,7 @@ Valorant Porting is an independent community tool. It is not made, endorsed or s
 - Pick a variant and a skin level and send it to Blender with its materials, or queue several exports
 - Check a model and its textures in the 3D preview before exporting it
 - Listen to the game's sounds and export them as WAV files
-- Import full maps through USD (Blender 4.1 or newer)
+- Import full maps through USD
 - Rig characters with a Normal (FK) or Tasty (IK/FK) rig
 - Install and update the add-on for one or several Blender versions from the app
 

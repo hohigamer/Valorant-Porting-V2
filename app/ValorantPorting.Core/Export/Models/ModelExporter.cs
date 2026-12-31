@@ -53,17 +53,17 @@ public sealed partial class ModelExporter(IGameFiles game, ExportFiles files, Fu
     public int Mesh(USkeletalMesh? skeletalMesh, List<ExportPart> exportParts)
     {
         if (skeletalMesh is null) return -1;
-        if (!skeletalMesh.TryConvert(out var convertedMesh, EMeshQuality.Highest)) return -1;
+        if (!MeshDtos.TryConvert(skeletalMesh, EMeshQuality.Highest, out var convertedMesh)) return -1;
         if (convertedMesh.LODs.Count <= 0) return -1;
 
         var sections = convertedMesh.LODs[0].Sections;
         var exportPart = new ExportPart
         {
             SectionMaterials = sections.Select(section => section.MaterialIndex).ToArray(),
-            MeshMaterials = skeletalMesh.SkeletalMaterials.Select(slot => slot.MaterialInterface?.Name ?? "").ToArray()
+            MeshMaterials = skeletalMesh.SkeletalMaterials.Select(slot => slot.MaterialInterface?.Name ?? "").ToArray(),
+            MeshPath = skeletalMesh.GetPathName(),
+            MeshName = skeletalMesh.Name + "_LOD0.ao"
         };
-        exportPart.MeshPath = skeletalMesh.GetPathName();
-        exportPart.MeshName = skeletalMesh.Name + "_LOD0.ao";
         files.Save(skeletalMesh);
 
         for (var idx = 0; idx < sections.Length; idx++)
@@ -98,16 +98,16 @@ public sealed partial class ModelExporter(IGameFiles game, ExportFiles files, Fu
     public int SMesh(UStaticMesh? staticMesh, List<ExportPart> exportParts)
     {
         if (staticMesh is null) return -1;
-        if (!staticMesh.TryConvert(out var convertedMesh, EMeshQuality.Highest)) return -1;
+        if (!MeshDtos.TryConvert(staticMesh, EMeshQuality.Highest, out var convertedMesh)) return -1;
         if (convertedMesh.LODs.Count <= 0) return -1;
         var sections = convertedMesh.LODs[0].Sections;
         var exportPart = new ExportPart
         {
             SectionMaterials = sections.Select(section => section.MaterialIndex).ToArray(),
-            MeshMaterials = staticMesh.StaticMaterials.Select(slot => slot.MaterialInterface?.Name ?? "").ToArray()
+            MeshMaterials = staticMesh.StaticMaterials.Select(slot => slot.MaterialInterface?.Name ?? "").ToArray(),
+            MeshPath = staticMesh.GetPathName(),
+            MeshName = staticMesh.Name + "_LOD0.mo"
         };
-        exportPart.MeshPath = staticMesh.GetPathName();
-        exportPart.MeshName = staticMesh.Name + "_LOD0.mo";
         files.Save(staticMesh);
 
         for (var idx = 0; idx < sections.Length; idx++)
@@ -235,7 +235,7 @@ public sealed partial class ModelExporter(IGameFiles game, ExportFiles files, Fu
         foreach (var parameter in materialInstance.TextureParameterValues)
         {
             if (parameter == null) continue;
-            if (parameter.ParameterValue?.TryLoad(out UTexture2D texture) != true) continue;
+            if (parameter.ParameterValue is not { } value || !value.TryLoad<UTexture2D>(out var texture)) continue;
             var name = parameter.ParameterInfo.Name.PlainText;
             if (IsOverlay(name, texture.Name, decals)) continue;
             var path = texture.GetPathName();
@@ -259,7 +259,7 @@ public sealed partial class ModelExporter(IGameFiles game, ExportFiles files, Fu
             if (parameter == null) continue;
             if (parameter.ParameterValue is null) continue;
             if (vectors.Any(x => x.Name.Equals(parameter.Name))) continue;
-            vectors.Add(new VectorParameter(parameter.ParameterInfo.Name.PlainText, parameter.ParameterValue.Value));
+            vectors.Add(new VectorParameter(parameter.ParameterInfo?.Name.PlainText ?? parameter.Name, parameter.ParameterValue.Value));
         }
 
         if (materialInstance.Parent?.Load() is UMaterialInstanceConstant parent)

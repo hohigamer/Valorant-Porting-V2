@@ -17,6 +17,8 @@
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
         <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
         <PackageReference Include="Serilog" Version="4.4.2" />
+        <!-- Already shipped with CUE4Parse; referenced for the chunk cache checksums. -->
+        <PackageReference Include="System.IO.Hashing" Version="10.0.8" />
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="..\ValorantPorting.Core\ValorantPorting.Core.csproj" />

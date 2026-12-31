@@ -10,7 +10,7 @@ public class BlenderExportSettings
     public int BoneSize = 100;
     public bool ImportAgentTools;
     public bool ImportAnimations;
-    public string AnimationFolder;
+    public string? AnimationFolder;
     public bool DraftGeometry, GeometryOnly, RefreshLinked;
     public int TextureLimit;
     public string? LinkKey;

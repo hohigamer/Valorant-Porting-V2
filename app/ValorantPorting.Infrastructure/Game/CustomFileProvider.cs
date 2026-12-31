@@ -21,25 +21,19 @@ namespace ValorantPorting.Infrastructure.Game;
 /// </summary>
 public abstract class CustomFileProvider : AbstractVfsFileProvider
 {
-    private readonly List<DirectoryInfo> _extraDirectories = new();
     private readonly SearchOption _searchOption;
-    private DirectoryInfo _workingDirectory;
+    // Null for streamed files, which have no local folder.
+    private readonly DirectoryInfo? _workingDirectory;
     private readonly bool _isCaseInsensitive;
 
-    public CustomFileProvider(bool isCaseInsensitive = false, VersionContainer versions = null) : base(
+    public CustomFileProvider(bool isCaseInsensitive = false, VersionContainer? versions = null) : base(
         versions, isCaseInsensitive ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
     {
         _isCaseInsensitive = isCaseInsensitive;
     }
 
-    public CustomFileProvider(string directory, SearchOption searchOption, bool isCaseInsensitive = false,
-        VersionContainer versions = null)
-        : this(new DirectoryInfo(directory), searchOption, isCaseInsensitive, versions)
-    {
-    }
-
     public CustomFileProvider(DirectoryInfo directory, SearchOption searchOption, bool isCaseInsensitive = false,
-        VersionContainer versions = null)
+        VersionContainer? versions = null)
         : base(versions, isCaseInsensitive ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
     {
         _isCaseInsensitive = isCaseInsensitive;
@@ -47,38 +41,21 @@ public abstract class CustomFileProvider : AbstractVfsFileProvider
         _searchOption = searchOption;
     }
 
-    public CustomFileProvider(DirectoryInfo mainDirectory, List<DirectoryInfo> extraDirectories,
-        SearchOption searchOption, bool isCaseInsensitive = false, VersionContainer versions = null)
-        : base(versions, isCaseInsensitive ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
-    {
-        _isCaseInsensitive = isCaseInsensitive;
-        _workingDirectory = mainDirectory;
-        _extraDirectories = extraDirectories;
-        _searchOption = searchOption;
-    }
-
-
     /// <summary>
     ///     Initialize all local files in the directory
     /// </summary>
     /// <exception cref="ArgumentException">Caused by having a not valid working directory</exception>
     public void InitializeLocal()
     {
-        if (!_workingDirectory.Exists)
+        if (_workingDirectory is not { Exists: true })
             throw new ArgumentException("Given directory must exist", nameof(_workingDirectory));
 
         IterateFiles(_workingDirectory, _searchOption);
-        foreach (var dir in _extraDirectories) IterateFiles(dir, _searchOption);
-    }
-
-    public void InitializeRawFiles(DirectoryInfo info)
-    {
-        Files.AddFiles(IterateFiles(info, _searchOption));
     }
 
     public override void Initialize()
     {
-        Initialize(string.Empty, null, null);
+        Initialize(string.Empty);
     }
 
     /// <summary>
@@ -87,8 +64,8 @@ public abstract class CustomFileProvider : AbstractVfsFileProvider
     /// <param name="file">Name of file</param>
     /// <param name="stream">Stream containing either a single pak file, or utoc/ucas combination</param>
     /// <param name="openContainerStreamFunc">Used to initialize another file with a utoc</param>
-    public void Initialize(string file = "", Stream[] stream = null,
-        Func<string, FArchive> openContainerStreamFunc = null)
+    public void Initialize(string file = "", Stream[]? stream = null,
+        Func<string, FArchive>? openContainerStreamFunc = null)
     {
         var ext = file.SubstringAfterLast('.');
         if (string.IsNullOrEmpty(ext) || stream == null) return;
@@ -133,7 +110,7 @@ public abstract class CustomFileProvider : AbstractVfsFileProvider
     ///     Registers a local file into the provider
     /// </summary>
     /// <param name="file">Info for a file</param>
-    public void RegisterFile(FileInfo file)
+    private void RegisterFile(FileInfo file)
     {
         var ext = file.FullName.SubstringAfterLast('.');
         if (ext.Equals("pak", StringComparison.OrdinalIgnoreCase))

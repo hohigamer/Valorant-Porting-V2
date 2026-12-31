@@ -33,10 +33,10 @@ internal static class ImportAudit
         lock (Meshes)
             if (Meshes.TryGetValue(path, out var known)) return known;
         Slots? slots = null;
-        if (mesh is USkeletalMesh skeletal && skeletal.TryConvert(out var sk, EMeshQuality.Highest) && sk.LODs.Count > 0)
+        if (mesh is USkeletalMesh skeletal && MeshDtos.TryConvert(skeletal, EMeshQuality.Highest, out var sk) && sk.LODs.Count > 0)
             slots = new(mesh.Name, sk.LODs[0].Sections.Select(s => s.MaterialIndex).ToArray(),
                 skeletal.SkeletalMaterials.Select(m => m.MaterialInterface?.Name ?? "").ToArray());
-        else if (mesh is UStaticMesh stat && stat.TryConvert(out var st, EMeshQuality.Highest) && st.LODs.Count > 0)
+        else if (mesh is UStaticMesh stat && MeshDtos.TryConvert(stat, EMeshQuality.Highest, out var st) && st.LODs.Count > 0)
             slots = new(mesh.Name, st.LODs[0].Sections.Select(s => s.MaterialIndex).ToArray(),
                 stat.StaticMaterials.Select(m => m.MaterialInterface?.Name ?? "").ToArray());
         lock (Meshes) Meshes[path] = slots;
@@ -86,7 +86,7 @@ internal static class ImportAudit
     // ------------------------------------------------------------------ real exports
     private static UObject? Cdo(GameSession game, string path) =>
         (game.Provider.TryLoadPackageObject<UBlueprintGeneratedClass>(path, out var bp) ||
-         game.Provider.TryLoadPackageObject(path + "_C", out bp!)) ? bp.ClassDefaultObject.Load() : null;
+         game.Provider.TryLoadPackageObject<UBlueprintGeneratedClass>(path + "_C", out bp)) ? bp.ClassDefaultObject.Load() : null;
 
     private static IEnumerable<UObject> Primary(GameSession game, string type)
     {
@@ -115,9 +115,6 @@ internal static class ImportAudit
         return null;
     }
 
-    private static AssetExporter Exporter = null!;
-    private static string ExportPath(UObject asset, string extension) => Exporter.Files.GetExportPath(asset, extension);
-
     private static int Failures;
     private static void Fail(string item, string text) { Failures++; Console.WriteLine($"FAIL {item} · {text}"); }
 
@@ -125,7 +122,7 @@ internal static class ImportAudit
     private static Dictionary<int, string> Verify(string item, ExportPart part, GameSession game)
     {
         var slots = new Dictionary<int, string>();
-        if (!game.Provider.TryLoadPackageObject(part.MeshPath, out UObject mesh) || Read(mesh) is not { } shape)
+        if (!game.Provider.TryLoadPackageObject(part.MeshPath, out UObject? mesh) || Read(mesh) is not { } shape)
         {
             Fail(item, "cannot reload " + part.MeshPath);
             return slots;
@@ -214,9 +211,84 @@ internal static class ImportAudit
         return jobs;
     }
 
+    public static void Map(GameSession game, AssetExporter exporter, string folder, string name)
+    {
+        var map = Primary(game, "MapDataAsset").FirstOrDefault(m => m.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
+        if (map == null) { Fail(name, "no such map in " + string.Join(", ", Primary(game, "MapDataAsset").Select(m => m.Name))); Environment.ExitCode = 1; return; }
+        Directory.CreateDirectory(folder);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var data = exporter.CreateMap(map, name, EMapParts.None, null).GetAwaiter().GetResult();
+        var file = Path.Combine(folder, name + ".json");
+        File.WriteAllText(file, Newtonsoft.Json.JsonConvert.SerializeObject(new { AssetsRoot = AppFolders.Assets.FullName, Data = data, Settings = new { } }));
+        Console.WriteLine($"OK {map.Name} · {data.MapPath} · {data.MapMaterials} · {clock.Elapsed.TotalSeconds:F0} s");
+    }
+
+    // --audit cancel <folder> <map>: cancels real exports at several points with one exporter, as the app keeps one, then
+    // checks that nothing half-written or staged is left and that the same exports afterwards give the files a fresh
+    // exporter writes. The folder receives game files: keep it under local/.
+    public static void Cancel(GameSession game, string folder, string mapName, bool importAgentTools)
+    {
+        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        ExportPaths Paths(string name) => new(new DirectoryInfo(Path.Combine(folder, name, "Assets")), new DirectoryInfo(Path.Combine(folder, name, ".data")));
+        var map = Primary(game, "MapDataAsset").First(m => m.Name.Contains(mapName, StringComparison.OrdinalIgnoreCase));
+        var jobs = Cosmetics(game, 1);
+        var weapon = jobs.First(j => j.Type == EAssetType.Weapon && j.Style != null);
+        var character = jobs.First(j => j.Type == EAssetType.Character);
+        var exports = new (string Name, Func<AssetExporter, CancellationToken, Task> Run)[]
+        {
+            ("map " + map.Name, (e, t) => e.CreateMap(map, mapName, EMapParts.None, null, t)),
+            (weapon.Id, (e, t) => e.Create(weapon.Asset, weapon.Main, weapon.Type, weapon.Style, weapon.View, t, weapon.Level)),
+            (character.Id, (e, t) => e.Create(character.Asset, character.Main, character.Type, null, character.View, t)),
+        };
+
+        var reference = Paths("reference");
+        var fresh = new AssetExporter(game, reference, () => importAgentTools);
+        var times = new Dictionary<string, double>();
+        foreach (var (name, run) in exports)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            run(fresh, default).GetAwaiter().GetResult();
+            times[name] = clock.Elapsed.TotalMilliseconds;
+            Console.WriteLine($"reference {name}: {clock.Elapsed.TotalSeconds:F1} s");
+        }
+
+        var paths = Paths("cancelled");
+        var exporter = new AssetExporter(game, paths, () => importAgentTools);
+        foreach (var (name, run) in exports)
+            foreach (var fraction in new[] { 0.0, 0.05, 0.25, 0.6, 0.9 })
+            {
+                using var cancel = new CancellationTokenSource();
+                var task = run(exporter, cancel.Token);
+                Thread.Sleep((int)(times[name] * fraction));
+                cancel.Cancel();
+                string outcome;
+                try { task.GetAwaiter().GetResult(); outcome = "finished first"; }
+                catch (OperationCanceledException) { outcome = "cancelled"; }
+                catch (Exception ex) { outcome = "failed"; Fail(name, $"cancelled at {fraction:P0} threw {ex.GetType().Name}: {ex.Message}"); }
+                var staging = Path.Combine(paths.DataFolder.FullName, "staging");
+                var left = Directory.Exists(staging) ? Directory.GetFileSystemEntries(staging).Length : 0;
+                var temporary = paths.AssetsFolder.Exists ? paths.AssetsFolder.GetFiles("*.tmp", SearchOption.AllDirectories).Length : 0;
+                if (left > 0 || temporary > 0) Fail(name, $"cancelled at {fraction:P0} left {left} staging folders and {temporary} temporary files");
+                else Console.WriteLine($"OK {name} cancelled at {fraction:P0}: {outcome}, nothing left behind");
+            }
+
+        // The cancelled runs must not have poisoned the caches: the same exports now write what a fresh exporter wrote.
+        foreach (var (name, run) in exports) run(exporter, default).GetAwaiter().GetResult();
+        static Dictionary<string, long> Listing(DirectoryInfo root) => root.GetFiles("*", SearchOption.AllDirectories)
+            .ToDictionary(f => Path.GetRelativePath(root.FullName, f.FullName), f => f.Length);
+        var expected = Listing(reference.AssetsFolder);
+        var actual = Listing(paths.AssetsFolder);
+        var missing = expected.Keys.Except(actual.Keys).ToList();
+        var different = expected.Where(e => actual.TryGetValue(e.Key, out var size) && size != e.Value).Select(e => e.Key).ToList();
+        if (missing.Count > 0 || different.Count > 0)
+            Fail("after cancellations", $"{missing.Count} files missing ({string.Join(", ", missing.Take(5))}), {different.Count} differ ({string.Join(", ", different.Take(5))})");
+        else Console.WriteLine($"OK after cancellations: the {expected.Count} files of a fresh export are all there with the same sizes ({actual.Count - expected.Count} more from partial runs)");
+        Console.WriteLine($"{Failures} failures");
+        if (Failures > 0) Environment.ExitCode = 1;
+    }
+
     public static void Export(GameSession game, AssetExporter exporter, string folder, int perWeapon)
     {
-        Exporter = exporter;
         Directory.CreateDirectory(folder);
         foreach (var old in Directory.GetFiles(folder, "*.json").Concat(Directory.GetFiles(folder, "*.png"))) File.Delete(old);
         var jobs = perWeapon == 0 ? Extras(game) : Cosmetics(game, perWeapon);
@@ -229,7 +301,7 @@ internal static class ImportAudit
         {
             try
             {
-                var data = Exporter.Create(job.Asset, job.Main, job.Type, job.Style!, job.View, default, job.Level)
+                var data = exporter.Create(job.Asset, job.Main, job.Type, job.Style, job.View, default, job.Level)
                     .GetAwaiter().GetResult();
                 data.Name = job.Id;
                 if (data.Parts.Count == 0) { Fail(job.Id, "no part"); continue; }
@@ -239,7 +311,7 @@ internal static class ImportAudit
                     expected[part.MeshName] = Verify(job.Id, part, game);
                     foreach (var texture in part.Materials.Concat(part.OverrideMaterials).Concat(part.StyleMaterials).SelectMany(m => m.Textures))
                         // HDR textures, such as color lookup tables, keep their range in a .hdr file
-                        if (game.Provider.LoadPackageObject(texture.Value) is var source && !File.Exists(ExportPath(source, "png")) && !File.Exists(ExportPath(source, "hdr")))
+                        if (game.Provider.LoadPackageObject(texture.Value) is var source && !File.Exists(exporter.Files.GetExportPath(source, "png")) && !File.Exists(exporter.Files.GetExportPath(source, "hdr")))
                             Fail(job.Id, $"texture file missing {texture.Value}");
                 }
                 if (job.Type is EAssetType.Weapon or EAssetType.Melee && job.Style is { } style &&

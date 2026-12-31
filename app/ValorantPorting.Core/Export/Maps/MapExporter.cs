@@ -202,7 +202,7 @@ public sealed class MapExporter(IGameFiles game, ExportFiles files, ExportPaths 
         for (var depth = 0; instance != null && depth < 16; depth++)
         {
             var value = instance.StaticParameters?.StaticSwitchParameters?
-                .FirstOrDefault(parameter => parameter.ParameterInfo.Name.Text.Equals(name, StringComparison.OrdinalIgnoreCase));
+                .FirstOrDefault(parameter => parameter.ParameterInfo?.Name.Text.Equals(name, StringComparison.OrdinalIgnoreCase) == true);
             if (value != null) return value.Value;
             instance = instance.Parent?.Load() as UMaterialInstanceConstant;
         }

@@ -7,8 +7,8 @@ public class ExportPart
 {
     public List<ExportAttatchment> Attatchments = new();
     public List<ExportMaterial> Materials = new();
-    public string MeshName;
-    public string MeshPath;
+    public required string MeshName;
+    public required string MeshPath;
     public List<ExportMaterial> OverrideMaterials = new();
     public string? Part;
     public List<ExportMaterial> StyleMaterials = new();
@@ -20,10 +20,10 @@ public class ExportPart
 
 public record ExportMaterial
 {
-    public string BlendMode;
-    public string MaterialName;
+    public string? BlendMode;
+    public required string MaterialName;
     public string? MaterialNameToSwap;
-    public string ParentName;
+    public string? ParentName;
     public List<ScalarParameter> Scalars = new();
     public int SlotIndex;
     public List<TextureParameter> Textures = new();
@@ -32,8 +32,8 @@ public record ExportMaterial
 
 public record ExportAttatchment
 {
-    public string AttatchmentName;
-    public string BoneName;
+    public required string AttatchmentName;
+    public required string BoneName;
     public FVector Offset;
     public FRotator Rotation;
 }

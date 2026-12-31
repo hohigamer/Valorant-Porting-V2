@@ -44,8 +44,7 @@ public sealed class CosmeticScanner
 {
     private readonly string[] _classNames;
     private readonly Func<UObject, UTexture2D?> _icon;
-    private readonly object _lock = new();
-    private Task? _run;
+    private readonly RunOnce _run = new();
     private volatile bool _loaded;
     private int _added;
     // Some cosmetics have two asset paths that resolve to the same visible entry: dedupe on what is shown.
@@ -64,7 +63,7 @@ public sealed class CosmeticScanner
     public WorkCounter Progress { get; } = new();
     /// <summary>A scan that must finish first: ability props need the agents.</summary>
     public CosmeticScanner? Prerequisite { get; private init; }
-    public bool HasStarted { get { lock (_lock) return _run != null; } }
+    public bool HasStarted => _run.HasStarted;
     public bool IsLoaded => _loaded;
     /// <summary>The agents found so far; complete once the character scan is loaded.</summary>
     public IReadOnlyList<AgentEntry> Agents => _agents.ToArray();
@@ -97,7 +96,7 @@ public sealed class CosmeticScanner
     private static UTexture2D? MapIcon(UObject uiAsset)
     {
         foreach (var name in new[] { "ListViewIconTall", "ListViewIcon", "BackgroundImage" })
-            if (uiAsset.TryGetValue(out UTexture2D? image, name) && image.PlatformData is { } platform &&
+            if (uiAsset.TryGetValue(out UTexture2D? image, name) && image?.PlatformData is { } platform &&
                 platform.SizeX >= platform.SizeY && platform.SizeX >= 1000)
                 return image;
         return null;
@@ -105,12 +104,10 @@ public sealed class CosmeticScanner
 
     /// <summary>
     /// Scans the category once, calling <paramref name="found"/> on a worker thread for each new cosmetic.
-    /// Every later call returns the same task, so callers that arrive mid-scan wait for its end.
+    /// Every later call returns the same task, so callers that arrive mid-scan wait for its end. A scan that
+    /// failed runs again on the next call and only adds what the first one missed.
     /// </summary>
-    public Task Run(GameSession game, Func<Cosmetic, Task> found)
-    {
-        lock (_lock) return _run ??= Task.Run(() => Scan(game, found));
-    }
+    public Task Run(GameSession game, Func<Cosmetic, Task> found) => _run.Run(() => Task.Run(() => Scan(game, found)));
 
     private async Task Scan(GameSession game, Func<Cosmetic, Task> found)
     {
@@ -124,7 +121,8 @@ public sealed class CosmeticScanner
             var agents = Type == EAssetType.AbilityProp ? AgentLookup() : null;
             var items = Find(game, agents);
             AppLog.Information($"{Type} handler found {items.Count} matching items.");
-            Progress.Total = items.Count;
+            // A scan run again after a failure counts on from where the first one stopped.
+            Progress.Total = Progress.Done + items.Count;
             var clock = Stopwatch.StartNew();
 
             if (Type == EAssetType.Map)
@@ -146,8 +144,13 @@ public sealed class CosmeticScanner
                 });
             }
             AppLog.Information($"{Type} handler loaded {_added} items in {clock.Elapsed.TotalSeconds:F1}s.");
+            _loaded = true;
         }
-        finally { _loaded = true; }
+        catch (Exception ex)
+        {
+            AppLog.Error($"{Type} handler failed after {_added} items, it will try again: {ex.Message}");
+            throw;
+        }
     }
 
     private List<FAssetData> Find(GameSession game, IReadOnlyDictionary<string, AgentEntry>? agents)

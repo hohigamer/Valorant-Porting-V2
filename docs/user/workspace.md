@@ -52,7 +52,7 @@ The queue is a list of exports to run one after another. Open **Queue** to revie
 
 ## Maps
 
-Maps are exported as USD and imported with Blender's USD importer, which requires Blender 4.1 or newer. By default only the playable area is imported. Expect a few seconds to about a minute depending on the map.
+Maps are exported as USD and imported with Blender's USD importer. By default only the playable area is imported. Expect a few seconds to about a minute depending on the map.
 
 ## Character rigs
 

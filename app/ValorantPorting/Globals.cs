@@ -24,5 +24,5 @@ public static class Globals
     public const string BLUE = "#4b8ad1";
     public const string RED = "#d14b68";
     public const string YELLOW = "#d1c84b";
-    public static readonly string APP_VERSION = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3);
+    public static readonly string APP_VERSION = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
 }

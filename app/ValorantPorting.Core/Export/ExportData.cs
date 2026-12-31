@@ -5,9 +5,9 @@ namespace ValorantPorting.Core.Export;
 /// <summary>One asset sent to Blender: what the add-on imports and where the exported files are.</summary>
 public class ExportData
 {
-    public string Name;
+    public required string Name;
     public List<ExportPart> Parts = new();
-    public string Type;
+    public required string Type;
     public string? AnimationPath;
     public int? PoseFrame;
     public string? MapPath; // maps only: .usda stage holding the selected parts, relative to AssetsRoot

@@ -117,7 +117,7 @@ public partial class AssetSelectorItem : IExportableAsset
         Placeholder.BeginAnimation(OpacityProperty, null);
         Placeholder.Opacity = 1;
         Placeholder.Visibility = Visibility.Visible;
-        FullSource = null!;
+        FullSource = null;
     }
     internal Task EnsureIcon() => EnsureIcon(true);
     private async Task EnsureIcon(bool required)
@@ -392,7 +392,7 @@ public partial class AssetSelectorItem : IExportableAsset
     public UObject MainAsset => _main.Value;
     public string MainAssetPath => _main.Path;
     public string AssetPath => _asset.Path;
-    public BitmapImage FullSource { get; set; }
+    public BitmapImage? FullSource { get; set; }
     public BitmapImage? Minimap { get; set; }
     public bool IsMap => aType == EAssetType.Map;
     public bool IsSpray => aType == EAssetType.Spray;

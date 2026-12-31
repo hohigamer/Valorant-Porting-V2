@@ -99,7 +99,7 @@ public partial class MainViewModel
         if (job.Prop is {} prop)
         {
             var mesh = await Task.Run(() => prop.Load(Game), token);
-            var payload = await Exporter.Create(mesh, mesh, EAssetType.Prop, null!, job.Settings.CharacterPerspective, token);
+            var payload = await Exporter.Create(mesh, mesh, EAssetType.Prop, null, job.Settings.CharacterPerspective, token);
             if (payload.Parts.Count == 0) throw new InvalidDataException(LocalizationManager.Get("ErrNoPropMesh"));
             payload.Name = prop.Name;
             return payload;
@@ -109,7 +109,7 @@ public partial class MainViewModel
             return await Exporter.CreateMap(a.MainAsset, a.DisplayName, job.Recipe.Options.Parts |
                 (job.Settings.GeometryOnly ? EMapParts.NoMaterials : 0), progress, token);
         if (a.IsSpray) return await Exporter.CreateSpray(a.MainAsset, a.DisplayName, token);
-        var data = await Exporter.Create(a.Asset, a.MainAsset, a.aType, job.Style!, job.Settings.CharacterPerspective, token, job.Recipe.Options.Level);
+        var data = await Exporter.Create(a.Asset, a.MainAsset, a.aType, job.Style, job.Settings.CharacterPerspective, token, job.Recipe.Options.Level);
         if (data.Parts.Count == 0) throw new InvalidDataException(LocalizationManager.Get("ErrNoMesh"));
         data.Name = job.Name;
         return data;

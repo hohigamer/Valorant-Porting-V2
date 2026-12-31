@@ -67,13 +67,20 @@ public sealed class ScanGateTests
         });
         await Task.Delay(50);
 
-        // The unpausing thread stays busy until the worker resumes, so the pool cannot hand it the worker by chance:
-        // the worker only runs on it if Unpause ran the continuation inline.
-        var unpauser = Environment.CurrentManagedThreadId;
-        gate.Unpause();
-        Assert.True(worker.Wait(TimeSpan.FromSeconds(5)));
+        // A dedicated thread is never lent to the thread pool, and it stays alive until the worker has resumed so its
+        // id cannot be reused: the worker can only run on it if Unpause ran the continuation inline. Not joined: with
+        // an inline continuation the rest of this test can run on that thread too, so the event is not disposed either.
+        var resumed = new ManualResetEventSlim();
+        var unpauser = new Thread(() =>
+        {
+            gate.Unpause();
+            resumed.Wait(TimeSpan.FromSeconds(5));
+        }) { IsBackground = true };
+        unpauser.Start();
+        var workerThread = await worker.WaitAsync(TimeSpan.FromSeconds(5));
+        resumed.Set();
 
-        Assert.NotEqual(unpauser, worker.Result);
+        Assert.NotEqual(unpauser.ManagedThreadId, workerThread);
     }
 
     [Fact]

@@ -85,6 +85,26 @@ internal static class BlenderChecks
                 throw new Exception("Missing completion");
             }));
             Console.WriteLine("PASS independent receipts and completion for the same job on two Blender processes");
+
+            // One Blender crashes while the other stays open: the app must see that this one is gone, quickly.
+            processes[0].Kill();
+            processes[0].WaitForExit();
+            if (BlenderService.IsRunning(endpoints[0]) || !BlenderService.IsRunning(endpoints[1]))
+                throw new Exception("The closed Blender is still seen as running, or the open one as closed");
+            var clock = Stopwatch.StartNew();
+            if (await BlenderService.Query(endpoints[0].Port, job) != null) throw new Exception("A closed Blender answered");
+            var query = clock.Elapsed;
+            clock.Restart();
+            try
+            {
+                await Task.Run(() => BlenderService.Send(payload, new(), endpoints[0], Guid.NewGuid().ToString("N")));
+                throw new Exception("A closed Blender accepted an export");
+            }
+            catch (IOException) { }
+            if (query > TimeSpan.FromSeconds(3) || clock.Elapsed > TimeSpan.FromSeconds(10))
+                throw new Exception($"Too slow to notice the closed Blender: query {query.TotalSeconds:F1} s, send {clock.Elapsed.TotalSeconds:F1} s");
+            if (await BlenderService.Query(endpoints[1].Port, job) == null) throw new Exception("The open Blender stopped answering");
+            Console.WriteLine($"PASS closed Blender detected while another stays open (query {query.TotalMilliseconds:F0} ms, send fails in {clock.Elapsed.TotalSeconds:F1} s)");
         }
         finally
         {

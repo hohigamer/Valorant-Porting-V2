@@ -58,7 +58,7 @@ public sealed partial class ModelExporter
         return visual.Count > 1 ? visual.ToArray() : [];
     }
 
-    public void Weapon(List<ExportPart> exportParts, UObject style)
+    public void Weapon(List<ExportPart> exportParts, UObject? style)
     {
         var levelTuple = GetHighestLevel();
         var handledStyle = style != null ? HandleStyle(style) : null;
@@ -234,16 +234,16 @@ public sealed partial class ModelExporter
         return null;
     }
 
-    public Tuple<USkeletalMesh, UMaterialInstanceConstant[], UMaterialInstanceConstant[], UStaticMesh, USkeletalMesh, UScriptMap?, bool>
+    public Tuple<USkeletalMesh?, UMaterialInstanceConstant[], UMaterialInstanceConstant[], UStaticMesh?, USkeletalMesh?, UScriptMap?, bool>
         GetHighestLevel()
     {
         var mainAsset = MainAsset;
         // 
-        USkeletalMesh highestMeshUsed = null;
+        USkeletalMesh? highestMeshUsed = null;
         UMaterialInstanceConstant[] highestWeapMaterialUsed = { };
         UMaterialInstanceConstant[] highestMagMaterialUsed = { };
-        UStaticMesh highestMagMeshUsed = null;
-        USkeletalMesh highestCosmeticUsed = null;
+        UStaticMesh? highestMagMeshUsed = null;
+        USkeletalMesh? highestCosmeticUsed = null;
         UScriptMap? highestHandsUsed = null;
         var meshCleared = false;
         //
@@ -279,7 +279,7 @@ public sealed partial class ModelExporter
                 // a cosmetic that is not a gun, such as the Alien radio, is added to the gun of this
                 // level or of an earlier one
                 var cosmeticIsWeapon = CurrentAssetType == EAssetType.Melee || cosmeticLooksLikeAWeapon;
-                USkeletalMesh localMeshUsed = cosmeticIsWeapon
+                USkeletalMesh? localMeshUsed = cosmeticIsWeapon
                     ? (cosmeticMesh ?? actualWeaponMesh ?? newMesh)
                     : (actualWeaponMesh ?? newMesh);
                 if (localMeshUsed != null) highestMeshUsed = localMeshUsed;
@@ -332,7 +332,7 @@ public sealed partial class ModelExporter
         foreach (var gun in GunClasses())
         {
             var path = gun.GetPathName();
-            foreach (var export in game.Provider.LoadPackageObjects(path[..path.LastIndexOf('.')]))
+            foreach (var export in game.Provider.LoadPackage(path[..path.LastIndexOf('.')]).GetExports())
                 if (export.Name.StartsWith("Magazine_1P", StringComparison.Ordinal) && export.GetOrDefault("bVisible", true) &&
                     export.TryGetValue(out UStaticMesh staticMesh, "StaticMesh"))
                     return staticMesh;

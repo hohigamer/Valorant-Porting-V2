@@ -51,7 +51,7 @@ public static class CharacterMeshes
         try
         {
             if (mainAsset.TryGetValue(out UObject select, "CharacterSelectFXC"))
-                foreach (var component in game.Provider.LoadPackageObjects(select.GetPathName().SubstringBeforeLast('.')))
+                foreach (var component in game.Provider.LoadPackage(select.GetPathName().SubstringBeforeLast('.')).GetExports())
                     if (component.ExportType == "SkeletalMeshComponent" &&
                         component.TryGetValue(out USkeletalMesh candidate, "SkeletalMesh") &&
                         (folder == null || candidate.GetPathName().Contains(folder, StringComparison.OrdinalIgnoreCase)))

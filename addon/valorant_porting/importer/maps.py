@@ -435,13 +435,14 @@ def _import_map(ctx, data, collection):
     if "NoFoliage" in parts:
         removed.update(obj for obj in imported if any(token in obj.name.casefold()
                        for token in ("foliage", "grass_", "bush_", "tree_", "plant_")))
+    # Filtered before removing: Blender 5 changes the hash of a removed object, so it would no longer match.
+    imported = [obj for obj in imported if obj not in removed]
+    kept_skies = [obj for obj in skies if obj not in removed]
     if removed:
         bpy.data.batch_remove(removed)
-    removed_set = set(removed)
-    imported = [obj for obj in imported if obj not in removed_set]
 
     # The sky dome is a closed mesh around the whole level: left as is, it shadows the sun.
-    for obj in [obj for obj in skies if obj not in removed_set]:
+    for obj in kept_skies:
         if hasattr(obj, "visible_shadow"):
             obj.visible_shadow = False
         elif hasattr(obj, "cycles_visibility"):

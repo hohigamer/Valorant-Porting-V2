@@ -41,6 +41,22 @@ internal static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        // Killed at random by tests/stress/settings-interrupt.ps1: every save keeps BoneSize equal to BlenderPort - 20000.
+        if (args.FirstOrDefault() == "--settings-writer")
+        {
+            var settings = AppSettings.Load();
+            for (var i = 0; ; i = (i + 1) % 10000)
+            {
+                (settings.BlenderPort, settings.BoneSize, settings.AnimationFolder) = (20000 + i, i, new string('x', i % 4096));
+                settings.Save();
+            }
+        }
+        if (args.FirstOrDefault() == "--settings-read")
+        {
+            var settings = AppSettings.Load();
+            Console.WriteLine($"{settings.BlenderPort} {settings.BoneSize} {settings.AnimationFolder.Length}");
+            return;
+        }
         var app = new App();
         if (args.FirstOrDefault() == "--addon-install")
         {
@@ -66,11 +82,12 @@ internal static class Program
             !MaterialRules.IsPrimaryDiffuse("DecalColor", "Cyberpunk_Decals_DF", decalSurface: true),
             "Exclude overlays and recognize primary material textures");
         // section 0 and 2 draw material 1, section 1 draws material 0
-        var slotted = new ExportPart { SectionMaterials = [1, 0, 1], MeshMaterials = ["Body", "Glass"] };
+        var slotted = new ExportPart { MeshName = "Slotted", MeshPath = "Slotted", SectionMaterials = [1, 0, 1], MeshMaterials = ["Body", "Glass"] };
         new ModelExporter(null!, null!, () => false).OverrideMaterials([new CUE4Parse.UE4.Assets.Exports.Material.UMaterialInstanceConstant { Name = "Body_Chroma" },
             new CUE4Parse.UE4.Assets.Exports.Material.UMaterialInstanceConstant { Name = "Glass_Chroma" }], slotted, slotted.StyleMaterials);
         Check(slotted.StyleMaterials.OrderBy(m => m.SlotIndex).Select(m => $"{m.SlotIndex}:{m.MaterialName}")
             .SequenceEqual(["0:Glass_Chroma", "1:Body_Chroma", "2:Glass_Chroma"]), "Material overrides land on the sections that use each material");
+        FilesChecks.Run(Check);
         static string Placeholders(string text) =>
             string.Join(",", System.Text.RegularExpressions.Regex.Matches(text, @"\{[^}]*\}").Select(m => m.Value).Order());
         foreach (var language in Enum.GetValues<EAppLanguage>())
@@ -97,7 +114,13 @@ internal static class Program
             {
                 // --audit export <folder> [skins per gun | all | extras] runs real exports for Blender; --audit material <names> lists parameters
                 var at = Array.IndexOf(args, "export");
-                if (at > 0) ImportAudit.Export(game, new AssetExporter(game, AppFolders.ExportPaths, () => settings.ImportAgentTools), args[at + 1], args.ElementAtOrDefault(at + 2) is { } count ? (count switch { "all" => int.MaxValue, "extras" => 0, _ => int.Parse(count) }) : 2);
+                var map = Array.IndexOf(args, "map");
+                // --audit map <folder> <name> exports one map for tests/blender/map_audit.py
+                var cancel = Array.IndexOf(args, "cancel");
+                // --audit cancel <folder> <map> cancels real exports at several points
+                if (cancel > 0) ImportAudit.Cancel(game, args[cancel + 1], args[cancel + 2], settings.ImportAgentTools);
+                else if (map > 0) ImportAudit.Map(game, new AssetExporter(game, AppFolders.ExportPaths, () => settings.ImportAgentTools), args[map + 1], args[map + 2]);
+                else if (at > 0) ImportAudit.Export(game, new AssetExporter(game, AppFolders.ExportPaths, () => settings.ImportAgentTools), args[at + 1], args.ElementAtOrDefault(at + 2) is { } count ? (count switch { "all" => int.MaxValue, "extras" => 0, _ => int.Parse(count) }) : 2);
                 else if (args.Contains("attachments")) ImportAudit.Attachments(game);
                 else ImportAudit.Material(game, args.SkipWhile(a => a != "material").Skip(1));
                 return;
@@ -176,7 +199,7 @@ internal static class Program
                     var mesh = prop.Load(game);
                     var preview = PropPreview.Build(mesh,PropPreview.Detail.Inspector,default);
                     Check(preview.Children.Count > 0 && preview.IsFrozen, "3D preview " + prop.Name);
-                    var payload = exporter.Create(mesh,mesh,EAssetType.Prop,null!).GetAwaiter().GetResult();
+                    var payload = exporter.Create(mesh,mesh,EAssetType.Prop,null).GetAwaiter().GetResult();
                     payload.Name = prop.Name;
                     Check(payload.Parts.Single().Materials.Count > 0, "Materials for " + prop.Name);
                     foreach (var mat in payload.Parts.Single().Materials)
@@ -194,7 +217,7 @@ internal static class Program
                 foreach (var item in game.AssetDataBuffers.Where(d => d.TagsAndValues?.Values.Contains("TotemDataAsset") == true))
                 {
                     if (!game.Provider.TryLoadPackageObject<UBlueprintGeneratedClass>(item.ObjectPath, out var bp) &&
-                        !game.Provider.TryLoadPackageObject(item.ObjectPath + "_C", out bp!))
+                        !game.Provider.TryLoadPackageObject<UBlueprintGeneratedClass>(item.ObjectPath + "_C", out bp))
                         continue;
                     var primary = bp.ClassDefaultObject.Load()!;
                     if (!primary.TryGetValue(out UBlueprintGeneratedClass? totemClass, "Totem") ||
@@ -205,7 +228,7 @@ internal static class Program
                     if (totem.Name.Contains("UnequipTotem")) { Check(meshes.Count == 0, "No mesh for the empty slot"); continue; }
                     Check(meshes.Count > 0, $"Held mesh for {totem.Name} · {meshes.Count}");
                     if (meshes.Count < 2 && flexes.Count > 4) continue;
-                    var payload = exporter.Create(totem, primary, EAssetType.Flex, null!).GetAwaiter().GetResult();
+                    var payload = exporter.Create(totem, primary, EAssetType.Flex, null).GetAwaiter().GetResult();
                     payload.Name = totem.Name.Replace("Default__Equippable_", "").Replace("_C", "");
                     Check(payload.Type == nameof(EAssetType.Weapon) && payload.Parts.Count > 0 &&
                           payload.Parts.All(part => part.Materials.Count > 0), $"Export {totem.Name} · {payload.Parts.Count} parts");
@@ -273,7 +296,7 @@ internal static class Program
                 var gameplay = ranked.FirstOrDefault(m => m.Name.StartsWith("TP_"));
                 Console.WriteLine($"{selected.Name} {selected.ReferenceSkeleton.FinalRefBoneInfo.Length} bones, " +
                     $"{CharacterMeshes.FaceCount(selected)} facial vs {(gameplay == null ? -1 : CharacterMeshes.FaceCount(gameplay))} gameplay");
-                if (!selected.TryConvert(out var converted, EMeshQuality.Highest) || converted.LODs.Count == 0)
+                if (!MeshDtos.TryConvert(selected, EMeshQuality.Highest, out var converted) || converted.LODs.Count == 0)
                     throw new InvalidDataException(selected.Name);
                 if (!streamed) continue;
                 Console.WriteLine($"  {agentTime.Elapsed.TotalSeconds:F1} s, {game.StreamedGame!.Statistics}");

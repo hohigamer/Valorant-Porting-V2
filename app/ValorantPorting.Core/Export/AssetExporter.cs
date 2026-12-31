@@ -93,7 +93,7 @@ public sealed class AssetExporter
         };
     }
 
-    public async Task<ExportData> Create(UObject asset, UObject mainAsset, EAssetType assetType, UObject style,
+    public async Task<ExportData> Create(UObject asset, UObject mainAsset, EAssetType assetType, UObject? style,
         ECharacterPerspective characterPerspective = ECharacterPerspective.ThirdPerson, CancellationToken token = default, int level = 0)
     {
         await ExportGate.WaitAsync(token);

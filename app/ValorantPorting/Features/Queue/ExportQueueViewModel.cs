@@ -247,7 +247,7 @@ public sealed partial class ExportQueueViewModel(AppSettings preferences, Blende
                 if (response is null)
                 {
                     var silence = DateTime.UtcNow - lastAnswer;
-                    if (silence < TimeSpan.FromSeconds(10) || (silence < TimeSpan.FromMinutes(30) && BlenderRunning())) continue;
+                    if (silence < TimeSpan.FromSeconds(10) || (silence < TimeSpan.FromMinutes(30) && BlenderService.IsRunning(target))) continue;
                     break;
                 }
                 lastAnswer = DateTime.UtcNow;
@@ -268,12 +268,5 @@ public sealed partial class ExportQueueViewModel(AppSettings preferences, Blende
             Log.Error(ex, "Delivery failed for {Target}", target.Label);
             return new(ex.Message, received, false, false);
         }
-    }
-
-    private static bool BlenderRunning()
-    {
-        var processes = System.Diagnostics.Process.GetProcessesByName("blender");
-        foreach (var process in processes) process.Dispose();
-        return processes.Length > 0;
     }
 }
