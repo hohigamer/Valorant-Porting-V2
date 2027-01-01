@@ -3,6 +3,8 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). One version covers the app and the add-on (see `VERSION`).
 
 ## [Unreleased]
+
+## [1.1.0] - 2027-01-01
 - **On demand game source**: use Valorant without installing it. The app reads the live release from Riot's servers and downloads only what you open. Downloaded data stays on this PC for 7 days after its last use, never as a full copy of the game. Choose it in the setup or in Settings › Game files; setup offers it when no installation is found.
 - Settings › Game files shows the size of the downloaded game data, with **Clear** to delete it.
 - Diagnostics reports the game source, and in On demand mode the streamed release and download statistics.
