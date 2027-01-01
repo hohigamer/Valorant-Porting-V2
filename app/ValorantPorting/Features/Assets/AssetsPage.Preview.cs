@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -45,7 +45,7 @@ public partial class AssetsPage
         CancelPreviewTransition();
         var token = _previewTransition.Token;
         _previewClosing = true;
-        if (animate && VM.CurrentAsset is not null && !await Motion.Dismiss(PreviewPanel, token)) return;
+        if (animate && VM.CurrentAsset is not null) { PopupMotion.Cancel(PreviewPanel); if (!await Motion.Dismiss(PreviewPanel, token)) return; }
         if (token.IsCancellationRequested) return;
         VM.CurrentAsset = null;
         VM.Styles.Clear();
@@ -67,7 +67,7 @@ public partial class AssetsPage
         if (ItemsControl.ContainerFromElement(list, source) is not ListBoxItem { IsSelected: true }) return;
         CancelPreviewTransition();
         _previewClosing = false;
-        Motion.Show(PreviewPanel, MotionVariant.Drawer);
+        PopupMotion.Drawer(PreviewPanel);
     }
 
     /// <summary>Shows <paramref name="selected"/> in the drawer; <paramref name="forward"/> sets the swap direction.</summary>
@@ -84,7 +84,7 @@ public partial class AssetsPage
         if (firstOpen)
         {
             Motion.Reset(PreviewContent);
-            Motion.Show(PreviewPanel, MotionVariant.Drawer);
+            PopupMotion.Drawer(PreviewPanel);
         }
         else
         {

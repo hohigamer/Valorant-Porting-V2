@@ -30,7 +30,7 @@ public partial class AssetsPage
         if (VM.Loaders is null) return;
 
         var assetType = (EAssetType)((TabItem)tabControl.SelectedItem).Tag;
-        ReleaseHiddenBrowsers();
+        var span = FrameTrace.Time("category handler");
         var handlers = VM.Loaders.Handlers;
         handlers.TryGetValue(assetType, out var activeHandler);
         if (assetType is EAssetType.Animation or EAssetType.Audio) activeHandler = handlers[EAssetType.Character];
@@ -43,6 +43,7 @@ public partial class AssetsPage
         VM.CurrentAssetType = assetType;
         ShowFilters(assetType);
         UpdateBrowsers();
+        span.Dispose();
         VM.IsCategoryLoading = activeHandler is { IsLoaded: false };
         if (activeHandler is { IsLoaded: false })
         {

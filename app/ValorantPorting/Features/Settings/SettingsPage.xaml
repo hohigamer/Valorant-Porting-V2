@@ -6,7 +6,7 @@
     xmlns:controls="clr-namespace:ValorantPorting.Views.Controls"
     xmlns:core="clr-namespace:ValorantPorting.Core.Models;assembly=ValorantPorting.Core"
     xmlns:cue4Parse="clr-namespace:CUE4Parse;assembly=CUE4Parse">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24 20">
+    <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24 20">
         <StackPanel MaxWidth="860" HorizontalAlignment="Stretch" Margin="0 0 0 20">
             <StackPanel>
                 <Grid MinHeight="44"><StackPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Tag="{DynamicResource SettingsTitle}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" Style="{StaticResource PageTitle}"/><controls:HeadingMark/></StackPanel></Grid>
@@ -24,13 +24,13 @@
                         <ComboBoxItem Content="{DynamicResource GameSourceInstalled}" Tag="{x:Static core:EGameSource.Installed}"/>
                         <ComboBoxItem Content="{DynamicResource GameSourceOnline}" Tag="{x:Static core:EGameSource.Online}"/>
                     </ComboBox>
-                    <TextBlock Margin="0 8 0 0" FontSize="12" LineHeight="18" TextWrapping="Wrap" Foreground="{StaticResource SubTextBrush}">
+                    <TextBlock Text="{DynamicResource GameSourceOnlineHint}" Margin="0 8 0 0" FontSize="12" LineHeight="18" TextWrapping="Wrap" Foreground="{StaticResource SubTextBrush}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
-                                <Setter Property="Text" Value="{DynamicResource GameSourceInstalledHint}"/>
+                                <Setter Property="Visibility" Value="Collapsed"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding Settings.GameSource}" Value="{x:Static core:EGameSource.Online}">
-                                        <Setter Property="Text" Value="{DynamicResource GameSourceOnlineHint}"/>
+                                        <Setter Property="Visibility" Value="Visible"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -105,47 +105,60 @@
                             </ComboBox>
                         </StackPanel>
                         <StackPanel Grid.Column="2">
-                            <TextBlock Text="{DynamicResource BoneSize}" Style="{StaticResource FieldLabel}" Margin="0 0 0 8"/>
-                            <Grid>
+                            <!-- The Tasty rig keeps its own bone sizes: the control is locked and the lock explains why. -->
+                            <StackPanel Orientation="Horizontal" Margin="0 0 0 8" Background="Transparent">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Settings.CharacterRig}" Value="{x:Static core:ECharacterRig.Tasty}">
+                                                <Setter Property="ToolTip" Value="{DynamicResource BoneSizeTasty}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Text="{DynamicResource BoneSize}" Style="{StaticResource FieldLabel}" Margin="0"/>
+                                <controls:AppIcon Kind="Lock" Width="13" Height="13" Margin="6 0 0 0" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}">
+                                    <controls:AppIcon.Style>
+                                        <Style TargetType="controls:AppIcon">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Settings.CharacterRig}" Value="{x:Static core:ECharacterRig.Tasty}">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </controls:AppIcon.Style>
+                                </controls:AppIcon>
+                            </StackPanel>
+                            <Grid ToolTipService.ShowOnDisabled="True">
                                 <Grid.Style>
                                     <Style TargetType="Grid">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Settings.CharacterRig}" Value="{x:Static core:ECharacterRig.Tasty}">
                                                 <Setter Property="IsEnabled" Value="False"/>
                                                 <Setter Property="Opacity" Value=".45"/>
+                                                <Setter Property="ToolTip" Value="{DynamicResource BoneSizeTasty}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </Grid.Style>
-                                <TextBox x:Name="BoneSizeInput" Text="{Binding Settings.BoneSize, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Style="{StaticResource FormInput}" MaxLength="3" InputScope="Number" AutomationProperties.Name="{DynamicResource BoneSize}"/>
-                                <TextBlock Text="%" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0 0 16 0" FontSize="14" Foreground="{StaticResource MutedTextBrush}" IsHitTestVisible="False"/>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="88"/></Grid.ColumnDefinitions>
+                                <Slider Value="{Binding Settings.BoneSize}" Minimum="10" Maximum="500" SmallChange="1" LargeChange="10" TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource BoneSize}"/>
+                                <TextBox x:Name="BoneSizeInput" Grid.Column="2" Text="{Binding Settings.BoneSize, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Style="{StaticResource FormInput}" MaxLength="3" InputScope="Number" AutomationProperties.Name="{DynamicResource BoneSize}" AutomationProperties.HelpText="{DynamicResource BoneSizeRange}"/>
+                                <TextBlock Grid.Column="2" Text="%" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0 0 14 0" FontSize="14" Foreground="{StaticResource MutedTextBrush}" IsHitTestVisible="False">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding (Validation.HasError), ElementName=BoneSizeInput}" Value="True">
+                                                    <Setter Property="Visibility" Value="Hidden"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                             </Grid>
-                            <TextBlock Text="{DynamicResource BoneSizeRange}" AutomationProperties.LiveSetting="Polite" Margin="0 10 0 0" FontSize="13" LineHeight="19" TextWrapping="Wrap" Foreground="{DynamicResource AccentRedBrush}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding (Validation.HasError), ElementName=BoneSizeInput}" Value="True">
-                                                <Setter Property="Visibility" Value="Visible"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
                         </StackPanel>
                     </Grid>
-                    <TextBlock Text="{DynamicResource BoneSizeTasty}" FontSize="13" LineHeight="19" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" Margin="0 10 0 0">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Settings.CharacterRig}" Value="{x:Static core:ECharacterRig.Tasty}">
-                                        <Setter Property="Visibility" Value="Visible"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
                 </StackPanel>
             </controls:TacticalFrame>
 

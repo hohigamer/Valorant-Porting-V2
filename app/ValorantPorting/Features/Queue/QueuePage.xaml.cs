@@ -25,7 +25,7 @@ namespace ValorantPorting.Features.Queue;
 /// Right: the settings used for the next additions, and the Start / Stop control.
 /// Adding never exports: the queue only runs once started.
 /// </summary>
-public partial class QueuePage : UserControl
+public partial class QueuePage : UserControl, IPageMotion
 {
     private MainViewModel VM = null!;
     private ExportQueueViewModel Queue => VM.Queue;
@@ -284,5 +284,39 @@ public partial class QueuePage : UserControl
         {
             MessageBox.Show(Window.GetWindow(this), ex is JsonException ? LocalizationManager.Get("InvalidScene") : ex.Message);
         }
+    }
+
+    // "Split": the job list opens from its centre between two red edges; the composer slides in beside it.
+    public void Enter(Stage stage)
+    {
+        stage.TitleIn(this);
+        stage.Arrive(QueueMenuButton, 16, 0, .08, .32);
+        var w = JobsCard.ActualWidth;
+        var h = JobsCard.ActualHeight;
+        stage.Wipe(JobsCard, Edge.CenterX, true, .08, .38, Stage.InOut, .02);
+        stage.Bar(JobsCard, new Rect(w / 2 - 1, 0, 2, h), new Rect(-1, 0, 2, h), .08, .38, Stage.InOut, .4, .14, .9);
+        stage.Bar(JobsCard, new Rect(w / 2 - 1, 0, 2, h), new Rect(w - 1, 0, 2, h), .08, .38, Stage.InOut, .4, .14, .9);
+        if (QueueEmpty.IsVisible && Stage.Shown(QueueEmpty) is { Count: > 0 } empty)
+        {
+            stage.Fade(empty[0], 0, 1, .22, .16).Scale(empty[0], .6, 1, .22, .4, Stage.Back);
+            for (var i = 1; i < empty.Count; i++)
+                stage.Arrive(empty[i], 0, 8, .28 + i * .05, .32);
+        }
+        else
+        {
+            var jobs = Stage.Shown(JobList, 12);
+            for (var i = 0; i < jobs.Count; i++)
+                stage.Arrive(jobs[i], 0, 10, .22 + i * .03, .32);
+        }
+        stage.Arrive(ComposerCard, 40, 0, .14, .4);
+    }
+
+    public void Leave(Stage stage)
+    {
+        stage.TitleOut(this);
+        stage.Fade(QueueMenuButton, 1, 0, 0, .14, Stage.Away);
+        stage.Wipe(JobsCard, Edge.CenterX, false, 0, .26, Stage.Away, .02);
+        stage.Fade(JobsCard, 1, 0, .04, .2, Stage.Away);
+        stage.Depart(ComposerCard, 30, 0, 0, .22);
     }
 }

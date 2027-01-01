@@ -25,23 +25,32 @@ public partial class MainView
     {
         ShortcutSheet.Visibility = content == ShortcutSheet ? Visibility.Visible : Visibility.Collapsed;
         QuickLook.Visibility = content == QuickLook ? Visibility.Visible : Visibility.Collapsed;
-        if (OverlayOpen) return;
+        if (OverlayOpen && !_overlayClosing) return;
+        if (_overlayClosing) { PopupMotion.Cancel(ShortcutSheet); PopupMotion.Cancel(QuickLook); }
+        _overlayClosing = false;
         Overlay.Visibility = Visibility.Visible;
-        Motion.Show(OverlayScrim, MotionVariant.Fade);
-        Motion.Show(content, MotionVariant.Zoom);
+        PopupMotion.Open(content, OverlayParts(content), OverlayScrim);
     }
+
+    private bool _overlayClosing;
+
+    // What slides in after the frame opens: the title, then each row.
+    private FrameworkElement[] OverlayParts(FrameworkElement content) => content == ShortcutSheet
+        ? new FrameworkElement[] { SheetTitle }.Concat(Stage.Shown(SheetKeys, 16)).ToArray()
+        : new FrameworkElement[] { QuickImage, QuickCaption };
 
     private async void CloseOverlay()
     {
-        if (!OverlayOpen) return;
+        if (!OverlayOpen || _overlayClosing) return;
         _quickLookId++;
+        _overlayClosing = true;
         var content = QuickLook.Visibility == Visibility.Visible ? (FrameworkElement)QuickLook : ShortcutSheet;
-        _ = Motion.Hide(OverlayScrim, MotionVariant.Fade);
-        if (await Motion.Hide(content, MotionVariant.Zoom))
+        await PopupMotion.Close(content, () =>
         {
             Overlay.Visibility = Visibility.Collapsed;
             QuickImage.Source = null;
-        }
+            _overlayClosing = false;
+        }, OverlayParts(content), OverlayScrim);
         // keep the keyboard on the card that was previewed, so the arrows keep browsing
         AssetsView.FocusSelected();
     }

@@ -8,8 +8,8 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24 20">
         <StackPanel MaxWidth="860" HorizontalAlignment="Stretch" Margin="0 0 0 20">
             <Grid MinHeight="44"><StackPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Tag="{DynamicResource TabHelp}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" Style="{StaticResource PageTitle}"/><controls:HeadingMark/></StackPanel></Grid>
-            <controls:TacticalFrame Style="{StaticResource PanelCard}" Padding="28" Margin="0 24 0 0">
-                <StackPanel>
+            <controls:TacticalFrame x:Name="HelpCard" Style="{StaticResource PanelCard}" Padding="28" Margin="0 24 0 0">
+                <StackPanel x:Name="HelpBody">
                     <TextBlock Tag="{DynamicResource HelpConnectGame}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" FontFamily="{StaticResource DisplayFont}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource MainTextBrush}"/>
                     <TextBlock Text="{DynamicResource HelpChoosePaks}" Style="{StaticResource PageSubtitle}" TextWrapping="Wrap" Margin="0 8 0 26"/>
                     <TextBlock Tag="{DynamicResource HelpOpenBlender}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" FontFamily="{StaticResource DisplayFont}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource MainTextBrush}"/>

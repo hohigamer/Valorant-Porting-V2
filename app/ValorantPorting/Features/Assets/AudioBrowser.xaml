@@ -111,7 +111,13 @@
        <TextBlock x:Name="ExportEveryLabel" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" VerticalAlignment="Center"/>
       </Button>
      </UniformGrid>
-     <TextBlock x:Name="Status" Margin="0 10 0 0" Foreground="{StaticResource SubTextBrush}" TextWrapping="Wrap" FontSize="12" Text="{DynamicResource AudioHint}"/>
+     <TextBlock x:Name="Status" Margin="0 10 0 0" Foreground="{StaticResource SubTextBrush}" TextWrapping="Wrap" FontSize="12" AutomationProperties.LiveSetting="Polite">
+      <TextBlock.Style>
+       <Style TargetType="TextBlock">
+        <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
+       </Style>
+      </TextBlock.Style>
+     </TextBlock>
     </StackPanel>
    </Grid>
   </controls:TacticalFrame>

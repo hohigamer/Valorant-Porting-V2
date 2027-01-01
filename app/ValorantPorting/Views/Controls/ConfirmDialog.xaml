@@ -1,0 +1,28 @@
+<UserControl x:Class="ValorantPorting.Views.Controls.ConfirmDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:ValorantPorting.Views.Controls"
+    KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="OnKey">
+    <Grid>
+        <Border x:Name="Scrim" MouseLeftButtonDown="OnScrimClick">
+            <Border.Background><SolidColorBrush Color="{StaticResource BgColor}" Opacity=".82"/></Border.Background>
+        </Border>
+        <controls:TacticalFrame x:Name="Frame" Style="{StaticResource PanelCard}" Padding="28 24 28 24" Width="468"
+                                HorizontalAlignment="Center" VerticalAlignment="Center"
+                                AutomationProperties.Name="{Binding Text, ElementName=Heading}">
+            <StackPanel>
+                <TextBlock x:Name="Heading" FontFamily="{StaticResource DisplayFont}" FontSize="20" FontWeight="SemiBold"
+                           Foreground="{StaticResource MainTextBrush}" TextWrapping="Wrap"/>
+                <TextBlock x:Name="Body" Margin="0 10 0 0" FontSize="14" LineHeight="21" TextWrapping="Wrap"
+                           Foreground="{StaticResource SubTextBrush}"/>
+                <CheckBox x:Name="Option" Margin="0 18 0 0" Visibility="Collapsed" FocusVisualStyle="{StaticResource KeyboardFocus}">
+                    <TextBlock x:Name="OptionText" TextWrapping="Wrap"/>
+                </CheckBox>
+                <StackPanel x:Name="Actions" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0 26 0 0">
+                    <Button x:Name="CancelButton" Style="{StaticResource SecondaryButton}" MinWidth="112" Click="OnCancel"/>
+                    <Button x:Name="ConfirmButton" Style="{StaticResource PrimaryButton}" MinWidth="112" Margin="10 0 0 0" Click="OnConfirm"/>
+                </StackPanel>
+            </StackPanel>
+        </controls:TacticalFrame>
+    </Grid>
+</UserControl>

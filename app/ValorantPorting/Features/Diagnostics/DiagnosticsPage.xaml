@@ -12,7 +12,7 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <DockPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <StackPanel x:Name="DiagnosticsActions" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Style="{StaticResource SecondaryButton}" Click="Health" ToolTip="{DynamicResource DiagRecheckHelp}" AutomationProperties.Name="{DynamicResource DiagRecheck}">
                     <StackPanel Orientation="Horizontal">
                         <controls:AppIcon Kind="Retry" Width="16" Height="16" Margin="0 0 8 0" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
@@ -34,13 +34,13 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="440"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
                 <StackPanel>
-                    <controls:TacticalFrame Style="{StaticResource PanelCard}" Padding="20 18">
+                    <controls:TacticalFrame x:Name="StatusCard" Style="{StaticResource PanelCard}" Padding="20 18">
                         <StackPanel>
                             <TextBlock Tag="{DynamicResource DiagStatus}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" Style="{StaticResource CardHeading}" Margin="0 0 0 8"/>
                             <StackPanel x:Name="StatusRows"/>
                         </StackPanel>
                     </controls:TacticalFrame>
-                    <controls:TacticalFrame Style="{StaticResource PanelCard}" Padding="20 18" Margin="0 16 0 0">
+                    <controls:TacticalFrame x:Name="MachineCard" Style="{StaticResource PanelCard}" Padding="20 18" Margin="0 16 0 0">
                         <StackPanel>
                             <TextBlock Tag="{DynamicResource DiagMachine}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" Style="{StaticResource CardHeading}" Margin="0 0 0 8"/>
                             <StackPanel x:Name="MachineRows"/>
@@ -48,7 +48,7 @@
                     </controls:TacticalFrame>
                 </StackPanel>
             </ScrollViewer>
-            <controls:TacticalFrame Grid.Column="2" Style="{StaticResource PanelCard}" Padding="20 18">
+            <controls:TacticalFrame x:Name="LogCard" Grid.Column="2" Style="{StaticResource PanelCard}" Padding="20 18">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0 0 0 10">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">

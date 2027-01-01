@@ -92,14 +92,14 @@ public partial class AssetSelectorItem : IExportableAsset
     private static readonly SemaphoreSlim CacheGate = new(8);
     private static readonly SemaphoreSlim DecodeGate = new(Math.Clamp(Environment.ProcessorCount - 2, 2, 6));
     private static readonly IconMemory Recent = new(64);
-    private Task<BitmapImage?>? _loading;
+    private Task<Icon?>? _loading;
+    private Icon? _icon;
     private bool _wanted, _shimmering;
     private string? _key;
-    private Brush? _accent;
     internal async void ShowIcon()
     {
         _wanted = true;
-        if (FullSource != null) return;
+        if (_icon != null) return;
         if (_key != null && Recent.Take(_key) is { } recent)
         {
             // Scrolling back to a card that was just released: no placeholder, only a short fade.
@@ -111,34 +111,35 @@ public partial class AssetSelectorItem : IExportableAsset
     }
     internal void ReleaseIcon()
     {
+        if (!_wanted && _icon == null) return;
         _wanted = false;
-        if (FullSource != null && _key != null) Recent.Put(_key, FullSource);
+        if (_icon != null && _key != null) Recent.Put(_key, _icon);
+        _icon = null;
         DisplayImage.Source = null;
         Placeholder.BeginAnimation(OpacityProperty, null);
         Placeholder.Opacity = 1;
         Placeholder.Visibility = Visibility.Visible;
-        FullSource = null;
     }
     internal Task EnsureIcon() => EnsureIcon(true);
     private async Task EnsureIcon(bool required)
     {
-        if (FullSource != null) return;
+        if (_icon != null) return;
         if (required) _wanted = true;
         Shimmer(true);
         try
         {
-            var bitmap = await (_loading ??= ReadIcon());
-            if (bitmap == null || FullSource != null) return;
-            Apply(bitmap, MotionVariant.Zoom);
+            var icon = await (_loading ??= ReadIcon());
+            if (icon == null || _icon != null) return;
+            Apply(icon, MotionVariant.Zoom);
         }
         catch (Exception ex) { Log.Warning(ex, "Thumbnail {Name}", DisplayName); }
         finally { _loading = null; Shimmer(false); }
     }
-    private void Apply(BitmapImage bitmap, MotionVariant reveal)
+    private void Apply(Icon icon, MotionVariant reveal)
     {
-        FullSource = bitmap;
-        DisplayImage.Source = IsMap ? CropToCard(bitmap) : bitmap;
-        if (!IsMap && !IsSpray && !IsCard) AccentRibbon.Fill = _accent ??= PickPortraitAccent(bitmap);
+        _icon = icon;
+        DisplayImage.Source = icon.Shown;
+        if (icon.Accent != null) AccentRibbon.Fill = icon.Accent;
         if (IsVisible && SystemParameters.ClientAreaAnimation)
         {
             Motion.Show(ImageHost, reveal);
@@ -198,9 +199,42 @@ public partial class AssetSelectorItem : IExportableAsset
         finally { DecodeGate.Release(); }
     }
 
-    private async Task<BitmapImage?> ReadIcon()
+    /// <summary>A thumbnail with what the card draws from it, prepared off the UI thread. The full
+    /// size image is decoded when asked for: every card holding one kept ~0.6 MB of native pixels
+    /// each, and that memory pressure made the runtime collect while categories slid in.</summary>
+    private sealed class Icon(byte[] png, BitmapSource shown, Brush? accent, BitmapImage? full)
+    {
+        public BitmapSource Shown => shown;
+        public Brush? Accent => accent;
+        public BitmapImage Full => full ??= Decode(png);
+    }
+    // Cropping and picking the accent read the pixels: on the UI thread they cost several ms and
+    // a large allocation per card, right when a category opens and its cards load together.
+    // The card shows a copy decoded at the size it is drawn: the full icon, three times larger, made
+    // the render thread upload and filter ~40 large textures on the first frame of every category.
+    private static Icon Prepare(byte[] png, double scale, bool map, bool accent)
+    {
+        int width, height;
+        using (var stream = new MemoryStream(png))
+        {
+            var frame = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0];
+            (width, height) = (frame.PixelWidth, frame.PixelHeight);
+        }
+        double boxWidth = Math.Ceiling(CardWidth * scale), boxHeight = Math.Ceiling(CardHeight * scale);
+        // maps fill the card and are cropped to it, the others fit inside it
+        var byWidth = map ? width * CardHeight < height * CardWidth : width * CardHeight >= height * CardWidth;
+        var full = byWidth ? width <= boxWidth : height <= boxHeight;
+        var image = full ? Decode(png) : byWidth ? Decode(png, width: (int)boxWidth) : Decode(png, height: (int)boxHeight);
+        BitmapSource shown = map ? CropToCard(image) : image;
+        return new(png, shown, accent ? PickPortraitAccent(shown) : null, full ? image : null);
+    }
+    private const double CardWidth = 128, CardHeight = 124;
+
+    private async Task<Icon?> ReadIcon()
     {
         var spray = IsSpray;
+        var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        bool map = IsMap, accent = !IsMap && !IsSpray && !IsCard;
         var path = ThumbnailPath();
         if (path != null)
         {
@@ -215,9 +249,9 @@ public partial class AssetSelectorItem : IExportableAsset
                     if (!File.Exists(path)) return null;
                     try
                     {
-                        var image = Decode(File.ReadAllBytes(path));
+                        var icon = Prepare(File.ReadAllBytes(path), scale, map, accent);
                         Storage.Touch(path);
-                        return image;
+                        return icon;
                     }
                     catch (Exception ex) { Log.Debug(ex, "Discarding unreadable thumbnail"); return null; }
                 }).ConfigureAwait(false);
@@ -243,16 +277,18 @@ public partial class AssetSelectorItem : IExportableAsset
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
                 }
-                return Decode(png);
+                return Prepare(png, scale, map, accent);
             }).ConfigureAwait(false);
         }
         finally { DecodeGate.Release(); }
     }
-    private static BitmapImage Decode(byte[] png)
+    private static BitmapImage Decode(byte[] png, int width = 0, int height = 0)
     {
         using var stream = new MemoryStream(png);
         var image = new BitmapImage();
         image.BeginInit();
+        image.DecodePixelWidth = width;
+        image.DecodePixelHeight = height;
         image.CacheOption = BitmapCacheOption.OnLoad; // read everything now so the stream can be disposed
         image.StreamSource = stream;
         image.EndInit();
@@ -264,15 +300,15 @@ public partial class AssetSelectorItem : IExportableAsset
     /// without keeping every icon of a long list in memory.</summary>
     private sealed class IconMemory(int capacity)
     {
-        private readonly Dictionary<string, LinkedListNode<(string Key, BitmapImage Image)>> _items = new();
-        private readonly LinkedList<(string Key, BitmapImage Image)> _order = new();
-        public void Put(string key, BitmapImage image)
+        private readonly Dictionary<string, LinkedListNode<(string Key, Icon Image)>> _items = new();
+        private readonly LinkedList<(string Key, Icon Image)> _order = new();
+        public void Put(string key, Icon image)
         {
             if (_items.Remove(key, out var old)) _order.Remove(old);
             _items[key] = _order.AddFirst((key, image));
             while (_items.Count > capacity) { _items.Remove(_order.Last!.Value.Key); _order.RemoveLast(); }
         }
-        public BitmapImage? Take(string key)
+        public Icon? Take(string key)
         {
             if (!_items.Remove(key, out var node)) return null;
             _order.Remove(node);
@@ -338,7 +374,7 @@ public partial class AssetSelectorItem : IExportableAsset
 
     private static BitmapSource CropToCard(BitmapSource image)
     {
-        const double cardRatio = 128.0 / 124.0;
+        const double cardRatio = CardWidth / CardHeight;
         int width = image.PixelWidth, height = image.PixelHeight;
         var cropWidth = Math.Min(width, (int)Math.Round(height * cardRatio));
         var cropHeight = Math.Min(height, (int)Math.Round(cropWidth / cardRatio));
@@ -357,30 +393,37 @@ public partial class AssetSelectorItem : IExportableAsset
     private void UpdateStar()
     {
         StarIcon.SetResourceReference(AppIcon.ForegroundProperty, _starred ? "AccentRedBrush" : "MainTextBrush");
-        Star.Opacity = _starred || CardBody.IsMouseOver || IsKeyboardFocusWithin ? 1 : 0;
+        // Hidden, not transparent: a transparent star still draws its shadow effect on every frame.
+        Star.Visibility = _starred || CardBody.IsMouseOver || IsKeyboardFocusWithin ? Visibility.Visible : Visibility.Hidden;
     }
 
     public Brush PortraitAccent { get; private set; } = Brushes.Transparent;
 
     // Tint the small ribbon from the actual portrait rather than assigning arbitrary character colors.
-    private static Brush PickPortraitAccent(BitmapImage image)
+    private static Brush PickPortraitAccent(BitmapSource image)
     {
         var pixels = new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0);
-        int stride = pixels.PixelWidth * 4;
-        var data = new byte[stride * pixels.PixelHeight];
-        pixels.CopyPixels(data, stride, 0);
+        pixels.Freeze();
+        int width = pixels.PixelWidth, stride = width * 4;
+        // One row at a time: the whole image is a large-object allocation, and every one of them
+        // brings the next full collection closer.
+        var row = new byte[stride];
         double best = 0;
         Color chosen = Color.FromRgb(148, 57, 83);
-        for (int i = 0; i < data.Length; i += 28)
+        for (int y = 0; y < pixels.PixelHeight; y += 2)
         {
-            if (i + 3 >= data.Length || data[i + 3] < 180) continue;
-            double r = data[i + 2], g = data[i + 1], b = data[i];
-            double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b));
-            double saturation = max - min;
-            double score = saturation * (1 - Math.Abs(max - 170) / 255);
-            if (score <= best) continue;
-            best = score;
-            chosen = Color.FromRgb((byte)(r * .7), (byte)(g * .7), (byte)(b * .7));
+            pixels.CopyPixels(new Int32Rect(0, y, width, 1), row, stride, 0);
+            for (int i = y % 7 * 4; i + 3 < row.Length; i += 28)
+            {
+                if (row[i + 3] < 180) continue;
+                double r = row[i + 2], g = row[i + 1], b = row[i];
+                double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b));
+                double saturation = max - min;
+                double score = saturation * (1 - Math.Abs(max - 170) / 255);
+                if (score <= best) continue;
+                best = score;
+                chosen = Color.FromRgb((byte)(r * .7), (byte)(g * .7), (byte)(b * .7));
+            }
         }
         var brush = new SolidColorBrush(chosen); brush.Freeze(); return brush;
     }
@@ -392,7 +435,7 @@ public partial class AssetSelectorItem : IExportableAsset
     public UObject MainAsset => _main.Value;
     public string MainAssetPath => _main.Path;
     public string AssetPath => _asset.Path;
-    public BitmapImage? FullSource { get; set; }
+    public BitmapImage? FullSource => _icon?.Full;
     public BitmapImage? Minimap { get; set; }
     public bool IsMap => aType == EAssetType.Map;
     public bool IsSpray => aType == EAssetType.Spray;

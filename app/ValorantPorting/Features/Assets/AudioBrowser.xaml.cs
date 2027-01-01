@@ -106,12 +106,16 @@ public partial class AudioBrowser : UserControl
 
     public void Filter(string query, int category, string? group, bool descending)
     {
+        // Opening the tab applies the filters again: unchanged, the list and its scroll position stay.
+        if (_filtered && query.Trim() == _query && category == _category && (group ?? "") == _group && descending == _descending) return;
+        _filtered = true;
         var typeChanged = category != _category;
         _query = query.Trim(); _category = category; _group = group ?? ""; _descending = descending;
         if (typeChanged && _done) PublishGroups();
         Refresh();
     }
 
+    private bool _filtered;
     private void Refresh()
     {
         var old = Events.SelectedItem as AudioEntry;
@@ -137,7 +141,7 @@ public partial class AudioBrowser : UserControl
         Release();
         Sounds.ItemsSource = null; SoundLanguage.Text = "";
         Actions.IsEnabled = false; ExportEvery.Visibility = Visibility.Collapsed; Actions.Columns = 1; ExportOne.Margin = new Thickness();
-        Status.Text = L("AudioHint");
+        Status.Text = "";
         if (Events.SelectedItem is not AudioEntry entry)
         {
             Title.Text = L("AudioPreview"); Title.ToolTip = null; Info.Text = L("AudioSelect"); Message.Text = "";

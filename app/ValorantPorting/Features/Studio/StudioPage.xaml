@@ -97,7 +97,7 @@
 
  <Grid Margin="24 20">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-  <DockPanel Margin="0 0 0 20">
+  <DockPanel x:Name="Header" Margin="0 0 0 20">
    <Button Style="{StaticResource SecondaryButton}" DockPanel.Dock="Right" VerticalAlignment="Center" Content="{DynamicResource Close}" Click="Back"/>
    <TextBlock x:Name="Heading" Style="{DynamicResource PageTitle}" TextTrimming="CharacterEllipsis" Margin="0 0 24 0"/>
   </DockPanel>
@@ -106,7 +106,7 @@
    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="PanelGap" Width="20"/><ColumnDefinition x:Name="PanelColumn" Width="312"/></Grid.ColumnDefinitions>
 
    <!-- Stage: the toolbar and the status line frame the view instead of covering it. -->
-   <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+   <Border x:Name="StageFrame" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
     <DockPanel>
      <Border DockPanel.Dock="Top" Height="50" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0 0 0 1" Padding="10 0">
       <DockPanel VerticalAlignment="Center">
@@ -159,7 +159,7 @@
 
    <!-- Inspector: what the export will contain, read top to bottom. -->
    <Border x:Name="Inspector" Grid.Column="2" Style="{StaticResource PanelCard}" Padding="20 20 6 20">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel Margin="0 0 14 0">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="InspectorBody" Margin="0 0 14 0">
      <TextBlock x:Name="Description" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource SubTextBrush}" Visibility="Collapsed"/>
 
      <!-- Weapon skins: the variant and level that will be exported, switched in place. -->

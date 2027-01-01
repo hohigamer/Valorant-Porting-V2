@@ -109,8 +109,12 @@ public partial class AnimationBrowser : UserControl
     }
     public void Filter(string query,string? agent,string? category,bool descending)
     {
+        // Opening the tab applies the filters again: unchanged, the list and its scroll position stay.
+        if (_filtered && query.Trim()==_query && (agent??"")==_agent && (category??"")==_type && descending==_descending) return;
+        _filtered=true;
         _query=query.Trim(); _agent=agent??""; _type=category??""; _descending=descending; Refresh();
     }
+    private bool _filtered;
     private bool _refreshing;
     private void Refresh()
     {

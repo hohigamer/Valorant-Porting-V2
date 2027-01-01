@@ -37,8 +37,9 @@ public partial class MainViewModel
     /// <summary>Switches to the Studio and previews the texture at <paramref name="path"/>.</summary>
     public void InspectTexture(string path)
     {
-        ActivePage = 8;
+        // filled before it shows, so its entrance plays over the new texture
         ShowTextureRequested?.Invoke(path);
+        ActivePage = 8;
     }
 
     /// <summary>Raised when an asset should be opened in the Studio; the Studio panel subscribes on attach.</summary>

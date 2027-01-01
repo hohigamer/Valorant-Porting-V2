@@ -10,7 +10,7 @@
             <Grid x:Name="ImageHost"><Image x:Name="DisplayImage" Width="128" Height="124" Stretch="Uniform" AutomationProperties.Name="{Binding DisplayName}" RenderOptions.BitmapScalingMode="HighQuality" Style="{StaticResource ArtworkZoom}"/></Grid>
             <!-- Hidden until the card is hovered or focused, unless the asset is a favorite: a faint star
                  drawn over every portrait got lost in the artwork. The shadow keeps it readable on light art. -->
-            <Button x:Name="Star" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource IconGhostButton}" ToolTip="{DynamicResource VPStar}" AutomationProperties.Name="{DynamicResource VPStar}" Opacity="0">
+            <Button x:Name="Star" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource IconGhostButton}" ToolTip="{DynamicResource VPStar}" AutomationProperties.Name="{DynamicResource VPStar}" Visibility="Hidden">
                 <local:AppIcon x:Name="StarIcon" Kind="Star" Width="16" Height="16">
                     <local:AppIcon.Effect><DropShadowEffect BlurRadius="6" ShadowDepth="0" Opacity=".9" Color="#0F1923"/></local:AppIcon.Effect>
                 </local:AppIcon>

@@ -169,7 +169,9 @@ public partial class StudioPage
             Swatch.Source = src;
             if (m == null)
             {
+                var first = Flat.Source == null;
                 Flat.Source = src;
+                if (first) Reveal(Flat);
                 StatusStats.Text = $"{size}   ·   {new FileInfo(map.File).Length / 1024d:N0} KB";
             }
         }

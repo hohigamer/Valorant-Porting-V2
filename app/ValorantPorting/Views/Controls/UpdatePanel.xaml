@@ -15,11 +15,12 @@
                 <TextBlock Text="{DynamicResource Updates}" FontSize="14" FontFamily="{StaticResource DisplayFont}" FontWeight="Bold"
                            Foreground="{StaticResource MainTextBrush}"/>
             </DockPanel>
-            <DockPanel Margin="0 6 0 8">
-                <TextBlock x:Name="Status" Text="{DynamicResource UpdateReady}" AutomationProperties.LiveSetting="Polite"
+            <!-- At rest the button says it all; a status line appears only once there is something to report. -->
+            <DockPanel x:Name="StatusRow" Margin="0 6 0 0" Visibility="Collapsed">
+                <TextBlock x:Name="Status" AutomationProperties.LiveSetting="Polite"
                            Foreground="{StaticResource SubTextBrush}" FontSize="12" TextWrapping="Wrap"/>
             </DockPanel>
-            <Grid Height="34">
+            <Grid Height="34" Margin="0 8 0 0">
                 <Button x:Name="ActionButton" Style="{StaticResource SecondaryButton}" Content="{DynamicResource UpdateCheck}"
                         FontSize="12" Padding="4 0" MinHeight="0" Click="OnAction"/>
                 <StackPanel x:Name="ProgressArea" Visibility="Collapsed" VerticalAlignment="Center">

@@ -20,7 +20,7 @@
     xmlns:studio="clr-namespace:ValorantPorting.Features.Studio"
     Title="Valorant Porting" Width="1672" Height="941" MinWidth="1180" MinHeight="720"
     WindowStyle="None" ResizeMode="CanResize" WindowStartupLocation="CenterScreen"
-    FontFamily="Inter, Segoe UI" FontSize="16" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+    FontFamily="Inter, Segoe UI" FontSize="16" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="Grayscale"
     Background="{StaticResource BgBrush}" Foreground="{StaticResource MainTextBrush}"
     Loaded="OnLoaded" PreviewKeyDown="OnWindowPreviewKeyDown" StateChanged="OnWindowStateChanged">
     <shell:WindowChrome.WindowChrome><shell:WindowChrome CornerRadius="0" CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0" UseAeroCaptionButtons="False"/></shell:WindowChrome.WindowChrome>
@@ -148,7 +148,7 @@
             <Grid x:Name="QuickLook" Margin="72 64 72 40" Visibility="Collapsed" AutomationProperties.Name="{DynamicResource KeyQuickLook}">
                 <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <Image x:Name="QuickImage" Stretch="Uniform" MaxWidth="1024" MaxHeight="1024" RenderOptions.BitmapScalingMode="HighQuality" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                <DockPanel Grid.Row="1" Margin="0 28 0 0" HorizontalAlignment="Center" MaxWidth="900">
+                <DockPanel x:Name="QuickCaption" Grid.Row="1" Margin="0 28 0 0" HorizontalAlignment="Center" MaxWidth="900">
                     <TextBlock x:Name="QuickName" DockPanel.Dock="Top" HorizontalAlignment="Center" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource MainTextBrush}" TextTrimming="CharacterEllipsis"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0 10 0 0" TextElement.FontSize="13">
                         <TextBlock x:Name="QuickPosition" Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" Margin="0 0 22 0" Typography.NumeralAlignment="Tabular"/>
@@ -163,7 +163,7 @@
             </Grid>
             <controls:TacticalFrame x:Name="ShortcutSheet" Style="{StaticResource PanelCard}" Padding="32 28 32 18" Width="520" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="{DynamicResource KeysTitle}">
                 <StackPanel>
-                    <DockPanel Margin="0 0 0 22">
+                    <DockPanel x:Name="SheetTitle" Margin="0 0 0 22">
                         <Button DockPanel.Dock="Right" Style="{StaticResource IconGhostButton}" Margin="0 -6 -10 0" VerticalAlignment="Top" Click="OnCloseOverlayClick" ToolTip="{DynamicResource Close}" AutomationProperties.Name="{DynamicResource Close}"><controls:AppIcon Kind="Close" Width="16" Height="16"/></Button>
                         <TextBlock Tag="{DynamicResource KeysTitle}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" FontFamily="{StaticResource DisplayFont}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource MainTextBrush}" VerticalAlignment="Center"/>
                     </DockPanel>
@@ -171,6 +171,8 @@
                 </StackPanel>
             </controls:TacticalFrame>
         </Grid>
+        <!-- confirmations (ConfirmDialog) open here, above every page and overlay -->
+        <Grid Grid.ColumnSpan="2" Grid.RowSpan="2" x:Name="DialogLayer"/>
         <Grid Grid.ColumnSpan="2" Grid.RowSpan="2" x:Name="StartupLayer" Visibility="Collapsed" Background="{StaticResource BgBrush}"/>
         <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0 0 0 1" shell:WindowChrome.IsHitTestVisibleInChrome="True">
             <Button Style="{StaticResource CaptionButton}" Click="OnMinimizeClick" AutomationProperties.Name="{DynamicResource Minimize}" ToolTip="{DynamicResource Minimize}"><Path Data="M0,.5 L10,.5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" Width="10" Height="1"/></Button>

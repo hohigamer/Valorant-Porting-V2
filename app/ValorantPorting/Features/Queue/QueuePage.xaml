@@ -24,7 +24,7 @@
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="360"/></Grid.ColumnDefinitions>
             <!-- Jobs: what is running, waiting and finished -->
-            <controls:TacticalFrame Style="{StaticResource PanelCard}" Padding="20">
+            <controls:TacticalFrame x:Name="JobsCard" Style="{StaticResource PanelCard}" Padding="20">
                 <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <StackPanel x:Name="QueueHeader" Margin="0 0 0 14">
@@ -102,7 +102,7 @@
                 </Grid>
             </controls:TacticalFrame>
             <!-- Composer: what gets added next, and how -->
-            <controls:TacticalFrame Grid.Column="1" Style="{StaticResource PanelCard}" Margin="16 0 0 0" Padding="0">
+            <controls:TacticalFrame x:Name="ComposerCard" Grid.Column="1" Style="{StaticResource PanelCard}" Margin="16 0 0 0" Padding="0">
                 <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20 20 20 8">

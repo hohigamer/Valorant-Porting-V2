@@ -8,6 +8,7 @@ using System.Windows.Data;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
 using ValorantPorting.AppUtils;
+using ValorantPorting.Views.Extensions;
 
 namespace ValorantPorting.Features.Studio;
 
@@ -37,6 +38,7 @@ public partial class StudioPage
             PartSize.Text = StatusStats.Text = "";
             StageMessage.Text = LocalizationManager.Get("StudioLoading");
         }
+        var onScreen = Stage.Shown(InspectorBody, 12);
         try
         {
             var members = part.Members ?? new[] { part };
@@ -106,6 +108,7 @@ public partial class StudioPage
             Textures.SelectedItem = tiles.Count == 0 ? null : (keep ? tiles.FirstOrDefault(t => t.Name == shown) : null) ?? tiles[0];
             if (!keep) Reset(s, e);
             RenderMode(s, e);
+            if (!keep) Reveal(View, onScreen);
         }
         catch (Exception ex) { if (version == _change) Fail(ex); }
     }

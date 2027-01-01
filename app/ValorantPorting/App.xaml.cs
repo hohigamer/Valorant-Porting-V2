@@ -52,6 +52,7 @@ public partial class App
         }
         _primary = true;
         base.OnStartup(e);
+        Views.Extensions.PopupMotion.Install();
 
         AppFolders.Root.Create();
         AppFolders.Data.Create();

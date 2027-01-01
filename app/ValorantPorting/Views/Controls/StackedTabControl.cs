@@ -5,6 +5,8 @@ using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
+using ValorantPorting.AppUtils;
 using ValorantPorting.Views.Extensions;
 
 namespace ValorantPorting.Views.Controls;
@@ -30,7 +32,13 @@ public class StackedTabControl : TabControl
     /// <summary>Position of a page in the order the user reads the navigation; defaults to its index.</summary>
     public Func<int, int>? Rank { get; set; }
 
+    // Choreographies are written at their natural pace; a switch plays them tighter. The entrance
+    // waits at most MaxWait for the exit, so the new page is moving within a few frames of the click.
+    private const double LeavePace = .5, EnterPace = .62, MaxWait = .035;
+
     private readonly Dictionary<object, ContentPresenter> _pages = new();
+    // The choreography each page is running (IPageMotion pages only).
+    private readonly Dictionary<ContentPresenter, Stage> _stages = new();
     private Grid? _host;
 
     public ContentPresenter? SelectedPage => SelectedItem is { } item ? PageOf(item) : null;
@@ -62,7 +70,8 @@ public class StackedTabControl : TabControl
     {
         // Show the new page before handlers run, so they already see it on screen.
         var previous = e.RemovedItems.Count > 0 ? e.RemovedItems[0] : null;
-        Sync(previous);
+        using (FrameTrace.Time($"switch {Name}"))
+            Sync(previous);
         base.OnSelectionChanged(e);
     }
 
@@ -76,19 +85,7 @@ public class StackedTabControl : TabControl
         ContentPresenter? entering = null;
         if (selected != null)
         {
-            entering = PageOf(selected);
-            if (entering == null)
-            {
-                var tab = selected as TabItem ?? ItemContainerGenerator.ContainerFromItem(selected) as TabItem;
-                entering = new ContentPresenter
-                {
-                    Content = tab != null ? tab.Content : selected,
-                    ContentTemplate = tab?.ContentTemplate ?? ContentTemplate,
-                    ContentTemplateSelector = tab?.ContentTemplateSelector ?? ContentTemplateSelector
-                };
-                _pages[selected] = entering;
-                _host.Children.Add(entering);
-            }
+            entering = PageOf(selected) ?? Create(selected);
         }
 
         foreach (var page in _pages.Values)
@@ -107,6 +104,7 @@ public class StackedTabControl : TabControl
             }
             else if (page.Visibility != Visibility.Collapsed)
             {
+                StopStage(page);
                 Motion.Reset(page);
                 page.Visibility = Visibility.Collapsed;
             }
@@ -114,9 +112,33 @@ public class StackedTabControl : TabControl
 
         if (leaving != null && leaving.IsKeyboardFocusWithin) Focus();
         if (entering == null) return;
+        StopStage(entering);
         if (!animate)
         {
             Motion.Reset(entering);
+            return;
+        }
+
+        // Pages with their own choreography: the one leaving plays a quick exit, and the next one
+        // starts its entrance almost at once, over that exit, so the click answers right away.
+        var enterMotion = Motion.Reduced ? null : entering.Content as IPageMotion;
+        var leaveMotion = Motion.Reduced ? null : leaving!.Content as IPageMotion;
+        if (enterMotion != null || leaveMotion != null)
+        {
+            var overlap = 0d;
+            if (leaveMotion != null) overlap = Math.Min(LeaveStaged(leaving!, leaveMotion) * .3, MaxWait);
+            else Leave(leaving!, MotionVariant.Fade);
+            Motion.Reset(entering);
+            if (enterMotion != null)
+            {
+                entering.UpdateLayout();
+                var stage = new Stage { Delay = overlap, Pace = EnterPace, StopAtEnd = true, Name = $"enter {entering.Content.GetType().Name}" };
+                // nothing of the new page shows before its choreography starts
+                stage.Fade(entering, 0, 1, 0, .001);
+                enterMotion.Enter(stage);
+                _stages[entering] = stage.Run();
+            }
+            else Motion.Show(entering, MotionVariant.Fade);
             return;
         }
 
@@ -129,6 +151,47 @@ public class StackedTabControl : TabControl
         Leave(leaving!, vertical
             ? forward ? MotionVariant.SlideDown : MotionVariant.SlideUp
             : forward ? MotionVariant.PageBackward : MotionVariant.PageForward);
+    }
+
+    private ContentPresenter Create(object item)
+    {
+        var tab = item as TabItem ?? ItemContainerGenerator.ContainerFromItem(item) as TabItem;
+        var page = new ContentPresenter
+        {
+            Content = tab != null ? tab.Content : item,
+            ContentTemplate = tab?.ContentTemplate ?? ContentTemplate,
+            ContentTemplateSelector = tab?.ContentTemplateSelector ?? ContentTemplateSelector
+        };
+        _pages[item] = page;
+        _host!.Children.Add(page);
+        return page;
+    }
+
+    /// <summary>
+    /// Builds the pages not visited yet while the app is idle, one per pass: each is laid out hidden
+    /// (templates, bindings, Loaded) and collapsed again, so its first visit costs a few ms instead of
+    /// the ~40 ms that made that click late.
+    /// </summary>
+    public async void Prepare()
+    {
+        var items = new List<object>();
+        foreach (var item in Items) items.Add(item);
+        foreach (var item in items)
+        {
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            if (_host == null || !IsLoaded || PageOf(item) != null) continue;
+            using (FrameTrace.Time("prepare page"))
+            {
+                var page = Create(item);
+                page.Visibility = Visibility.Hidden;
+                page.IsHitTestVisible = false;
+                page.UpdateLayout();
+            }
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            // selected meanwhile: Sync already showed it
+            if (!ReferenceEquals(PageOf(item), SelectedPage) && PageOf(item) is { Visibility: Visibility.Hidden } built)
+                built.Visibility = Visibility.Collapsed;
+        }
     }
 
     // The stock peer reads page content from PART_SelectedContentHost, which this control replaces;
@@ -147,6 +210,44 @@ public class StackedTabControl : TabControl
             if (peer.GetChildren() is { } inner) children.AddRange(inner);
             return children;
         }
+    }
+
+    private void StopStage(ContentPresenter page)
+    {
+        if (!_stages.Remove(page, out var stage)) return;
+        stage.Stop();
+    }
+
+    /// <summary>Starts a page's exit and returns its length; the page collapses when it ends.</summary>
+    private double LeaveStaged(ContentPresenter page, IPageMotion motion)
+    {
+        StopStage(page);
+        Motion.Reset(page);
+        var stage = new Stage { Pace = LeavePace, Name = $"leave {page.Content.GetType().Name}" };
+        motion.Leave(stage);
+        _stages[page] = stage.Run();
+        Collapse(page, stage);
+        return stage.Length;
+    }
+
+    private async void Collapse(ContentPresenter page, Stage stage)
+    {
+        // False when the page was re-selected (or reset) mid-exit: its entrance owns it now.
+        if (!await stage.Finished || ReferenceEquals(page, SelectedPage)) return;
+        page.Visibility = Visibility.Collapsed;
+        StopStage(page);
+    }
+
+    /// <summary>Plays the selected page's entrance from scratch, e.g. when the workspace first appears.</summary>
+    public void PlayEntrance(double delay = 0)
+    {
+        if (Motion.Reduced || SelectedPage is not { Content: IPageMotion motion } page) return;
+        StopStage(page);
+        page.UpdateLayout();
+        var stage = new Stage { Delay = delay, StopAtEnd = true };
+        stage.Fade(page, 0, 1, 0, .001);
+        motion.Enter(stage);
+        _stages[page] = stage.Run();
     }
 
     private async void Leave(ContentPresenter page, MotionVariant toward)

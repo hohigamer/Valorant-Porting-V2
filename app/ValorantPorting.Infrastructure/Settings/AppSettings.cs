@@ -66,6 +66,9 @@ public partial class AppSettings : ObservableObject
     // Set when the file exists but could not be read: it is copied aside before the first save replaces it.
     private bool _preserveExistingFile;
 
+    // Set when the preferences came from the backup: the damaged file must not replace it at the next save.
+    private bool _keepBackup;
+
     public static AppSettings Load()
     {
         AppSettings? settings;
@@ -76,6 +79,7 @@ public partial class AppSettings : ObservableObject
             {
                 Log.Warning("Preferences restored from the previous save");
                 settings = previous;
+                settings._keepBackup = true;
             }
             settings ??= new AppSettings();
             settings._preserveExistingFile = preserve;
@@ -123,9 +127,10 @@ public partial class AppSettings : ObservableObject
                 WithRetry(() =>
                 {
                     // Replace can stop after moving the old file to the backup: the next attempt then only moves.
-                    if (File.Exists(path)) File.Replace(TemporaryPath, path, BackupPath, true);
+                    if (File.Exists(path)) File.Replace(TemporaryPath, path, _keepBackup ? null : BackupPath, true);
                     else File.Move(TemporaryPath, path);
                 });
+                _keepBackup = false;
             }
             catch
             {

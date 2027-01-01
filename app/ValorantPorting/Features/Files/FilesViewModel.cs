@@ -33,6 +33,7 @@ public sealed partial class FilesViewModel : ObservableObject, IDisposable
     [ObservableProperty] private ObservableCollection<ExportFileItem> exportFiles = new();
     // Every exported file is listed at once: the list is virtualized, so only visible rows cost anything.
     private ExportFileItem[] _index = Array.Empty<ExportFileItem>();
+    private bool _listed;
     [ObservableProperty] private string fileFilter = "";
     [ObservableProperty] private FileKind fileKind = FileKind.All;
     [ObservableProperty] private ExportFileItem? selectedFile;
@@ -44,7 +45,7 @@ public sealed partial class FilesViewModel : ObservableObject, IDisposable
     partial void OnFileKindChanged(FileKind value) => Filter();
 
     /// <summary>Marks the index stale when anything changes in the folder. The folder may not exist yet:
-    /// the first export creates it, and opening the page reads it again anyway.</summary>
+    /// the first export creates it, and opening the page reads it again then.</summary>
     public void Watch()
     {
         if (_watcher != null || !Directory.Exists(_root)) return;
@@ -124,6 +125,9 @@ public sealed partial class FilesViewModel : ObservableObject, IDisposable
     /// <summary>Replaces the index, keeping the filters and the selected file when it is still listed.</summary>
     public void Show(ExportFileItem[] files)
     {
+        // an unchanged folder keeps the list as it is, rows and scroll included
+        if (_listed && files.SequenceEqual(_index)) return;
+        _listed = true;
         _index = files;
         IndexKinds();
         Filter();
@@ -145,7 +149,9 @@ public sealed partial class FilesViewModel : ObservableObject, IDisposable
         var selected = SelectedFile;
         ExportFiles = new ObservableCollection<ExportFileItem>(files);
         SelectedFile = selected is not null ? files.FirstOrDefault(f => f.FullPath == selected.FullPath) : null;
-        FileSummary = string.Format(LocalizationManager.Get("FilesSummary"), files.Length, ExportFileItem.Format(files.Sum(f => f.Bytes)));
+        // The kind chips already count every file, so the count only adds something while a search narrows the list.
+        var size = ExportFileItem.Format(files.Sum(f => f.Bytes));
+        FileSummary = FileFilter.Length == 0 ? size : string.Format(LocalizationManager.Get("FilesSummary"), files.Length, size);
     }
 
     private void IndexKinds()

@@ -10,6 +10,7 @@ using System.Windows.Media.Animation;
 using ValorantPorting.AppUtils;
 using ValorantPorting.Services;
 using ValorantPorting.ViewModels;
+using ValorantPorting.Views.Extensions;
 
 namespace ValorantPorting.Views.Controls;
 
@@ -19,9 +20,10 @@ public partial class UpdatePanel : UserControl
     private AppRelease? _available;
     private CancellationTokenSource? _operation;
     private bool _started;
-    private string _statusKey = "UpdateReady";
+    private string? _statusKey;
     private object? _statusArg;
     private string? _actionKey = "UpdateCheck";
+    private bool _flagged;
 
     public UpdatePanel() => InitializeComponent();
 
@@ -50,8 +52,14 @@ public partial class UpdatePanel : UserControl
 
     private void Relocalize()
     {
-        Status.Text = Text(_statusKey, _statusArg);
+        ShowStatus(_statusKey == null ? "" : Text(_statusKey, _statusArg));
         if (_actionKey != null) ActionButton.Content = Text(_actionKey);
+    }
+
+    private void ShowStatus(string text)
+    {
+        Status.Text = text;
+        StatusRow.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void Present(string statusKey, string? actionKey, bool highlight = false, object? arg = null)
@@ -59,7 +67,7 @@ public partial class UpdatePanel : UserControl
         _statusKey = statusKey;
         _statusArg = arg;
         _actionKey = actionKey;
-        Status.Text = Text(statusKey, arg);
+        ShowStatus(Text(statusKey, arg));
         Status.SetResourceReference(TextBlock.ForegroundProperty, highlight ? "AccentRedBrush" : "SubTextBrush");
         Frame.SetResourceReference(Border.BorderBrushProperty, highlight ? "AccentRedBrush" : "LineBrush");
         ActionButton.SetResourceReference(StyleProperty, highlight ? "PrimaryButton" : "SecondaryButton");
@@ -68,6 +76,10 @@ public partial class UpdatePanel : UserControl
         ProgressArea.Visibility = actionKey == null ? Visibility.Visible : Visibility.Collapsed;
         Bar.IsIndeterminate = false;
         Amount.Text = "";
+        // An available update is the one important moment here: the panel is cut in again and keeps its brackets.
+        if (highlight && actionKey != null && !_flagged && IsVisible) PopupMotion.Open(Frame, style: PopupStyle.Slice);
+        else if (!highlight) PopupMotion.Cancel(Frame);
+        _flagged = highlight;
     }
 
     private void Busy(string statusKey)

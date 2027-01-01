@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using ValorantPorting.AppUtils;
 using ValorantPorting.Services;
@@ -24,7 +25,15 @@ public partial class MainView
     {
         InitializeComponent();
         Shortcuts.Fill(SheetKeys, true);
-        SourceInitialized += (_, _) => WindowFrame.Apply(this);
+        var minimum = new Size(MinWidth, MinHeight);
+        SourceInitialized += (_, _) =>
+        {
+            WindowFrame.Apply(this);
+            WindowFrame.KeepInWorkArea(this, minimum);
+        };
+        // The first size must fit too; KeepInWorkArea follows the screen the window is on afterwards.
+        MinWidth = Math.Min(MinWidth, SystemParameters.WorkArea.Width);
+        MinHeight = Math.Min(MinHeight, SystemParameters.WorkArea.Height);
         Width = Math.Min(1672, Math.Max(MinWidth, SystemParameters.WorkArea.Width - 40));
         Height = Math.Min(941, Math.Max(MinHeight, SystemParameters.WorkArea.Height - 40));
         VM = vm;
@@ -70,7 +79,8 @@ public partial class MainView
             if (index == 0) AssetsView.ScheduleIcons();
             if (index == 2) VM.RequestDiagnostics();
         }
-        if (index == 1 && !VM.Files.RefreshCommand.IsRunning) await VM.Files.RefreshCommand.ExecuteAsync(null);
+        // only when the watcher saw a change: rebuilding the list mid-entrance cost a frame on every visit
+        if (index == 1) await VM.Files.RefreshIfChanged();
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -120,6 +130,11 @@ public partial class MainView
             StartupLayer.Children.Clear();
             StartupLayer.Visibility = Visibility.Collapsed;
         }
+        WorkspaceTabs.Prepare();
+        // and the asset categories, whose first opening laid out a screen of cards (35-50 ms) mid-transition
+        AssetsView.AssetControls.Prepare();
+        // the export list is read now, so the first visit to Files has nothing left to build
+        _ = VM.Files.RefreshIfChanged();
         // Trim regenerable caches once the workspace is up; never blocks the UI.
         _ = Task.Run(() =>
         {
@@ -155,6 +170,8 @@ public partial class MainView
 
     private async void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        // an open confirmation owns the keyboard
+        if (ConfirmDialog.Showing) return;
         if (StartupLayer.IsVisible)
         {
             if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is Key.Q or Key.D or Key.F or Key.R)

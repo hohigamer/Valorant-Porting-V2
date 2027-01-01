@@ -17,7 +17,7 @@
             <StackPanel VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal"><TextBlock Tag="{DynamicResource TabFiles}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" Style="{StaticResource PageTitle}"/><controls:HeadingMark/></StackPanel>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <StackPanel x:Name="HeaderActions" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <Button Content="{DynamicResource Refresh}" Command="{Binding RefreshCommand}" Style="{StaticResource SecondaryButton}" Margin="0 0 10 0"/>
                 <Button Content="{DynamicResource OpenFolder}" Command="{Binding OpenFolderCommand}" Style="{StaticResource SecondaryButton}"/>
             </StackPanel>
@@ -45,7 +45,7 @@
                 <ColumnDefinition Width="16"/>
                 <ColumnDefinition Width="320"/>
             </Grid.ColumnDefinitions>
-            <controls:TacticalFrame Style="{StaticResource PanelCard}" Padding="6">
+            <controls:TacticalFrame x:Name="FilesCard" Style="{StaticResource PanelCard}" Padding="6">
                 <Grid>
                     <ListBox x:Name="FilesList" ItemsSource="{Binding ExportFiles}" SelectedItem="{Binding SelectedFile}" Background="Transparent" BorderThickness="0"
                              ItemContainerStyle="{StaticResource FileRow}" MouseDoubleClick="OnFileDoubleClick" PreviewKeyDown="OnFilesKeyDown" SelectionChanged="OnFileSelected"
@@ -85,7 +85,7 @@
                 </Grid>
             </controls:TacticalFrame>
             <!-- Details of the selected file -->
-            <controls:TacticalFrame Grid.Column="2" Style="{StaticResource PanelCard}" Padding="18">
+            <controls:TacticalFrame x:Name="FileDetailCard" Grid.Column="2" Style="{StaticResource PanelCard}" Padding="18">
                 <Grid>
                     <TextBlock x:Name="FileNoSelection" Text="{DynamicResource FileNoSelection}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="220" Foreground="{StaticResource SubTextBrush}" LineHeight="21" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <Grid x:Name="FileDetail" Visibility="Collapsed">

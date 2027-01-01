@@ -307,6 +307,21 @@ public sealed class AppSettingsTests : IDisposable
     }
 
     [Fact]
+    public void Preferences_restored_from_the_backup_keep_it_after_the_next_save()
+    {
+        File.WriteAllText(AppSettings.BackupPath, Saved);
+        File.WriteAllText(FilePath, "{\"BlenderPort\": 26");
+        var settings = AppSettings.Load();
+        settings.BoneSize = 300;
+
+        settings.Save();
+
+        Assert.Equal(Saved, File.ReadAllText(AppSettings.BackupPath));
+        File.WriteAllText(FilePath, "{\"BlenderPort\": 27");
+        Assert.Equal(25000, AppSettings.Load().BlenderPort);
+    }
+
+    [Fact]
     public async Task Saves_succeed_while_another_program_keeps_reading_the_file()
     {
         var settings = AppSettings.Load();

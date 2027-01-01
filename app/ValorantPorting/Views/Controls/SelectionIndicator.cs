@@ -110,7 +110,7 @@ public sealed class SelectionIndicator : Decorator
             _placed = false;
             return;
         }
-        var origin = selected.TranslatePoint(new Point(Inset.Left, Inset.Top), (UIElement)parent);
+        var origin = LayoutOffset(selected, parent, new Point(Inset.Left, Inset.Top));
         var width = Math.Max(0, selected.RenderSize.Width - Inset.Left - Inset.Right);
         var height = Math.Max(0, selected.RenderSize.Height - Inset.Top - Inset.Bottom);
         Width = width;
@@ -133,5 +133,14 @@ public sealed class SelectionIndicator : Decorator
         }
         if (Opacity < 1) Motion.Animate(this, OpacityProperty, 1, Motion.Hover);
         _placed = true;
+    }
+
+    // The item's place in layout, leaving out render transforms: an item caught mid-entrance (sliding
+    // in) would otherwise leave the highlight parked where it was when measured.
+    private static Point LayoutOffset(Visual item, Visual ancestor, Point point)
+    {
+        for (var visual = item; visual != null && !ReferenceEquals(visual, ancestor); visual = VisualTreeHelper.GetParent(visual) as Visual)
+            point += VisualTreeHelper.GetOffset(visual);
+        return point;
     }
 }

@@ -25,7 +25,7 @@ namespace ValorantPorting.Features.Diagnostics;
 /// The Diagnostics page: live status checks, machine details and the activity log,
 /// plus a single zip with everything a developer needs to reproduce a bug.
 /// </summary>
-public partial class DiagnosticsPage : UserControl
+public partial class DiagnosticsPage : UserControl, IPageMotion
 {
     private MainViewModel VM = null!;
     private bool _initialized;
@@ -307,5 +307,34 @@ public partial class DiagnosticsPage : UserControl
             }
             File.Move(temporary, path, true);
         });
+    }
+
+    // "Boot": the status cards scan in row by row, then the log prints behind a red cursor line.
+    public void Enter(Stage stage)
+    {
+        stage.TitleIn(this);
+        var actions = Stage.Shown(DiagnosticsActions);
+        for (var i = 0; i < actions.Count; i++)
+            stage.Arrive(actions[i], 16, 0, .06 + i * .05, .32);
+        Boot(stage, StatusCard, StatusRows, .1);
+        Boot(stage, MachineCard, MachineRows, .16);
+        stage.Wipe(LogCard, Edge.Top, true, .14, .5, Stage.InOut, .02).Scan(LogCard, Edge.Top, true, .14, .5, Stage.InOut);
+    }
+
+    private static void Boot(Stage stage, FrameworkElement card, Panel rows, double at)
+    {
+        stage.Wipe(card, Edge.Top, true, at, .32, soft: .04).Scan(card, Edge.Top, true, at, .32);
+        var shown = Stage.Shown(rows);
+        for (var i = 0; i < shown.Count; i++)
+            stage.Arrive(shown[i], -8, 0, at + .08 + i * .025, .28);
+    }
+
+    public void Leave(Stage stage)
+    {
+        stage.TitleOut(this);
+        stage.Fade(DiagnosticsActions, 1, 0, 0, .14, Stage.Away);
+        stage.Wipe(LogCard, Edge.Top, false, 0, .26, Stage.Away, .02);
+        foreach (var card in new FrameworkElement[] { StatusCard, MachineCard })
+            stage.Fade(card, 1, 0, .02, .2, Stage.Away).Scale(card, 1, .985, .02, .24, Stage.Away);
     }
 }

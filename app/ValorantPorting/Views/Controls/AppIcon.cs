@@ -6,7 +6,7 @@ using System.Windows.Media;
 
 namespace ValorantPorting.Views.Controls;
 
-public enum IconKind { Home, Activity, Help, Assets, Files, Blender, Settings, Agent, Weapon, Melee, Buddy, Flex, Map, Spray, Ability, Shuffle, Sort, SortDescending, Close, ArrowRight, Gear, Text, Star, More, ChevronLeft, ChevronRight, Prop, Discord, Queue, Storage, Animation, Export, Globe, Rig, Palette, Pause, Play, Retry, Stop, Plus, Copy, Light, Backdrop, Recenter, Compare, Camera, Audio, Card }
+public enum IconKind { Home, Activity, Help, Assets, Files, Blender, Settings, Agent, Weapon, Melee, Buddy, Flex, Map, Spray, Ability, Shuffle, Sort, SortDescending, Close, ArrowRight, Gear, Text, Star, More, ChevronLeft, ChevronRight, Prop, Discord, Queue, Storage, Animation, Export, Globe, Rig, Palette, Pause, Play, Retry, Stop, Plus, Copy, Light, Backdrop, Recenter, Compare, Camera, Audio, Card, Alert, Lock }
 
 /// <summary>
 /// Resource and brand silhouettes use the same 24-unit grid as the outline controls.
@@ -80,6 +80,10 @@ public sealed class AppIcon : FrameworkElement
         [IconKind.Camera] = Icon("M4,9 Q4,7 6,7 L8,7 L9.5,5 L14.5,5 L16,7 L18,7 Q20,7 20,9 L20,17 Q20,19 18,19 L6,19 Q4,19 4,17 Z M15.5,12.8 A3.5,3.5 0 1 1 8.5,12.8 A3.5,3.5 0 1 1 15.5,12.8",
             "M15.5,12.8 A3.5,3.5 0 1 1 8.5,12.8 A3.5,3.5 0 1 1 15.5,12.8"),
         [IconKind.Queue] = Icon("M4,5 L16,5 M4,10.5 L16,10.5 M4,16 L10.5,16 M14.5,13.5 L19.5,16.3 L14.5,19.1 Z"),
+        [IconKind.Alert] = Icon("M20.5,12 A8.5,8.5 0 1 1 3.5,12 A8.5,8.5 0 1 1 20.5,12 M12,7.5 L12,12.8 M12,16.4 L12,16.5",
+            "M20.5,12 A8.5,8.5 0 1 1 3.5,12 A8.5,8.5 0 1 1 20.5,12"),
+        [IconKind.Lock] = Icon("M7,11 L17,11 Q18.5,11 18.5,12.5 L18.5,18.5 Q18.5,20 17,20 L7,20 Q5.5,20 5.5,18.5 L5.5,12.5 Q5.5,11 7,11 Z M8.5,11 L8.5,8 A3.5,3.5 0 0 1 15.5,8 L15.5,11",
+            "M7,11 L17,11 Q18.5,11 18.5,12.5 L18.5,18.5 Q18.5,20 17,20 L7,20 Q5.5,20 5.5,18.5 L5.5,12.5 Q5.5,11 7,11 Z"),
         [IconKind.Storage] = Icon("M3.5,14 L5.9,6.2 Q6.3,5 7.5,5 L16.5,5 Q17.7,5 18.1,6.2 L20.5,14 L20.5,17.5 Q20.5,19.5 18.5,19.5 L5.5,19.5 Q3.5,19.5 3.5,17.5 Z M3.5,14 L20.5,14 M16.5,16.8 L16.5,16.81")
     };
 

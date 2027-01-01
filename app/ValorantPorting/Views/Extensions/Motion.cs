@@ -44,6 +44,8 @@ public static class Motion
     internal static readonly IEasingFunction Out = new Bezier(.16, 1, .3, 1);
     internal static readonly IEasingFunction In = new Bezier(.4, 0, 1, 1);
     private static readonly IEasingFunction InOut = new Bezier(.65, 0, .35, 1);
+    internal static IEasingFunction InOutCurve => InOut;
+    internal static IEasingFunction Curve(double x1, double y1, double x2, double y2) => new Bezier(x1, y1, x2, y2);
 
     // ===== Press feedback =====
     public static readonly DependencyProperty HoverProperty = DependencyProperty.RegisterAttached(
@@ -167,7 +169,7 @@ public static class Motion
     private static bool HasTransforms(FrameworkElement element) => element.RenderTransform is TransformGroup { IsFrozen: false } group &&
         group.Children.Count == 2 && group.Children[0] is ScaleTransform && group.Children[1] is TranslateTransform;
 
-    private static TransformGroup Transforms(FrameworkElement element)
+    internal static TransformGroup Transforms(FrameworkElement element)
     {
         if (HasTransforms(element)) return (TransformGroup)element.RenderTransform;
         element.RenderTransformOrigin = new Point(.5, .5);
@@ -398,6 +400,9 @@ public static class Motion
         from.BeginAnimation(UIElement.OpacityProperty, fade);
     }
 
+    // Animations start one frame in, so the frame drawn for a click already shows movement.
+    internal static readonly TimeSpan Lead = TimeSpan.FromSeconds(-1 / 60.0);
+
     private static DoubleAnimationUsingKeyFrames Keys(double start, params (double Value, double At, IEasingFunction Ease)[] frames)
     {
         var animation = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
@@ -416,6 +421,7 @@ public static class Motion
             ? new DoubleAnimation(start, value, TimeSpan.FromSeconds(seconds)) { EasingFunction = ease ?? Out, FillBehavior = FillBehavior.Stop }
             : Keys(start, (start, delay, Out), (value, delay + seconds, ease ?? Out));
         target.SetValue(property, value);
+        animation.BeginTime = Lead;
         if (target is UIElement ui) ui.BeginAnimation(property, animation);
         else if (target is Animatable animatable) animatable.BeginAnimation(property, animation);
     }

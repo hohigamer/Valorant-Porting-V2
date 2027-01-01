@@ -11,6 +11,7 @@ using System.Windows.Media.Media3D;
 using ValorantPorting.AppUtils;
 using ValorantPorting.ViewModels;
 using ValorantPorting.Views.Controls;
+using ValorantPorting.Views.Extensions;
 
 namespace ValorantPorting.Features.Studio;
 
@@ -19,7 +20,7 @@ namespace ValorantPorting.Features.Studio;
 /// own partial file (Variants, Parts, Mesh, Textures, Render, Camera, Toolbar); this file holds the state shared by
 /// all of them and the entry points that open an item.
 /// </summary>
-public partial class StudioPage
+public partial class StudioPage : IPageMotion
 {
     private record Part(string Label, ExportPart? Source, string File, Part[]? Members = null);
     private record Chroma(string Name, BitmapSource Icon, int Index);
@@ -55,8 +56,10 @@ public partial class StudioPage
     {
         if (Busy) return;
         var job = _vm.Snapshot(asset);
+        // the page is emptied and titled before it shows: its entrance never plays over the previous asset
+        var showing = ShowAsset(job);
         _vm.ActivePage = 8;
-        await ShowAsset(job);
+        await showing;
     }
 
     public StudioPage()
@@ -70,6 +73,7 @@ public partial class StudioPage
     private void Clear()
     {
         _change++;
+        _reveal?.Stop();
         _job = null;
         foreach (var level in _levels) level.PropertyChanged -= LevelChanged;
         _levels = [];
@@ -105,6 +109,39 @@ public partial class StudioPage
         TextureDetail.Visibility = Visibility.Visible;
         TexturesHeading.SetResourceReference(TagProperty, flat ? "StudioChannel" : "StudioTextures");
     }
+    // "Bench": the title writes in, the view opens from the left behind a red edge and the inspector
+    // slides in from the right like the preview drawer it replaces; leaving folds them back.
+    public void Enter(Stage stage)
+    {
+        stage.Wipe(Header, Edge.Left, true, 0, .36, soft: .3).Move(Header, -14, 0, 0, 0, 0, .42);
+        stage.Wipe(StageFrame, Edge.Left, true, .06, .36, soft: .05).Scan(StageFrame, Edge.Left, true, .06, .36);
+        if (!Inspector.IsVisible) return;
+        stage.Wipe(Inspector, Edge.Right, true, .14, .32, soft: .04).Scan(Inspector, Edge.Right, true, .14, .32);
+        stage.Arrive(InspectorBody, 12, 0, .24, .3);
+    }
+
+    public void Leave(Stage stage)
+    {
+        stage.Depart(Header, -10, 0, 0, .18);
+        stage.Fade(StageFrame, 1, 0, .04, .22, Stage.Away).Scale(StageFrame, 1, .985, .04, .26, Stage.Away);
+        if (Inspector.IsVisible) stage.Depart(Inspector, 24, 0, 0, .2);
+    }
+
+    private Stage? _reveal;
+    // A model or image that finished loading settles into the view, the inspector's sections rising after it.
+    // Sections in <paramref name="shown"/> were already on screen and stay still.
+    private void Reveal(FrameworkElement view, ICollection<FrameworkElement>? shown = null)
+    {
+        _reveal?.Stop();
+        if (Motion.Reduced || !IsVisible) return;
+        UpdateLayout();
+        var stage = new Stage { StopAtEnd = true, Name = "studio reveal" };
+        stage.Fade(view, 0, 1, 0, .24).Scale(view, .96, 1, 0, .42);
+        var sections = Stage.Shown(InspectorBody, 12).Where(s => shown?.Contains(s) != true).ToList();
+        for (var i = 0; i < sections.Count; i++) stage.Arrive(sections[i], 0, 10, .08 + i * .05, .3);
+        _reveal = stage.Run();
+    }
+
     private void Fail(Exception ex) { Log.Debug(ex, "Studio preview failed"); StageMessage.Text = ex.Message; }
     private int _returnPage;
     private void Back(object s, RoutedEventArgs e) => _vm.ActivePage = _returnPage;
@@ -174,6 +211,7 @@ public partial class StudioPage
             await job.Asset.EnsureIcon();
             if (id != _change) return;
             Flat.Source = job.Asset.FullSource;
+            Reveal(Flat);
             Description.Text = job.Asset.Description;
             Description.Visibility = string.IsNullOrWhiteSpace(Description.Text) ? Visibility.Collapsed : Visibility.Visible;
             ShowPanel(Description.Visibility == Visibility.Visible);

@@ -45,7 +45,7 @@ public partial class PropBrowser : UserControl
     private CancellationTokenSource _selection = new();
     private PropCard? _selected;
     private int _columns;
-    private bool _started, _complete, _descending;
+    private bool _started, _complete, _descending, _stale, _filtered;
     private double _indexed;
     private string _query = "", _map = "";
     private Point _start;
@@ -59,11 +59,13 @@ public partial class PropBrowser : UserControl
     public PropBrowser()
     {
         InitializeComponent();
-        LocalizationManager.LanguageChanged += () => { if (IsLoaded) Refresh(true); };
+        LocalizationManager.LanguageChanged += () => { if (IsLoaded) Refresh(true); else _stale = true; };
     }
     private async void Open(object sender, RoutedEventArgs e)
     {
-        if (_started) { Refresh(true); return; }
+        // The rows are kept while the tab is away: rebuilding every card on each visit held the
+        // UI thread ~50 ms at the start of the slide.
+        if (_started) { if (_stale) Refresh(true); _stale = false; return; }
         if (_vm.Game?.Provider == null) return;
         _started = true;
         Refresh(false);
@@ -82,7 +84,7 @@ public partial class PropBrowser : UserControl
             _all.AddRange(await index);
             _complete = true;
             if (scanned) AssetPreloader.SettleAfterScan();
-            if (IsLoaded) Refresh(true);
+            if (IsLoaded) Refresh(true); else _stale = true;
         }
         catch (Exception ex)
         {
@@ -93,6 +95,9 @@ public partial class PropBrowser : UserControl
     }
     public void Filter(string query, string? map, bool descending)
     {
+        // Opening the tab applies the filters again: unchanged, the rows and the scroll position stay.
+        if (_filtered && query.Trim() == _query && (map ?? "") == _map && descending == _descending) return;
+        _filtered = true;
         _query = query.Trim(); _map = map ?? ""; _descending = descending;
         Refresh(false);
         if (IsVisible) Motion.Show(Rows, MotionVariant.Refresh);
@@ -146,7 +151,7 @@ public partial class PropBrowser : UserControl
     }
     private void Leave(object sender, RoutedEventArgs e)
     {
-        _selection.Cancel(); Rows.ItemsSource = null; Model.Content = null;
+        _selection.Cancel(); Model.Content = null;
     }
 
     private async void CardLoaded(object sender, RoutedEventArgs e)
@@ -351,6 +356,7 @@ public partial class PropBrowser : UserControl
         var token = _selection.Token;
         if (card == null)
         {
+            PopupMotion.Cancel(Drawer);
             if (Drawer.Visibility == Visibility.Visible && await Motion.Dismiss(Drawer, token)) Drawer.Visibility = Visibility.Collapsed;
             Model.Content = null;
             return;
@@ -358,7 +364,7 @@ public partial class PropBrowser : UserControl
         var prop = card.Entry;
         var opening = Drawer.Visibility != Visibility.Visible;
         Drawer.Visibility = Visibility.Visible;
-        if (opening) Motion.Show(Drawer, MotionVariant.Drawer);
+        if (opening) PopupMotion.Drawer(Drawer);
         else Motion.Show(Stage, MotionVariant.SwapForward);
         Model.Content = null;
         Title.Text = prop.Name; Title.ToolTip = prop.Path;

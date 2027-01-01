@@ -1,7 +1,8 @@
 using System;
-using System.Windows.Media.Animation;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace ValorantPorting.Views.Controls;
 
@@ -38,20 +39,35 @@ public sealed class BrandBackdrop : FrameworkElement
         "Tint", typeof(Color), typeof(BrandBackdrop),
         new FrameworkPropertyMetadata(Colors.Transparent, FrameworkPropertyMetadataOptions.AffectsRender));
     private readonly TranslateTransform drift = new();
+    // The watermark drifts 32 px over 13 s and back. It moves in whole pixels, a few times a second:
+    // animated smoothly it moved 0.04 px per frame, invisible, yet redrew it and every card over it
+    // at 60 fps, which took 2-4 ms of each frame from every other animation.
+    private static readonly Stopwatch Clock = Stopwatch.StartNew();
+    private readonly DispatcherTimer _drifting;
 
     public BrandBackdrop()
     {
         IsHitTestVisible = Focusable = false;
         SetResourceReference(TintProperty, "AccentRedColor");
+        _drifting = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(100) };
+        _drifting.Tick += (_, _) => Drift();
         IsVisibleChanged += (_, _) =>
         {
-            drift.BeginAnimation(TranslateTransform.YProperty, IsVisible && !Quiet && SystemParameters.ClientAreaAnimation
-                && (RenderCapability.Tier >> 16) > 0 ? new DoubleAnimation(-14, 18, TimeSpan.FromSeconds(13))
-                {
-                    RepeatBehavior = RepeatBehavior.Forever, AutoReverse = true,
-                    EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-                } : null);
+            if (IsVisible && !Quiet && SystemParameters.ClientAreaAnimation && (RenderCapability.Tier >> 16) > 0)
+            {
+                Drift();
+                _drifting.Start();
+            }
+            else _drifting.Stop();
         };
+    }
+
+    private void Drift()
+    {
+        var pixel = 1 / VisualTreeHelper.GetDpi(this).DpiScaleY;
+        var y = 2 - 16 * Math.Cos(Math.PI * Clock.Elapsed.TotalSeconds / 13);
+        y = Math.Round(y / pixel) * pixel;
+        if (y != drift.Y) drift.Y = y;
     }
 
     private const double Bevel = 16, Corner = 10;

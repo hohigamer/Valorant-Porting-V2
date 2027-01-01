@@ -8,7 +8,7 @@ public interface IExportableAsset
     public UObject UIAsset { get; }
     public UObject MainAsset { get; }
     /// <summary>The loaded icon; null until it is loaded and after the card releases it.</summary>
-    public BitmapImage? FullSource { get; set; }
+    public BitmapImage? FullSource { get; }
     public UObject Asset { get; }
 
     public bool IsRandom { get; set; }

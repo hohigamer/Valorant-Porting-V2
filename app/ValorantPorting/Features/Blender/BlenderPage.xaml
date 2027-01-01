@@ -7,7 +7,7 @@
     xmlns:core="clr-namespace:ValorantPorting.Core.Models;assembly=ValorantPorting.Core">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24 20">
         <StackPanel MaxWidth="860" HorizontalAlignment="Stretch" Margin="0 0 0 20">
-            <StackPanel IsEnabled="{Binding Blender.Idle}">
+            <StackPanel x:Name="BlenderStack" IsEnabled="{Binding Blender.Idle}">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Blender.Summary}" FontSize="13" VerticalAlignment="Center" Foreground="{StaticResource SubTextBrush}"/>
                     <Grid MinHeight="44"><StackPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Tag="{DynamicResource BlenderInstallations}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource DisplayCase}}" Style="{StaticResource PageTitle}"/><controls:HeadingMark/></StackPanel></Grid>
@@ -110,7 +110,7 @@
                 </ItemsControl>
                 <CheckBox Margin="0 16 0 0" Style="{StaticResource TacticalSettingsCheckBox}" Content="{DynamicResource AutoSyncOption}" IsChecked="{Binding Blender.AutoSync}"/>
             </StackPanel>
-            <controls:TacticalFrame Style="{StaticResource PanelCard}" Padding="28" Margin="0 28 0 0">
+            <controls:TacticalFrame x:Name="PortCard" Style="{StaticResource PanelCard}" Padding="28" Margin="0 28 0 0">
                 <StackPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -121,20 +121,8 @@
                             <TextBlock Text="{DynamicResource ServerPort}" Foreground="{StaticResource MainTextBrush}" FontWeight="SemiBold"/>
                             <TextBlock Text="{DynamicResource PortHelp}" TextWrapping="Wrap" Style="{StaticResource PageSubtitle}"/>
                         </StackPanel>
-                        <TextBox x:Name="BlenderPortInput" Grid.Column="1" Text="{Binding Blender.Port, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Style="{StaticResource FormInput}" TextAlignment="Center" AutomationProperties.Name="{DynamicResource BlenderPortName}"/>
+                        <TextBox x:Name="BlenderPortInput" Grid.Column="1" Text="{Binding Blender.Port, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" Style="{StaticResource FormInput}" TextAlignment="Center" AutomationProperties.Name="{DynamicResource BlenderPortName}" AutomationProperties.HelpText="{DynamicResource PortRange}"/>
                     </Grid>
-                    <TextBlock Text="{DynamicResource PortRange}" AutomationProperties.LiveSetting="Polite" Margin="0 10 0 0" TextWrapping="Wrap" Foreground="{DynamicResource AccentRedBrush}">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding (Validation.HasError), ElementName=BlenderPortInput}" Value="True">
-                                        <Setter Property="Visibility" Value="Visible"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
                     <TextBlock AutomationProperties.LiveSetting="Polite" Text="{Binding ConnectionStatus}" Style="{StaticResource InlineStatus}"/>
                     <TextBlock Text="{DynamicResource UnsavedChanges}" Foreground="{StaticResource SubTextBrush}" Margin="0 16 0 0">
                         <TextBlock.Style>

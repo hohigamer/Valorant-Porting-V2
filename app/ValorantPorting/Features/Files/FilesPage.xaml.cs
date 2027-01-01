@@ -13,7 +13,7 @@ using ValorantPorting.Views.Extensions;
 namespace ValorantPorting.Features.Files;
 
 /// <summary>The Files page: browse everything exported, preview it and reuse it.</summary>
-public partial class FilesPage : UserControl
+public partial class FilesPage : UserControl, IPageMotion
 {
     private MainViewModel _main = null!;
     private FilesViewModel VM = null!;
@@ -143,5 +143,29 @@ public partial class FilesPage : UserControl
     {
         if (VM.SelectedFile is not { IsImage: true } file || !File.Exists(file.FullPath)) return;
         _main.InspectTexture(file.FullPath);
+    }
+
+    // "Focus": the header actions slide in from the right while the content draws into focus.
+    public void Enter(Stage stage)
+    {
+        stage.TitleIn(this);
+        var actions = Stage.Shown(HeaderActions);
+        for (var i = 0; i < actions.Count; i++)
+            stage.Arrive(actions[i], 16, 0, .06 + i * .05, .34);
+        if (FilesEmpty.IsVisible)
+        {
+            var parts = Stage.Shown(FilesEmpty);
+            for (var i = 0; i < parts.Count; i++)
+                stage.Fade(parts[i], 0, 1, .12 + i * .05, .24).Scale(parts[i], .94, 1, .12 + i * .05, .4);
+            return;
+        }
+        stage.Arrive(FileTools, 0, 8, .1, .34);
+        stage.Fade(FilesCard, 0, 1, .16, .26).Scale(FilesCard, .97, 1, .16, .46);
+        stage.Fade(FileDetailCard, 0, 1, .24, .26).Scale(FileDetailCard, .97, 1, .24, .46);
+    }
+
+    public void Leave(Stage stage)
+    {
+        stage.Fade(Root, 1, 0, 0, .22, Stage.Away).Scale(Root, 1, .97, 0, .26, Stage.Away);
     }
 }

@@ -12,7 +12,8 @@ namespace ValorantPorting.Features.Assets;
 
 /// <summary>
 /// Card art virtualization: only the cards on screen and about one screen ahead hold their art, and
-/// cards far out of view or in hidden categories release it.
+/// cards scrolled far out of view release it. Hidden categories keep theirs: reloading it made every
+/// return to a category upload and reveal a screen of art during the slide, a dropped frame or two.
 /// </summary>
 public partial class AssetsPage
 {
@@ -38,13 +39,6 @@ public partial class AssetsPage
         foreach (var list in Browsers)
             list.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, _) => ScheduleIcons()));
         _ready = true;
-    }
-
-    /// <summary>Releases the art of every category except the one on screen.</summary>
-    private void ReleaseHiddenBrowsers()
-    {
-        foreach (var other in Browsers.Where(b => b != Active))
-            foreach (var card in other.Items.OfType<AssetSelectorItem>()) card.ReleaseIcon();
     }
 
     /// <summary>Loads and releases card art for the current scroll position, once per dispatcher pass.</summary>

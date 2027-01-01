@@ -5,11 +5,12 @@ using System.Windows.Controls;
 using ValorantPorting.AppUtils;
 using ValorantPorting.Services;
 using ValorantPorting.ViewModels;
+using ValorantPorting.Views.Extensions;
 
 namespace ValorantPorting.Features.Settings;
 
 /// <summary>The Settings page: game source, AES key, folders and the save/discard controls.</summary>
-public partial class SettingsPage : UserControl
+public partial class SettingsPage : UserControl, IPageMotion
 {
     private MainViewModel VM = null!;
     private bool _initialized;
@@ -103,4 +104,9 @@ public partial class SettingsPage : UserControl
         VM.Settings.Discard();
         VM.SettingsNotice = LocalizationManager.Get("ChangesDiscarded");
     }
+
+    // "Diagonal sweep": the page is revealed behind a red band leaning like the logo strokes.
+    public void Enter(Stage stage) => stage.Slant(SettingsScroll, true, 0, .56, Stage.InOut, band: 26);
+
+    public void Leave(Stage stage) => stage.Slant(SettingsScroll, false, 0, .32, Stage.Away, band: 18);
 }

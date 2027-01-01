@@ -3,11 +3,11 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). One version covers the app and the add-on (see `VERSION`).
 
 ## [Unreleased]
-- **Online game source**: use Valorant without installing it. The app reads the live release from Riot's servers and downloads only what you open. Downloaded data stays on this PC for 7 days after its last use, never as a full copy of the game. Choose it in the setup or in Settings › Game files; setup offers it when no installation is found.
+- **On demand game source**: use Valorant without installing it. The app reads the live release from Riot's servers and downloads only what you open. Downloaded data stays on this PC for 7 days after its last use, never as a full copy of the game. Choose it in the setup or in Settings › Game files; setup offers it when no installation is found.
 - Settings › Game files shows the size of the downloaded game data, with **Clear** to delete it.
-- Diagnostics reports the game source, and in Online mode the streamed release and download statistics.
-- When Riot's servers cannot be reached in Online mode, the app opens Settings › Game files with the reason at the top, instead of the Diagnostics log.
-- In Online mode the app uses about 550 MB once the agents are loaded and under 900 MB with every tab opened, instead of 1.3 to 1.9 GB: the memory used to read a category is returned once it is loaded.
+- Diagnostics reports the game source, and in On demand mode the streamed release and download statistics.
+- When Riot's servers cannot be reached in On demand mode, the app opens Settings › Game files with the reason at the top, instead of the Diagnostics log.
+- In On demand mode the app uses about 550 MB once the agents are loaded and under 900 MB with every tab opened, instead of 1.3 to 1.9 GB: the memory used to read a category is returned once it is loaded.
 - The log warns when Riot serves a newer release than the one the mappings describe, which can make some assets fail to load until the mappings update.
 - Diagnostics no longer shows the game version as OK while it is unknown.
 - **Flex** tab: browse the flex items and import them into Blender, including the newer ones whose mesh is set on their cosmetic component and two-handed ones such as Skymage.
@@ -40,6 +40,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). One version co
 - **Player cards** tab: export the tall, wide or small art of any player card as a PNG.
 - **Keyboard shortcuts** for search, categories, browsing, quick preview (Space), inspecting, sending, queueing and favorites. Press F1 to list them; they are also on the Help page.
 - **New interface languages**: German, Spanish, Italian and Brazilian Portuguese. Every text in the app is translated, including error messages and the startup screen.
+- Settings › Blender & Rigging: set the bone size with a slider, or type it in the box next to it as before.
+- Shorter text across the app: an invalid bone size or Blender port turns its field red with a warning mark, and the allowed range shows when you point at it, instead of a line of text under the field.
+- With the Tasty rig, the bone size shows a lock and explains on hover why it is fixed.
+- The update panel shows a status only while it checks or downloads, the Audio tab no longer repeats how to play a sound, and the Files tab shows the total size while every file is listed (the type filters already count them).
+- A maximized window stays above the taskbar instead of going under it, and fits the screen at large display scales such as 150% on a 1080p screen, even when the scale changes while the app runs.
+- When the preferences file is damaged and restored from its backup, the backup is kept, so a second failure still finds the last good preferences.
+- New page, popup and inspector animations, and a confirmation window with its own animation when you remove a Blender installation.
+- Smoother navigation: no more half-second pause after opening a page or category, the Props, Animations and Audio tabs keep their scroll position, and the category highlight stays aligned with its item during transitions.
 
 ## [1.0.5] - 2026-12-19
 - New Discord invite link, and the Website link on Home now opens valorantporting.hohigamer.fr.

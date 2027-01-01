@@ -31,6 +31,8 @@ public static class AssetPreloader
     private const long TrimStep = 512L << 20;
     private static int _trimRequest = -1;
     private static int _settling;
+    // A first visit's scan is collected once its tab has arrived, not during the slide.
+    private static readonly TimeSpan SettleDelay = TimeSpan.FromSeconds(2);
     private static bool _preloading;
 
     public static async Task Run(CollectionLoaders handlers, GameSession game, IProgress<StartupProgress>? progress)
@@ -118,17 +120,19 @@ public static class AssetPreloader
     /// <summary>
     /// Returns the garbage of a scan run after startup, such as a tab opened for the first time
     /// on a streamed game, so each category browsed does not add hundreds of MB that stay reserved.
+    /// A background collection, once the tab has finished arriving: the compacting one used at
+    /// startup stops every thread, and here froze the app for ~250 ms on each first visit.
     /// </summary>
     public static void SettleAfterScan()
     {
         if (_preloading || Interlocked.Exchange(ref _settling, 1) == 1) return; // a pending collection covers this scan too
-        Task.Run(() =>
+        Task.Run(async () =>
         {
             try
             {
-                ReleaseScanMemory();
-                var info = GC.GetGCMemoryInfo(GCKind.FullBlocking);
-                AppLog.Information($"Released scan memory in {info.PauseDurations[0].TotalMilliseconds:F0} ms ({MemoryInUse()}).");
+                await Task.Delay(SettleDelay);
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: false, compacting: false);
+                AppLog.Information($"Released scan memory in the background ({MemoryInUse()}).");
             }
             finally { Volatile.Write(ref _settling, 0); }
         });

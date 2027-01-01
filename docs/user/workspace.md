@@ -83,4 +83,4 @@ The first sound you play downloads the vgmstream decoder (about 4 MB). Decoded s
 
 ## Where data is stored
 
-Settings, exported files, logs, downloaded mappings, the game data downloaded in Online mode, the Oodle cache, the audio decoder and decoded sounds, the card thumbnails, the prop and animation indexes and Blender session files are kept in `%APPDATA%\ValorantPorting`, regardless of where the executable is. Delete that folder to reset the app. Extracted game content stays on your machine; it is never uploaded.
+Settings, exported files, logs, downloaded mappings, the game data downloaded in On demand mode, the Oodle cache, the audio decoder and decoded sounds, the card thumbnails, the prop and animation indexes and Blender session files are kept in `%APPDATA%\ValorantPorting`, regardless of where the executable is. Delete that folder to reset the app. Extracted game content stays on your machine; it is never uploaded.
