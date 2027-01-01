@@ -72,8 +72,11 @@ REVIEWED_REPO_BINARIES = {
     "app/ValorantPorting/ValorantPorting.ico": "429a673c45ea0b1d476ae94bb007dc4e656108b08117c8fa0fae2c93a3425ea7",
     "app/ValorantPorting/Resources/KoFi.png": "f3dd455f74cd3b02a526bb139cbfb432e25984b87122d814f7e6a99b689d7481",
     "docs/images/logo.png": "8b17f341fa2d0d2217e58110459104b90b086d016e406e8566aa8308d06b8c3a",
-    "docs/images/home.png": "d27479bc2fbb8a8a49877629a97c72983f128c48c6a8d8a3fbe489b7bd9ee8fc",
-    "docs/images/blender.png": "d9f05d0f8763c50aa68a140f860d7c982df83db71d380778e428e644cac3ea3d",
+    "docs/images/home.png": "3f31c861e2e7ed98b80dc0009431a4205621ee54a8cdb742aca0648eca03b7e2",
+    "docs/images/blender.png": "dbb17af50c2f5b3a8441049bbfda86a11c04d56a37e12e0992ee46032c64d2ca",
+    "docs/images/settings.png": "f5642f3372c606af4acb2d5acdbcba717f7835844f4131cb9fd71eb2b77891a3",
+    "docs/images/help.png": "2bb7d561f8bb45e34260f9c9263103a77e54bd0d68fbc4b2e0ebd31a99374668",
+    "docs/images/queue.png": "f9038c0c084b1b61682da4dd568f5bfb54c1059478993e7d9e005fe9c18eddf9",
 }
 REPO_BINARY_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".blend", ".zip", ".7z", ".rar"}
 MAX_REPO_TEXT_BYTES = 2 * 1024 * 1024
