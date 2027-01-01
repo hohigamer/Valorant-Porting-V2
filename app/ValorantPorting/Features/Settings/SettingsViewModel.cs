@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CUE4Parse.UE4.Versions;
 using ValorantPorting.AppUtils;
+using ValorantPorting.Views.Extensions;
 
 namespace ValorantPorting.Features.Settings;
 
@@ -20,6 +21,7 @@ public class SettingsViewModel(AppSettings settings) : ObservableObject
     private EAppLanguage _appLanguage = settings.AppLanguage;
     private string _accentColor = settings.AccentColor;
     private bool _autoCheckUpdates = settings.AutoCheckUpdates;
+    private bool _disableAnimations = settings.DisableAnimations;
     private ECharacterRig _characterRig = settings.CharacterRig;
     private int _boneSize = Math.Clamp(settings.BoneSize, MinBoneSize, MaxBoneSize);
     private bool _importAgentTools = settings.ImportAgentTools;
@@ -36,6 +38,7 @@ public class SettingsViewModel(AppSettings settings) : ObservableObject
         || AppLanguage != settings.AppLanguage
         || AccentColor != settings.AccentColor
         || AutoCheckUpdates != settings.AutoCheckUpdates
+        || DisableAnimations != settings.DisableAnimations
         || CharacterRig != settings.CharacterRig
         || BoneSize != settings.BoneSize
         || ImportAgentTools != settings.ImportAgentTools
@@ -87,6 +90,17 @@ public class SettingsViewModel(AppSettings settings) : ObservableObject
     {
         get => _autoCheckUpdates;
         set { if (SetProperty(ref _autoCheckUpdates, value)) NotifyState(); }
+    }
+    /// <summary>Previewed as soon as it is ticked, like the accent color.</summary>
+    public bool DisableAnimations
+    {
+        get => _disableAnimations;
+        set
+        {
+            if (!SetProperty(ref _disableAnimations, value)) return;
+            Motion.Off = value;
+            NotifyState();
+        }
     }
     public string AccentColor
     {
@@ -176,6 +190,7 @@ public class SettingsViewModel(AppSettings settings) : ObservableObject
         AppLanguage = settings.AppLanguage;
         AccentColor = settings.AccentColor;
         AutoCheckUpdates = settings.AutoCheckUpdates;
+        DisableAnimations = settings.DisableAnimations;
         CharacterRig = settings.CharacterRig;
         BoneSize = settings.BoneSize;
         ImportAgentTools = settings.ImportAgentTools;
@@ -201,6 +216,7 @@ public class SettingsViewModel(AppSettings settings) : ObservableObject
         var previousAppLanguage = settings.AppLanguage;
         var previousAccentColor = settings.AccentColor;
         var previousAutoCheck = settings.AutoCheckUpdates;
+        var previousDisableAnimations = settings.DisableAnimations;
         var previousRig = (settings.CharacterRig, settings.BoneSize, settings.ImportAgentTools, settings.ImportAnimations, settings.AnimationFolder);
         var previousKey = settings.AesResponse?.MainKey;
         Services.GameKey.Store(settings, GameKey);
@@ -211,6 +227,7 @@ public class SettingsViewModel(AppSettings settings) : ObservableObject
         settings.AppLanguage = AppLanguage;
         settings.AccentColor = AccentColor;
         settings.AutoCheckUpdates = AutoCheckUpdates;
+        settings.DisableAnimations = DisableAnimations;
         settings.CharacterRig = CharacterRig;
         settings.BoneSize = BoneSize;
         settings.ImportAgentTools = ImportAgentTools;
@@ -225,6 +242,7 @@ public class SettingsViewModel(AppSettings settings) : ObservableObject
             settings.AppLanguage = previousAppLanguage;
             settings.AccentColor = previousAccentColor;
             settings.AutoCheckUpdates = previousAutoCheck;
+            settings.DisableAnimations = previousDisableAnimations;
             (settings.CharacterRig, settings.BoneSize, settings.ImportAgentTools, settings.ImportAnimations, settings.AnimationFolder) = previousRig;
             if (settings.AesResponse is not null) settings.AesResponse.MainKey = previousKey;
             throw;
@@ -234,6 +252,7 @@ public class SettingsViewModel(AppSettings settings) : ObservableObject
             // The page still shows the edited values after a failed save, so their preview stays applied.
             UiLanguage.Apply(AppLanguage);
             Appearance.Apply(AccentColor);
+            Motion.Off = DisableAnimations;
             NotifyState();
         }
     }

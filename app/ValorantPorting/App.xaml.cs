@@ -53,6 +53,7 @@ public partial class App
         _primary = true;
         base.OnStartup(e);
         Views.Extensions.PopupMotion.Install();
+        Views.Extensions.SmoothScroll.Install();
 
         AppFolders.Root.Create();
         AppFolders.Data.Create();
@@ -82,6 +83,7 @@ public partial class App
         _settings = AppSettings.Load();
         UiLanguage.Apply(_settings.AppLanguage);
         Appearance.Apply(_settings.AccentColor);
+        Views.Extensions.Motion.Off = _settings.DisableAnimations;
         FrameTrace.Start();
 
         MainWindow = new MainView(new MainViewModel(_settings, new BlenderAddonInstaller(AddonPackage.Open)));

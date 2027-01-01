@@ -219,6 +219,7 @@
   "Appearance": "Apparence",
   "InterfaceLanguage": "Langue de l’interface",
   "AccentColor": "Couleur d’accent",
+  "DisableAnimations": "Désactiver les animations de l’interface",
   "AutoCheckUpdates": "Rechercher les mises à jour au démarrage",
   "Cyan": "Cyan",
   "Green": "Vert",

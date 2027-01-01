@@ -345,6 +345,13 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <!-- Settings › Turn off interface animations: no click ripple. -->
+            <DataTrigger Binding="{Binding Path=(ext:Motion.Animated)}" Value="False">
+                <Setter Property="adonisExtensions:RippleExtension.FadeInDuration" Value="0"/>
+                <Setter Property="adonisExtensions:RippleExtension.FadeOutDuration" Value="0"/>
+            </DataTrigger>
+        </Style.Triggers>
     </Style>
 
     <Style x:Key="{x:Type Expander}" TargetType="Expander" BasedOn="{StaticResource {x:Type Expander}}" />

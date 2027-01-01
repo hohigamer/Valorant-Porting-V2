@@ -18,14 +18,7 @@
         </Style>
     </UserControl.Resources>
     <Grid>
-        <Rectangle Opacity=".12">
-            <Rectangle.Fill>
-                <RadialGradientBrush RadiusX=".46" RadiusY=".62" Center=".5,.42" GradientOrigin=".5,.42">
-                    <GradientStop Color="{DynamicResource AccentRedColor}" Offset="0"/>
-                    <GradientStop Color="{StaticResource BgColor}" Offset="1"/>
-                </RadialGradientBrush>
-            </Rectangle.Fill>
-        </Rectangle>
+        <controls:DitheredGlow Under="{StaticResource BgColor}" Inner="{DynamicResource AccentRedColor}" Outer="{StaticResource BgColor}" Strength=".12" Center=".5,.42" RadiusX=".46" RadiusY=".62"/>
         <Rectangle>
             <Rectangle.Fill>
                 <DrawingBrush ViewportUnits="Absolute" Viewport="0,0,54,54" TileMode="Tile">

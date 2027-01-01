@@ -48,6 +48,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). One version co
 - When the preferences file is damaged and restored from its backup, the backup is kept, so a second failure still finds the last good preferences.
 - New page, popup and inspector animations, and a confirmation window with its own animation when you remove a Blender installation.
 - Smoother navigation: no more half-second pause after opening a page or category, the Props, Animations and Audio tabs keep their scroll position, and the category highlight stays aligned with its item during transitions.
+- Settings › Appearance › **Turn off interface animations**: pages, windows, menus and hovers change instantly. The loading animations keep running.
+- The VP watermark behind the sidebar and pages no longer drifts, whatever the animation setting. The sidebar light is now a smooth gradient from the bottom, free of visible bands, and so are the lights of the pages, the preview panel and the loading screen, which showed rings.
+- The coloured tab behind each card portrait is redrawn: a deepening fill, fine diagonal hatching and a lit top edge instead of a flat block.
+- Smooth mouse wheel scrolling in the asset grids, lists and pages: each notch glides instead of jumping, and quick notches add up into one movement. It scrolls in steps when interface animations are turned off.
+- Quieter scroll bars: a thin, faint line at rest that brightens while the content moves, widens over a rail under the pointer and turns red while dragged.
 
 ## [1.0.5] - 2026-12-19
 - New Discord invite link, and the Website link on Home now opens valorantporting.hohigamer.fr.

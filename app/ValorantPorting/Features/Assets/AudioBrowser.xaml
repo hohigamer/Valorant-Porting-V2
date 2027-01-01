@@ -46,7 +46,7 @@
   <TextBlock x:Name="Count" Margin="8 6 4 12" FontSize="12" Foreground="{StaticResource MutedTextBrush}"/>
   <ListBox x:Name="Events" Grid.Row="1" Background="Transparent" BorderThickness="0" SelectionChanged="Choose"
     ItemContainerStyle="{StaticResource Row}" AutomationProperties.Name="{DynamicResource AudioList}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-    ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+    ScrollViewer.CanContentScroll="True" VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
    <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
    <ListBox.ItemTemplate><DataTemplate>
     <StackPanel>
@@ -94,7 +94,7 @@
      </DockPanel>
      <Border Grid.Row="1" BorderBrush="{StaticResource LineBrush}" BorderThickness="0 1 0 0">
       <ListBox x:Name="Sounds" Background="Transparent" BorderThickness="0" SelectionChanged="ChooseSound" ItemContainerStyle="{StaticResource SoundRow}"
-        ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{DynamicResource AudioSounds}">
+        ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="{DynamicResource AudioSounds}">
        <ListBox.ItemTemplate><DataTemplate>
         <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{StaticResource MainTextBrush}" ToolTip="{Binding Name}"/>
        </DataTemplate></ListBox.ItemTemplate>

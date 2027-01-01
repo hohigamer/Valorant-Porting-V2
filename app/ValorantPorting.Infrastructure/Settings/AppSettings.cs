@@ -42,6 +42,7 @@ public partial class AppSettings : ObservableObject
 
     [ObservableProperty] private string accentColor = "#FF4655";
     [ObservableProperty] private bool autoCheckUpdates;
+    [ObservableProperty] private bool disableAnimations;
 
     [ObservableProperty] private ECharacterPerspective characterPerspective = ECharacterPerspective.ThirdPerson;
     // Earlier builds persisted first person even when the user never selected it.

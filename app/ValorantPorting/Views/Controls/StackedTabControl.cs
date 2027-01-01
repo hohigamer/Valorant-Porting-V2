@@ -80,7 +80,7 @@ public class StackedTabControl : TabControl
         if (_host == null) return;
         var selected = SelectedItem;
         var leaving = previous != null ? PageOf(previous) : null;
-        var animate = leaving is { IsVisible: true } && IsLoaded && IsVisible && previous != selected;
+        var animate = !Motion.Off && leaving is { IsVisible: true } && IsLoaded && IsVisible && previous != selected;
 
         ContentPresenter? entering = null;
         if (selected != null)

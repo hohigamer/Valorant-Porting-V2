@@ -87,6 +87,9 @@
                             <controls:AccentPicker/>
                         </StackPanel>
                     </Grid>
+                    <CheckBox Style="{StaticResource TacticalSettingsCheckBox}" Margin="0 18 0 0"
+                              IsChecked="{Binding Settings.DisableAnimations, Mode=TwoWay}"
+                              Content="{DynamicResource DisableAnimations}"/>
                 </StackPanel>
             </controls:TacticalFrame>
 

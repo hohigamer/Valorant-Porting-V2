@@ -24,6 +24,12 @@ public sealed class VirtualizingCardPanel : VirtualizingPanel, IScrollInfo
     private Size _extent, _viewport;
     private Point _offset;
     private int _columns = 1;
+    private (int First, int Last) _rows = (-1, -1);
+    // Cards are laid out once in content coordinates and the scroll offset only moves them as a whole:
+    // a glide then redraws the grid each frame instead of laying every card out again.
+    private readonly TranslateTransform _scroll = new();
+
+    public VirtualizingCardPanel() => RenderTransform = _scroll;
 
     public static readonly DependencyProperty LeftAlignRowsProperty = DependencyProperty.Register(
         nameof(LeftAlignRows), typeof(bool), typeof(VirtualizingCardPanel),
@@ -58,11 +64,9 @@ public sealed class VirtualizingCardPanel : VirtualizingPanel, IScrollInfo
         var viewHeight = double.IsInfinity(availableSize.Height) ? rows * _cell.Height : availableSize.Height;
         UpdateScrollInfo(new Size(width, viewHeight), new Size(width, rows * _cell.Height));
 
-        // the rows in view, plus the cache around them
-        var firstRow = Math.Max(0, (int)Math.Floor((_offset.Y - viewHeight * CacheBefore) / _cell.Height));
-        var lastRow = Math.Min(rows - 1, (int)Math.Ceiling((_offset.Y + viewHeight * (1 + CacheAfter)) / _cell.Height));
-        var first = firstRow * _columns;
-        var last = Math.Min(count - 1, (lastRow + 1) * _columns - 1);
+        _rows = RowsAround(_offset.Y, viewHeight, rows);
+        var first = _rows.First * _columns;
+        var last = Math.Min(count - 1, (_rows.Last + 1) * _columns - 1);
 
         Realize(generator, first, last);
         Release(generator, first, last);
@@ -70,6 +74,18 @@ public sealed class VirtualizingCardPanel : VirtualizingPanel, IScrollInfo
         var size = new Size(_cell.Width, _cell.Height);
         foreach (UIElement child in InternalChildren) child.Measure(size);
         return new Size(width, Math.Min(viewHeight, rows * _cell.Height));
+    }
+
+    // The rows in view, plus the cache around them.
+    private (int First, int Last) RowsAround(double offset, double viewHeight, int rows) => (
+        Math.Max(0, (int)Math.Floor((offset - viewHeight * CacheBefore) / _cell.Height)),
+        Math.Min(rows - 1, (int)Math.Ceiling((offset + viewHeight * (1 + CacheAfter)) / _cell.Height)));
+
+    // Whole device pixels, so text and artwork stay sharp at any scale, during a glide included.
+    private void MoveContent()
+    {
+        var scale = VisualTreeHelper.GetDpi(this).DpiScaleY;
+        _scroll.Y = -Math.Round(_offset.Y * scale) / scale;
     }
 
     // Every card has the same size: the first one tells it.
@@ -137,7 +153,7 @@ public sealed class VirtualizingCardPanel : VirtualizingPanel, IScrollInfo
             if (index < 0) continue;
             InternalChildren[i].Arrange(new Rect(
                 left + index % _columns * _cell.Width - _offset.X,
-                index / _columns * _cell.Height - _offset.Y, _cell.Width, _cell.Height));
+                index / _columns * _cell.Height, _cell.Width, _cell.Height));
         }
         return finalSize;
     }
@@ -195,6 +211,7 @@ public sealed class VirtualizingCardPanel : VirtualizingPanel, IScrollInfo
         _extent = extent;
         var clamped = Math.Max(0, Math.Min(_offset.Y, _extent.Height - _viewport.Height));
         if (clamped != _offset.Y) { _offset.Y = clamped; changed = true; }
+        MoveContent();
         if (changed) ScrollOwner?.InvalidateScrollInfo();
     }
 
@@ -203,8 +220,10 @@ public sealed class VirtualizingCardPanel : VirtualizingPanel, IScrollInfo
         offset = Math.Max(0, Math.Min(offset, _extent.Height - _viewport.Height));
         if (offset == _offset.Y) return;
         _offset.Y = offset;
+        MoveContent();
         ScrollOwner?.InvalidateScrollInfo();
-        InvalidateMeasure();
+        // Lay out again only when another row has to be realized or released.
+        if (_cell.IsEmpty || RowsAround(offset, _viewport.Height, (int)Math.Round(_extent.Height / _cell.Height)) != _rows) InvalidateMeasure();
     }
 
     public void SetHorizontalOffset(double offset) { }
@@ -224,11 +243,10 @@ public sealed class VirtualizingCardPanel : VirtualizingPanel, IScrollInfo
     public Rect MakeVisible(Visual visual, Rect rectangle)
     {
         if (rectangle.IsEmpty || !IsAncestorOf(visual)) return Rect.Empty;
-        // where the rectangle sits on screen, then scroll just enough to show it whole
+        // where the rectangle sits in the content, then scroll just enough to show it whole
         var box = visual.TransformToAncestor(this).TransformBounds(rectangle);
-        var top = box.Top + _offset.Y;
-        if (box.Top < 0) SetVerticalOffset(top);
-        else if (box.Bottom > _viewport.Height) SetVerticalOffset(top + Math.Min(box.Height, _viewport.Height) - _viewport.Height);
+        if (box.Top < _offset.Y) SetVerticalOffset(box.Top);
+        else if (box.Bottom > _offset.Y + _viewport.Height) SetVerticalOffset(box.Top + Math.Min(box.Height, _viewport.Height) - _viewport.Height);
         return rectangle;
     }
 }

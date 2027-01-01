@@ -351,7 +351,7 @@
                 <MultiDataTrigger>
                     <MultiDataTrigger.Conditions>
                         <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"/>
-                        <Condition Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True"/>
+                        <Condition Binding="{Binding Path=(motion:Motion.Animated)}" Value="True"/>
                     </MultiDataTrigger.Conditions>
                     <MultiDataTrigger.EnterActions><BeginStoryboard><Storyboard>
                         <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1.05" Duration="0:0:0.24" EasingFunction="{StaticResource MotionOut}"/>
@@ -681,20 +681,27 @@
             <sys:Double x:Key="{x:Static SystemParameters.HorizontalScrollBarButtonWidthKey}">64</sys:Double>
         </Style.Resources>
         <Setter Property="Width" Value="12"/>
+        <!-- Thumb states (faint at rest, lit while scrolling, wide with a rail under the pointer, red
+             while dragged) are animated by SmoothScroll so they follow the animation setting. -->
+        <Setter Property="motion:SmoothScroll.QuietBar" Value="True"/>
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
-            <Track x:Name="PART_Track" Orientation="{TemplateBinding Orientation}" IsDirectionReversed="True">
-                <Track.DecreaseRepeatButton><RepeatButton x:Name="Back" Focusable="False" Command="ScrollBar.PageUpCommand" Template="{StaticResource ScrollPage}"/></Track.DecreaseRepeatButton>
-                <Track.Thumb><Thumb MinHeight="24" MinWidth="24" Cursor="Hand"><Thumb.Template><ControlTemplate TargetType="Thumb">
-                    <Border Background="Transparent" Padding="4"><Border x:Name="Bar" Background="{StaticResource LineHoverBrush}"/></Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bar" Property="Background" Value="{StaticResource MutedTextBrush}"/></Trigger>
-                        <Trigger Property="IsDragging" Value="True"><Setter TargetName="Bar" Property="Background" Value="{DynamicResource AccentRedBrush}"/></Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
-                <Track.IncreaseRepeatButton><RepeatButton x:Name="Next" Focusable="False" Command="ScrollBar.PageDownCommand" Template="{StaticResource ScrollPage}"/></Track.IncreaseRepeatButton>
-            </Track>
+            <Grid Background="Transparent">
+                <Border x:Name="Rail" Width="1" HorizontalAlignment="Center" Margin="0 4" Background="{StaticResource LineBrush}" Opacity="0"/>
+                <Track x:Name="PART_Track" Orientation="{TemplateBinding Orientation}" IsDirectionReversed="True">
+                    <Track.DecreaseRepeatButton><RepeatButton x:Name="Back" Focusable="False" Command="ScrollBar.PageUpCommand" Template="{StaticResource ScrollPage}"/></Track.DecreaseRepeatButton>
+                    <Track.Thumb><Thumb MinHeight="24" MinWidth="24" Cursor="Hand"><Thumb.Template><ControlTemplate TargetType="Thumb">
+                        <Border Background="Transparent" Padding="0 4"><Border x:Name="Fill" Width="6" HorizontalAlignment="Center" CornerRadius="3" Background="{StaticResource MainTextBrush}" Opacity=".18"/></Border>
+                    </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+                    <Track.IncreaseRepeatButton><RepeatButton x:Name="Next" Focusable="False" Command="ScrollBar.PageDownCommand" Template="{StaticResource ScrollPage}"/></Track.IncreaseRepeatButton>
+                </Track>
+            </Grid>
             <ControlTemplate.Triggers>
                 <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter TargetName="Rail" Property="Width" Value="NaN"/>
+                    <Setter TargetName="Rail" Property="Height" Value="1"/>
+                    <Setter TargetName="Rail" Property="HorizontalAlignment" Value="Stretch"/>
+                    <Setter TargetName="Rail" Property="VerticalAlignment" Value="Center"/>
+                    <Setter TargetName="Rail" Property="Margin" Value="4 0"/>
                     <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False"/>
                     <Setter TargetName="Back" Property="Command" Value="ScrollBar.PageLeftCommand"/>
                     <Setter TargetName="Next" Property="Command" Value="ScrollBar.PageRightCommand"/>

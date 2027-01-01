@@ -1,12 +1,11 @@
 using System;
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Media;
-using System.Windows.Threading;
+using System.Windows.Media.Imaging;
 
 namespace ValorantPorting.Views.Controls;
 
-/// <summary>Resolution-independent workspace grid and drifting watermark.</summary>
+/// <summary>Resolution-independent workspace grid, light and watermark.</summary>
 public sealed class BrandBackdrop : FrameworkElement
 {
     private static readonly Geometry Watermark = CreateWatermark();
@@ -38,36 +37,57 @@ public sealed class BrandBackdrop : FrameworkElement
     private static readonly DependencyProperty TintProperty = DependencyProperty.Register(
         "Tint", typeof(Color), typeof(BrandBackdrop),
         new FrameworkPropertyMetadata(Colors.Transparent, FrameworkPropertyMetadataOptions.AffectsRender));
-    private readonly TranslateTransform drift = new();
-    // The watermark drifts 32 px over 13 s and back. It moves in whole pixels, a few times a second:
-    // animated smoothly it moved 0.04 px per frame, invisible, yet redrew it and every card over it
-    // at 60 fps, which took 2-4 ms of each frame from every other animation.
-    private static readonly Stopwatch Clock = Stopwatch.StartNew();
-    private readonly DispatcherTimer _drifting;
 
     public BrandBackdrop()
     {
         IsHitTestVisible = Focusable = false;
+        RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.NearestNeighbor);
         SetResourceReference(TintProperty, "AccentRedColor");
-        _drifting = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(100) };
-        _drifting.Tick += (_, _) => Drift();
-        IsVisibleChanged += (_, _) =>
-        {
-            if (IsVisible && !Quiet && SystemParameters.ClientAreaAnimation && (RenderCapability.Tier >> 16) > 0)
-            {
-                Drift();
-                _drifting.Start();
-            }
-            else _drifting.Stop();
-        };
     }
 
-    private void Drift()
+    private static readonly Color SidebarBase = Color.FromRgb(12, 21, 30);
+    private static readonly Color PanelBase = Color.FromRgb(20, 31, 43);
+    private readonly DitheredLight _glow = new();
+    private ImageSource? _floorLight;
+    private (int Height, double Scale, Color Tint) _floorLightKey;
+
+    /// <summary>
+    /// The sidebar background lit from the floor: a vertical gradient eased so it has no visible
+    /// start, rendered at device pixels with ±1 level of noise. A faint light over a dark colour
+    /// spans only a dozen 8-bit levels in some channels, and without the noise each level shows
+    /// as a flat band tens of pixels tall. The gradient is vertical, so a narrow strip tiles.
+    /// </summary>
+    private ImageSource FloorLight(double height, Color tint)
     {
-        var pixel = 1 / VisualTreeHelper.GetDpi(this).DpiScaleY;
-        var y = 2 - 16 * Math.Cos(Math.PI * Clock.Elapsed.TotalSeconds / 13);
-        y = Math.Round(y / pixel) * pixel;
-        if (y != drift.Y) drift.Y = y;
+        var scale = VisualTreeHelper.GetDpi(this).DpiScaleY;
+        var rows = Math.Max(1, (int)Math.Ceiling(height * scale));
+        if (_floorLight != null && _floorLightKey == (rows, scale, tint)) return _floorLight;
+        const int columns = 64;
+        var pixels = new byte[columns * rows * 4];
+        var random = new Random(7);
+        for (var y = 0; y < rows; y++)
+        {
+            // 0 at the floor, 1 where the light ends, a little above the middle of the rail.
+            var t = Math.Clamp((rows - 1 - y) / (rows * .58), 0, 1);
+            var light = .24 * Math.Pow(1 - t, 2.4);
+            double r = SidebarBase.R + (tint.R - SidebarBase.R) * light,
+                   g = SidebarBase.G + (tint.G - SidebarBase.G) * light,
+                   b = SidebarBase.B + (tint.B - SidebarBase.B) * light;
+            for (var x = 0; x < columns; x++)
+            {
+                // Triangular noise: the sum of two uniform draws hides the banding without adding grain.
+                var noise = random.NextDouble() - random.NextDouble();
+                var i = (y * columns + x) * 4;
+                pixels[i] = (byte)Math.Clamp(Math.Round(b + noise), 0, 255);
+                pixels[i + 1] = (byte)Math.Clamp(Math.Round(g + noise), 0, 255);
+                pixels[i + 2] = (byte)Math.Clamp(Math.Round(r + noise), 0, 255);
+                pixels[i + 3] = 255;
+            }
+        }
+        var bitmap = BitmapSource.Create(columns, rows, 96 * scale, 96 * scale, PixelFormats.Bgra32, null, pixels, columns * 4);
+        bitmap.Freeze();
+        _floorLightKey = (rows, scale, tint);
+        return _floorLight = bitmap;
     }
 
     private const double Bevel = 16, Corner = 10;
@@ -103,11 +123,26 @@ public sealed class BrandBackdrop : FrameworkElement
         Color Alpha(byte a) => Color.FromArgb(a, tint.R, tint.G, tint.B);
         var panel = Sidebar ? null : Panel(w, h);
         dc.PushClip(panel ?? new RectangleGeometry(bounds));
-        dc.DrawRectangle(new SolidColorBrush(Sidebar ? Color.FromRgb(12,21,30) : Color.FromRgb(20,31,43)), null, bounds);
-        var center = Sidebar ? new Point(.4,1) : new Point(.92,0);
-        var glow = new RadialGradientBrush(Alpha(Quiet ? (byte)8 : (byte)25), Alpha(0))
-            { Center = center, GradientOrigin = center, RadiusX = .55, RadiusY = .75 };
-        dc.DrawRectangle(glow, null, bounds);
+        if (Sidebar)
+        {
+            // Lit from below, behind the update panel, with the right edge catching the light.
+            var image = FloorLight(h, tint);
+            var tile = new ImageBrush(image)
+            {
+                TileMode = TileMode.Tile, Stretch = Stretch.Fill,
+                Viewport = new Rect(0, 0, image.Width, h), ViewportUnits = BrushMappingMode.Absolute
+            };
+            RenderOptions.SetBitmapScalingMode(tile, BitmapScalingMode.NearestNeighbor);
+            dc.DrawRectangle(tile, null, bounds);
+            var edge = new LinearGradientBrush(Alpha(0), Alpha(60), new Point(0, 0), new Point(0, 1));
+            dc.DrawRectangle(edge, null, new Rect(w - 1, h * .45, 1, h * .55));
+        }
+        else
+        {
+            // The light from the top right corner, dithered like the sidebar's.
+            _glow.Draw(dc, this, bounds.Size,
+                new GlowSpec(PanelBase, tint, PanelBase, (Quiet ? 8 : 25) / 255.0, new Point(.92, 0), .55, .75));
+        }
         if (panel != null)
         {
             var grid = new Pen(new SolidColorBrush(Color.FromArgb(6,236,232,225)), 1);
@@ -124,17 +159,14 @@ public sealed class BrandBackdrop : FrameworkElement
         }
         if (!Quiet && w > 80 && h > 80)
         {
-            // Keep both wings inside the panel throughout the full drift cycle.
             var markBounds = Watermark.Bounds;
             // On compact windows leave room above the mark for the Home release cards.
             var height = Sidebar ? w * .4 : Math.Clamp(h - 530, h * .16, h * .29);
             var scale = Math.Min(Math.Min(height, h - 80) / markBounds.Height, (w - 80) / markBounds.Width);
-            dc.PushTransform(drift);
             dc.PushTransform(new TranslateTransform(w - 40 - markBounds.Right * scale,
                 h - 40 - markBounds.Bottom * scale));
             dc.PushTransform(new ScaleTransform(scale, scale));
             dc.DrawGeometry(new SolidColorBrush(Alpha(15)), null, Watermark);
-            dc.Pop();
             dc.Pop();
             dc.Pop();
         }

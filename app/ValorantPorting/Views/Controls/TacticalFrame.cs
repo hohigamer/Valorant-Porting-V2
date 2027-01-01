@@ -47,6 +47,14 @@ public sealed class TacticalFrame : Border
         {
             _pen = null;
             if (!IsLoaded || !IsVisible) return;
+            if (Motion.Off)
+            {
+                BeginAnimation(BlendProperty, null);
+                SetValue(BlendProperty, 1d);
+                _fromFill = _fromStroke = null;
+                _fromPen = null;
+                return;
+            }
             // Start from what is on screen now, including a fade still in progress.
             var blend = (double)GetValue(BlendProperty);
             if (e.Property == BackgroundProperty) _fromFill = blend < 1 && _fromFill != null ? Mix(_fromFill, e.OldValue as Brush, blend) : e.OldValue as Brush;
@@ -69,7 +77,7 @@ public sealed class TacticalFrame : Border
         var duration = TimeSpan.FromSeconds(Motion.Reduced ? 0 : Motion.State);
         DoubleAnimation Slide(double to) => new(to, duration) { EasingFunction = Motion.Out };
         if (Action) wipe.BeginAnimation(TranslateTransform.XProperty, Slide(IsMouseOver ? 0 : -ActualWidth - ActualHeight * .45));
-        if (Card) brackets.BeginAnimation(Brush.OpacityProperty, new DoubleAnimation(IsMouseOver ? 1 : 0, TimeSpan.FromSeconds(Motion.Hover)) { EasingFunction = Motion.Out });
+        if (Card) brackets.BeginAnimation(Brush.OpacityProperty, new DoubleAnimation(IsMouseOver ? 1 : 0, TimeSpan.FromSeconds(Motion.Off ? 0 : Motion.Hover)) { EasingFunction = Motion.Out });
     }
 
     public static Geometry Outline(double w, double h, double cut, double inset = 0)

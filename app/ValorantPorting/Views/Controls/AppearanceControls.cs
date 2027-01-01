@@ -10,6 +10,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using ValorantPorting.Services;
+using ValorantPorting.Views.Extensions;
 using ValorantPorting.ViewModels;
 
 namespace ValorantPorting.Views.Controls;
@@ -95,7 +96,7 @@ public sealed class BlenderBadge : StackPanel
             SetResourceReference(ToolTipProperty, online ? "BlenderOnlineTip" : "BlenderOfflineTip");
             SetResourceReference(System.Windows.Automation.AutomationProperties.NameProperty, online ? "BlenderOnlineTip" : "BlenderOfflineTip");
             dot.SetResourceReference(Shape.FillProperty, online ? "SuccessBrush" : "MutedTextBrush");
-            dot.BeginAnimation(OpacityProperty, online && SystemParameters.ClientAreaAnimation
+            dot.BeginAnimation(OpacityProperty, online && Motion.Animated
                 ? new DoubleAnimation(.4,1,TimeSpan.FromSeconds(1.3)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever }
                 : null);
         }

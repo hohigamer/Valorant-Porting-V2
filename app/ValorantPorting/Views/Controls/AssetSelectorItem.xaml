@@ -6,7 +6,13 @@
     <StackPanel x:Name="CardBody" HorizontalAlignment="Center" Width="136" Background="Transparent">
         <Grid x:Name="Artwork" Height="124" Width="136" Margin="0 2 0 0">
             <Border x:Name="Placeholder" Margin="10 4 10 2" CornerRadius="10"/>
-            <Path x:Name="AccentRibbon" Data="M62,116 L112,66 L136,66 L136,92 L106,122 L62,122 Z" Fill="{Binding PortraitAccent}" Opacity=".5"/>
+            <!-- The portrait's own colour on the bevelled tab behind it: a fill that deepens toward the
+                 corner, hatching at the bevel's angle that fades out toward the tip, and a lit top edge. -->
+            <Grid x:Name="AccentRibbon" IsHitTestVisible="False">
+                <Path x:Name="AccentFill" Data="M62,116 L112,66 L136,66 L136,92 L106,122 L62,122 Z"/>
+                <Path x:Name="AccentHatch" StrokeThickness="1"/>
+                <Path x:Name="AccentEdge" Data="M62,116.5 L112.5,66 L136,66" StrokeThickness="1.5"/>
+            </Grid>
             <Grid x:Name="ImageHost"><Image x:Name="DisplayImage" Width="128" Height="124" Stretch="Uniform" AutomationProperties.Name="{Binding DisplayName}" RenderOptions.BitmapScalingMode="HighQuality" Style="{StaticResource ArtworkZoom}"/></Grid>
             <!-- Hidden until the card is hovered or focused, unless the asset is a favorite: a faint star
                  drawn over every portrait got lost in the artwork. The shadow keeps it readable on light art. -->

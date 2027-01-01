@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -35,8 +36,28 @@ public static class Motion
     /// <summary>Opacity settles in the first part of a move, so content is readable while it still glides.</summary>
     private const double FadeShare = .6;
 
-    /// <summary>Windows "Show animations" is off (or VP_REDUCED_MOTION is set): no movement, fades only.</summary>
-    public static bool Reduced => ForceReduced || !SystemParameters.ClientAreaAnimation;
+    /// <summary>No movement: Windows "Show animations" is off, VP_REDUCED_MOTION is set, or animations are turned off.</summary>
+    public static bool Reduced => Off || SystemReduced;
+    private static bool SystemReduced => ForceReduced || !SystemParameters.ClientAreaAnimation;
+
+    /// <summary>
+    /// Settings › Appearance "Turn off interface animations": every change is instant, fades included.
+    /// Loading indicators (startup screen, progress bars, skeletons) keep running.
+    /// </summary>
+    public static bool Off
+    {
+        get => _off;
+        set
+        {
+            if (_off == value) return;
+            _off = value;
+            StaticPropertyChanged?.Invoke(null, new PropertyChangedEventArgs(nameof(Animated)));
+        }
+    }
+    private static bool _off;
+    /// <summary>Decorative motion may run. Bindable from XAML as (motion:Motion.Animated).</summary>
+    public static bool Animated => !Reduced;
+    public static event EventHandler<PropertyChangedEventArgs>? StaticPropertyChanged;
     private static readonly bool ForceReduced = Environment.GetEnvironmentVariable("VP_REDUCED_MOTION") == "1";
 
     // Curves: a confident deceleration for arrivals, a short acceleration for exits, a symmetric
@@ -258,9 +279,10 @@ public static class Motion
         seconds *= ExitShare;
         if (Reduced) { x = y = 0; s = 1; seconds = Hover * ExitShare; }
         var done = new TaskCompletionSource<bool>();
-        if (!element.IsVisible)
+        if (!element.IsVisible || Off)
         {
             Reset(element);
+            if (element.IsVisible) element.Opacity = 0;
             done.SetResult(!token.IsCancellationRequested);
             return done.Task;
         }
@@ -341,14 +363,16 @@ public static class Motion
     }
 
     /// <summary>Dims and restores an element to acknowledge that its values changed.</summary>
-    public static void Flash(FrameworkElement element) =>
-        element.BeginAnimation(UIElement.OpacityProperty, Keys(1, (.6, Press, Out), (1, Press + Panel, Out)));
+    public static void Flash(FrameworkElement element)
+    {
+        if (!Off) element.BeginAnimation(UIElement.OpacityProperty, Keys(1, (.6, Press, Out), (1, Press + Panel, Out)));
+    }
 
     /// <summary>Fades a text out, swaps it, and fades it back in. Unchanged text is left alone.</summary>
     public static void SwapText(TextBlock block, string text)
     {
         if (block.Text == text) return;
-        if (!block.IsVisible || block.Text.Length == 0)
+        if (!block.IsVisible || block.Text.Length == 0 || Off)
         {
             block.BeginAnimation(UIElement.OpacityProperty, null);
             block.Text = text;
@@ -380,7 +404,7 @@ public static class Motion
     public static void CrossFade(FrameworkElement from, FrameworkElement to, double seconds = State)
     {
         to.Visibility = Visibility.Visible;
-        if (!from.IsVisible)
+        if (!from.IsVisible || Off)
         {
             from.BeginAnimation(UIElement.OpacityProperty, null);
             to.BeginAnimation(UIElement.OpacityProperty, null);
@@ -416,6 +440,13 @@ public static class Motion
     internal static void Animate(DependencyObject target, DependencyProperty property, double value,
         double seconds = State, double? from = null, double delay = 0, IEasingFunction? ease = null)
     {
+        if (Off)
+        {
+            if (target is UIElement element) element.BeginAnimation(property, null);
+            else if (target is Animatable stopped) stopped.BeginAnimation(property, null);
+            target.SetValue(property, value);
+            return;
+        }
         var start = from ?? (double)target.GetValue(property);
         AnimationTimeline animation = delay <= 0
             ? new DoubleAnimation(start, value, TimeSpan.FromSeconds(seconds)) { EasingFunction = ease ?? Out, FillBehavior = FillBehavior.Stop }
@@ -445,7 +476,8 @@ public static class Motion
     public static Brush SkeletonRest { get; } = (Brush)new SolidColorBrush(Color.FromArgb(0x0E, 0xEC, 0xE8, 0xE1)).GetAsFrozen();
     public static void AcquireSkeleton()
     {
-        if (_skeletonUsers++ > 0 || Reduced || Skeleton.IsFrozen) return;
+        // A loading indicator: it keeps running when interface animations are turned off.
+        if (_skeletonUsers++ > 0 || SystemReduced || Skeleton.IsFrozen) return;
         var sweep = new DoubleAnimation(-1, 1, TimeSpan.FromSeconds(1.4))
         {
             RepeatBehavior = RepeatBehavior.Forever,

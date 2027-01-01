@@ -219,6 +219,7 @@
   "Appearance": "Appearance",
   "InterfaceLanguage": "Interface language",
   "AccentColor": "Accent color",
+  "DisableAnimations": "Turn off interface animations",
   "AutoCheckUpdates": "Check for updates on startup",
   "Cyan": "Cyan",
   "Green": "Green",

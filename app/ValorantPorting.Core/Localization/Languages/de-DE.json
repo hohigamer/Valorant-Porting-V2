@@ -219,6 +219,7 @@
   "Appearance": "Darstellung",
   "InterfaceLanguage": "Sprache der Oberfläche",
   "AccentColor": "Akzentfarbe",
+  "DisableAnimations": "Oberflächenanimationen deaktivieren",
   "AutoCheckUpdates": "Beim Start nach Updates suchen",
   "Cyan": "Cyan",
   "Green": "Grün",

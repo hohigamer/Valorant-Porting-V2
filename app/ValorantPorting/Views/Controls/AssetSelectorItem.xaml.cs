@@ -28,6 +28,7 @@ public partial class AssetSelectorItem : IExportableAsset
         bool isRandomSelector = false, EAssetType assetType = EAssetType.Character)
     {
         InitializeComponent();
+        AccentHatch.Data = Hatching;
         DataContext = this;
         _owner = owner;
         _ui = new(UIasset, owner.Game);
@@ -139,8 +140,8 @@ public partial class AssetSelectorItem : IExportableAsset
     {
         _icon = icon;
         DisplayImage.Source = icon.Shown;
-        if (icon.Accent != null) AccentRibbon.Fill = icon.Accent;
-        if (IsVisible && SystemParameters.ClientAreaAnimation)
+        if (icon.Accent is { } accent) (AccentFill.Fill, AccentHatch.Stroke, AccentEdge.Stroke) = accent;
+        if (IsVisible && Motion.Animated)
         {
             Motion.Show(ImageHost, reveal);
             Motion.CrossFade(Placeholder, ImageHost, .2);
@@ -202,10 +203,10 @@ public partial class AssetSelectorItem : IExportableAsset
     /// <summary>A thumbnail with what the card draws from it, prepared off the UI thread. The full
     /// size image is decoded when asked for: every card holding one kept ~0.6 MB of native pixels
     /// each, and that memory pressure made the runtime collect while categories slid in.</summary>
-    private sealed class Icon(byte[] png, BitmapSource shown, Brush? accent, BitmapImage? full)
+    private sealed class Icon(byte[] png, BitmapSource shown, (Brush Fill, Brush Hatch, Brush Edge)? accent, BitmapImage? full)
     {
         public BitmapSource Shown => shown;
-        public Brush? Accent => accent;
+        public (Brush Fill, Brush Hatch, Brush Edge)? Accent => accent;
         public BitmapImage Full => full ??= Decode(png);
     }
     // Cropping and picking the accent read the pixels: on the UI thread they cost several ms and
@@ -397,10 +398,8 @@ public partial class AssetSelectorItem : IExportableAsset
         Star.Visibility = _starred || CardBody.IsMouseOver || IsKeyboardFocusWithin ? Visibility.Visible : Visibility.Hidden;
     }
 
-    public Brush PortraitAccent { get; private set; } = Brushes.Transparent;
-
-    // Tint the small ribbon from the actual portrait rather than assigning arbitrary character colors.
-    private static Brush PickPortraitAccent(BitmapSource image)
+    // Tint the tab from the actual portrait rather than assigning arbitrary character colors.
+    private static (Brush Fill, Brush Hatch, Brush Edge) PickPortraitAccent(BitmapSource image)
     {
         var pixels = new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0);
         pixels.Freeze();
@@ -422,10 +421,62 @@ public partial class AssetSelectorItem : IExportableAsset
                 double score = saturation * (1 - Math.Abs(max - 170) / 255);
                 if (score <= best) continue;
                 best = score;
-                chosen = Color.FromRgb((byte)(r * .7), (byte)(g * .7), (byte)(b * .7));
+                chosen = Color.FromRgb((byte)r, (byte)g, (byte)b);
             }
         }
-        var brush = new SolidColorBrush(chosen); brush.Freeze(); return brush;
+        return AccentBrushes(chosen);
+    }
+
+    private static readonly Point[] Tab = [new(62, 116), new(112, 66), new(136, 66), new(136, 92), new(106, 122), new(62, 122)];
+
+    /// <summary>
+    /// Lines at the bevel's 45° inside the tab, cut to its outline here once and shared by every card:
+    /// a tiled brush under an opacity mask cost each card an offscreen pass on every scrolled frame.
+    /// </summary>
+    private static readonly Geometry Hatching = CreateHatching();
+
+    private static Geometry CreateHatching()
+    {
+        var lines = new StreamGeometry();
+        using (var path = lines.Open())
+        {
+            // x + y runs from 178 (the bevel) to 228 (the opposite edge) across the tab.
+            for (var c = 181.0; c < 228; c += 5)
+            {
+                var hits = new List<Point>();
+                for (var i = 0; i < Tab.Length; i++)
+                {
+                    Point a = Tab[i], b = Tab[(i + 1) % Tab.Length];
+                    double sa = a.X + a.Y - c, sb = b.X + b.Y - c;
+                    if (sa * sb > 0 || sa == sb) continue;
+                    var t = sa / (sa - sb);
+                    hits.Add(new Point(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t));
+                }
+                hits.Sort((p, q) => p.X.CompareTo(q.X));
+                for (var i = 0; i + 1 < hits.Count; i += 2)
+                {
+                    path.BeginFigure(hits[i], false, false);
+                    path.LineTo(hits[i + 1], true, false);
+                }
+            }
+        }
+        lines.Freeze();
+        return lines;
+    }
+
+    private static (Brush Fill, Brush Hatch, Brush Edge) AccentBrushes(Color color)
+    {
+        Color Alpha(byte a) => Color.FromArgb(a, color.R, color.G, color.B);
+        var fill = new LinearGradientBrush(Alpha(34), Alpha(120), new Point(0, 1), new Point(1, 0));
+        // Fades out toward the tip of the tab.
+        var hatch = new LinearGradientBrush(new GradientStopCollection { new(Alpha(0), .15), new(Alpha(110), .8) }, new Point(0, 1), new Point(1, 0));
+        var edge = new LinearGradientBrush(new GradientStopCollection
+        {
+            new(Alpha(0), 0), new(Alpha(150), .55), new(Color.FromRgb(
+                (byte)(color.R + (255 - color.R) * .35), (byte)(color.G + (255 - color.G) * .35), (byte)(color.B + (255 - color.B) * .35)), 1)
+        }, 0);
+        fill.Freeze(); hatch.Freeze(); edge.Freeze();
+        return (fill, hatch, edge);
     }
 
     private readonly MainViewModel _owner;

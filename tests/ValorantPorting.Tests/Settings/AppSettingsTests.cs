@@ -29,6 +29,7 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Equal(24283, settings.BlenderPort);
         Assert.Equal("#FF4655", settings.AccentColor);
         Assert.Equal(ECharacterPerspective.ThirdPerson, settings.CharacterPerspective);
+        Assert.False(settings.DisableAnimations);
         Assert.Empty(settings.BlenderInstallations);
         Assert.False(File.Exists(FilePath));
     }
@@ -42,6 +43,7 @@ public sealed class AppSettingsTests : IDisposable
         settings.AccentColor = "#00FF00";
         settings.BoneSize = 250;
         settings.CharacterPerspective = ECharacterPerspective.FirstPerson;
+        settings.DisableAnimations = true;
         settings.BlenderInstallations.Add(new(@"C:\Blender\blender.exe", "5.1.2", true));
         settings.Save();
 
@@ -52,6 +54,7 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Equal("#00FF00", loaded.AccentColor);
         Assert.Equal(250, loaded.BoneSize);
         Assert.Equal(ECharacterPerspective.FirstPerson, loaded.CharacterPerspective);
+        Assert.True(loaded.DisableAnimations);
         Assert.Equal(new BlenderRegistration(@"C:\Blender\blender.exe", "5.1.2", true), Assert.Single(loaded.BlenderInstallations));
         Assert.False(File.Exists(FilePath + ".tmp"));
     }

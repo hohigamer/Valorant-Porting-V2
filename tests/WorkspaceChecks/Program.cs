@@ -437,6 +437,10 @@ internal static class Program
         Check(vm.Settings.IsDirty, "Updater preference participates in settings changes");
         vm.Settings.Discard();
         Check(!vm.Settings.AutoCheckUpdates, "Updater preference discarded");
+        vm.Settings.DisableAnimations = true;
+        Check(vm.Settings.IsDirty && ValorantPorting.Views.Extensions.Motion.Off, "Turning animations off previews at once");
+        vm.Settings.Discard();
+        Check(!vm.Settings.DisableAnimations && !ValorantPorting.Views.Extensions.Motion.Off, "Animation preference discarded");
         Check(vm.Settings.BoneSize == 100 && ((FrameworkElement)main.FindName("SettingsView")).FindName("BoneSizeInput") is TextBox, "Bone size defaults to the importer's length");
         var rejected = new[] { 9, 501 }.All(size =>
         {
